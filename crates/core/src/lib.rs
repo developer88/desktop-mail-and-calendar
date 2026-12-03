@@ -22,8 +22,9 @@ pub use navigation::{
 pub use protocol::{
     calendar_import_export_url, parse_ics_content, parse_mailto_url,
     register_calendar_protocol_handlers, register_mail_protocol_handlers,
-    resolve_calendar_target_url, resolve_mail_target_url, to_calendar_event_url,
-    to_calendar_subscribe_url, to_gmail_compose_url, to_mail_compose_url, IcsEventData, MailtoData,
+    resolve_calendar_target_url, resolve_launch_target_from_args, resolve_mail_target_url,
+    to_calendar_event_url, to_calendar_subscribe_url, to_gmail_compose_url, to_mail_compose_url,
+    IcsEventData, MailtoData,
 };
 pub use theme::{
     apply_window_backdrop_win32, generate_accent_css, get_windows_accent_color, AccentColor,

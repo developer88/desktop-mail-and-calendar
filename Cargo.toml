@@ -22,3 +22,4 @@ tauri = { version = "2.2", features = ["tray-icon", "wry", "image-png", "unstabl
 tauri-build = { version = "2.0" }
 tauri-plugin-shell = "2.2"
 tauri-plugin-notification = "2.2"
+tauri-plugin-single-instance = "2.2"

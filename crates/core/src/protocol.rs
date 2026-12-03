@@ -395,6 +395,25 @@ pub fn resolve_calendar_target_url(raw: &str) -> Option<String> {
     None
 }
 
+/// Resolves the first actionable target URL from a process argument list (skipping argv[0]).
+pub fn resolve_launch_target_from_args<I, S>(args: I, app_kind: crate::AppKind) -> Option<String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    for arg in args.into_iter().skip(1) {
+        let clean = arg.as_ref().trim().trim_matches('"').trim_matches('\'');
+        let resolved = match app_kind {
+            crate::AppKind::Mail => resolve_mail_target_url(clean),
+            crate::AppKind::Calendar => resolve_calendar_target_url(clean),
+        };
+        if resolved.is_some() {
+            return resolved;
+        }
+    }
+    None
+}
+
 fn urlencoding_decode(input: &str) -> String {
     form_urlencoded::parse(input.as_bytes())
         .next()
@@ -1188,5 +1207,30 @@ END:VCALENDAR";
             mail_res.is_ok(),
             "Mail protocol handler registration should succeed"
         );
+    }
+
+    #[test]
+    fn test_resolve_launch_target_from_args_single_instance_forwarding() {
+        let mail_args = vec![
+            "desktop-mail.exe",
+            "--some-unrelated-flag",
+            "\"mailto:hello@example.com?subject=Test\"",
+        ];
+        let mail_target =
+            resolve_launch_target_from_args(&mail_args, crate::AppKind::Mail).unwrap();
+        assert!(mail_target.starts_with("https://mail.google.com/mail/?"));
+        assert!(mail_target.contains("to=hello%40example.com"));
+        assert!(mail_target.contains("su=Test"));
+
+        let cal_args = vec!["desktop-calendar.exe", "webcal://example.com/team.ics"];
+        let cal_target =
+            resolve_launch_target_from_args(&cal_args, crate::AppKind::Calendar).unwrap();
+        assert_eq!(
+            cal_target,
+            "https://calendar.google.com/calendar/u/0/r/settings/addcalendar?cid=http%3A%2F%2Fexample.com%2Fteam.ics"
+        );
+
+        let empty_args = vec!["desktop-mail.exe"];
+        assert!(resolve_launch_target_from_args(&empty_args, crate::AppKind::Mail).is_none());
     }
 }

@@ -135,7 +135,7 @@ fn is_auth_host_or_path(host: &str, path: &str) -> bool {
                 || path.contains("signinchooser")))
 }
 
-fn is_external_google_web_app(host: &str, app_kind: AppKind) -> bool {
+fn is_external_google_web_app(host: &str, path: &str, app_kind: AppKind) -> bool {
     const ALWAYS_EXTERNAL_GOOGLE_HOSTS: &[&str] = &[
         "meet.google.com",
         "docs.google.com",
@@ -149,6 +149,29 @@ fn is_external_google_web_app(host: &str, app_kind: AppKind) -> bool {
         "blog.google",
         "youtube.com",
         "youtu.be",
+        "g.co",
+        "goo.gl",
+        "calendar.app.google",
+        "maps.google.com",
+        "photos.google.com",
+        "gemini.google.com",
+        "one.google.com",
+        "support.google.com",
+        "policies.google.com",
+        "myactivity.google.com",
+        "takeout.google.com",
+        "store.google.com",
+        "news.google.com",
+        "translate.google.com",
+        "groups.google.com",
+        "classroom.google.com",
+        "admin.google.com",
+        "cloud.google.com",
+        "developers.google.com",
+        "script.google.com",
+        "colab.research.google.com",
+        "scholar.google.com",
+        "books.google.com",
     ];
 
     for ext in ALWAYS_EXTERNAL_GOOGLE_HOSTS {
@@ -157,10 +180,48 @@ fn is_external_google_web_app(host: &str, app_kind: AppKind) -> bool {
         }
     }
 
+    const REGIONAL_EXTERNAL_PREFIXES: &[&str] = &[
+        "maps.google.",
+        "news.google.",
+        "translate.google.",
+        "support.google.",
+        "books.google.",
+        "scholar.google.",
+    ];
+    for prefix in REGIONAL_EXTERNAL_PREFIXES {
+        if host.starts_with(prefix) {
+            return true;
+        }
+    }
+
+    if (host == "google.com" || host == "www.google.com" || host.starts_with("www.google."))
+        && (path.starts_with("/search")
+            || path.starts_with("/maps")
+            || path.starts_with("/flights")
+            || path.starts_with("/travel")
+            || path.starts_with("/shopping")
+            || path.starts_with("/finance")
+            || path.starts_with("/patents"))
+    {
+        return true;
+    }
+
     match app_kind {
         AppKind::Mail => host == "calendar.google.com" || host.starts_with("calendar.google."),
         AppKind::Calendar => host == "mail.google.com" || host.starts_with("mail.google."),
     }
+}
+
+fn auth_continue_target_is_external(url: &Url, app_kind: AppKind) -> bool {
+    for (key, value) in url.query_pairs() {
+        if key == "continue" || key == "followup" {
+            let target = value.as_ref();
+            if target != url.as_str() && classify_url(target, app_kind) == UrlCategory::External {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 pub fn classify_url(raw_url: &str, app_kind: AppKind) -> UrlCategory {
@@ -203,13 +264,17 @@ pub fn classify_url(raw_url: &str, app_kind: AppKind) -> UrlCategory {
         return UrlCategory::External;
     }
 
-    // Authentication & identity endpoints stay in-app as Auth
+    // Authentication & identity endpoints stay in-app as Auth,
+    // unless their continue/followup target is an external web app (e.g. Meet, Docs).
     if is_auth_host_or_path(&host, parsed.path()) {
+        if auth_continue_target_is_external(&parsed, app_kind) {
+            return UrlCategory::External;
+        }
         return UrlCategory::Auth;
     }
 
-    // External Google web apps (Meet, Docs, Drive, YouTube, cross-service links) open in default browser
-    if is_external_google_web_app(&host, app_kind) {
+    // External Google web apps (Meet, Docs, Drive, YouTube, Maps, shortlinks, cross-service links) open in default browser
+    if is_external_google_web_app(&host, parsed.path(), app_kind) {
         return UrlCategory::External;
     }
 
@@ -220,6 +285,7 @@ pub fn classify_url(raw_url: &str, app_kind: AppKind) -> UrlCategory {
 pub fn should_open_in_external_browser(raw_url: &str, app_kind: AppKind) -> bool {
     match classify_url(raw_url, app_kind) {
         UrlCategory::External => true,
+        UrlCategory::Mailto => app_kind != AppKind::Mail,
         UrlCategory::Webcal => app_kind != AppKind::Calendar,
         _ => false,
     }
@@ -431,6 +497,52 @@ mod tests {
         ));
         assert!(should_open_in_external_browser(
             "https://mail.google.com/mail/u/0/#inbox",
+            AppKind::Calendar
+        ));
+
+        // Shortlinks, Maps, Search, Support, Booking pages open externally
+        let extra_external = [
+            "https://g.co/meet/abc-defg-hij",
+            "https://meet.app.goo.gl/xyz123",
+            "https://maps.google.com/?q=Berlin",
+            "https://www.google.com/maps/place/Berlin",
+            "https://www.google.com/search?q=desktop+mail",
+            "https://support.google.com/calendar",
+            "https://calendar.app.google/abc123",
+            "https://photos.google.com/",
+            "https://gemini.google.com/",
+        ];
+        for url in extra_external {
+            assert!(
+                should_open_in_external_browser(url, AppKind::Calendar),
+                "Expected {url} to open externally from Calendar"
+            );
+            assert!(
+                should_open_in_external_browser(url, AppKind::Mail),
+                "Expected {url} to open externally from Mail"
+            );
+        }
+
+        // Auth chooser wrapping an external target (e.g. Meet) opens externally
+        let auth_to_meet =
+            "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmeet.google.com%2Fabc-defg-hij";
+        assert!(should_open_in_external_browser(
+            auth_to_meet,
+            AppKind::Calendar
+        ));
+        assert!(should_open_in_external_browser(auth_to_meet, AppKind::Mail));
+
+        // Auth chooser wrapping the app's own service stays in-app
+        let auth_to_cal =
+            "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fcalendar.google.com%2Fcalendar%2Fu%2F0%2Fr";
+        assert!(!should_open_in_external_browser(
+            auth_to_cal,
+            AppKind::Calendar
+        ));
+
+        // mailto: inside Calendar routes externally
+        assert!(should_open_in_external_browser(
+            "mailto:person@example.com",
             AppKind::Calendar
         ));
     }

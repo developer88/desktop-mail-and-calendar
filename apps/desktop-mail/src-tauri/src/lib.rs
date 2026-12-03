@@ -368,8 +368,19 @@ fn spawn_account_webview<R: Runtime>(
                 let _ = app_win.shell().open(target, None);
                 tauri::webview::NewWindowResponse::Deny
             } else {
-                if let Some(wv) = app_win.get_webview(&label_win) {
-                    let _ = wv.navigate(url);
+                if url.scheme() == "mailto" {
+                    if let Some(compose_url) = desktop_google_core::resolve_mail_target_url(url_str)
+                    {
+                        if let Ok(parsed) = compose_url.parse() {
+                            if let Some(wv) = app_win.get_webview(&label_win) {
+                                let _ = wv.navigate(parsed);
+                            }
+                        }
+                    }
+                } else if url.scheme() != "about" && url.scheme() != "javascript" {
+                    if let Some(wv) = app_win.get_webview(&label_win) {
+                        let _ = wv.navigate(url);
+                    }
                 }
                 tauri::webview::NewWindowResponse::Deny
             }
@@ -1050,16 +1061,28 @@ pub fn run() {
         acc.unread_count = 0;
     }
 
-    let mut start_url = config.initial_url.clone();
-    for arg in std::env::args().skip(1) {
-        let clean = arg.trim_matches('"').trim_matches('\'');
-        if let Some(target) = desktop_google_core::resolve_mail_target_url(clean) {
-            start_url = target;
-            break;
-        }
-    }
+    let start_url =
+        desktop_google_core::resolve_launch_target_from_args(std::env::args(), AppKind::Mail)
+            .unwrap_or_else(|| config.initial_url.clone());
 
     tauri::Builder::<tauri::Wry>::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(w) = app.get_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            if let Some(target_url) =
+                desktop_google_core::resolve_launch_target_from_args(&args, AppKind::Mail)
+            {
+                if let Ok(parsed) = target_url.parse() {
+                    let label = active_webview_label(app);
+                    if let Some(wv) = app.get_webview(&label) {
+                        let _ = wv.navigate(parsed);
+                    }
+                }
+            }
+        }))
         .manage(AppAccounts(Mutex::new(initial_accounts)))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())

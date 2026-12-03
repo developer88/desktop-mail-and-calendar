@@ -124,8 +124,28 @@
       if (typeof APP_KIND !== 'undefined' && APP_KIND === 'mail') {
         event.preventDefault();
         event.stopPropagation();
-        const mailtoQuery = href.slice(7);
-        navigateInApp('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mailtoQuery));
+        const raw = href.slice(7);
+        const qIdx = raw.indexOf('?');
+        const toPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+        const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
+        const params = new URLSearchParams({ view: 'cm', fs: '1', tf: '1' });
+        let toVal = '';
+        try {
+          toVal = decodeURIComponent(toPart);
+        } catch (_) {
+          toVal = toPart;
+        }
+        if (toVal) params.set('to', toVal);
+        if (queryPart) {
+          const parsedQuery = new URLSearchParams(queryPart);
+          for (const [k, v] of parsedQuery.entries()) {
+            const lk = k.toLowerCase();
+            if (lk === 'subject') params.set('su', v);
+            else if (lk === 'body' || lk === 'cc' || lk === 'bcc') params.set(lk, v);
+            else if (lk === 'to') params.set('to', toVal ? toVal + ', ' + v : v);
+          }
+        }
+        navigateInApp('https://mail.google.com/mail/?' + params.toString());
         return;
       }
     }
