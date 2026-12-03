@@ -54,6 +54,12 @@ pub fn get_calendar_jumplist_tasks() -> Vec<JumpListTask> {
             icon_index: 0,
         },
         JumpListTask {
+            title: "New Task",
+            description: "Create a new task in Google Calendar",
+            arguments: "--new-task",
+            icon_index: 0,
+        },
+        JumpListTask {
             title: "Go to Today",
             description: "View today's schedule",
             arguments: "--url=https://calendar.google.com/calendar/u/0/r/day",
@@ -130,9 +136,98 @@ pub fn delete_jump_list(_aumid: &str) -> Result<(), String> {
 }
 
 #[cfg(target_os = "windows")]
-pub fn register_jump_list(aumid: &str, _tasks: &[JumpListTask]) -> Result<(), String> {
-    // Jump lists are disabled per user request. Explicitly delete and hide custom jump lists.
-    delete_jump_list(aumid)
+pub fn register_jump_list(aumid: &str, tasks: &[JumpListTask]) -> Result<(), String> {
+    use windows::core::{Interface, GUID, HSTRING, PCWSTR};
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
+    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+    use windows::Win32::UI::Shell::{
+        DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink,
+    };
+
+    if tasks.is_empty() {
+        return delete_jump_list(aumid);
+    }
+
+    let exe_path =
+        std::env::current_exe().map_err(|e| format!("Failed to get current_exe: {e}"))?;
+    let exe_path_str = exe_path.to_string_lossy();
+    let exe_hstring = HSTRING::from(exe_path_str.as_ref());
+
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+
+        let dest_list: ICustomDestinationList =
+            CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("Failed to create DestinationList: {e:?}"))?;
+
+        let aumid_hstring = HSTRING::from(aumid);
+        dest_list
+            .SetAppID(PCWSTR(aumid_hstring.as_ptr()))
+            .map_err(|e| format!("SetAppID failed: {e:?}"))?;
+
+        let mut min_slots: u32 = 0;
+        let _removed: windows::core::Result<IObjectArray> = dest_list.BeginList(&mut min_slots);
+
+        let collection: IObjectCollection =
+            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("Failed to create EnumerableObjectCollection: {e:?}"))?;
+
+        // PKEY_Title = {F29F85E0-4FF9-1068-AB91-08002B27B3D9}, 2
+        let pkey_title = PROPERTYKEY {
+            fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9),
+            pid: 2,
+        };
+
+        for task in tasks {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("Failed to create ShellLink: {e:?}"))?;
+
+            link.SetPath(PCWSTR(exe_hstring.as_ptr()))
+                .map_err(|e| format!("SetPath failed: {e:?}"))?;
+
+            let args_hstring = HSTRING::from(task.arguments);
+            link.SetArguments(PCWSTR(args_hstring.as_ptr()))
+                .map_err(|e| format!("SetArguments failed: {e:?}"))?;
+
+            let desc_hstring = HSTRING::from(task.description);
+            link.SetDescription(PCWSTR(desc_hstring.as_ptr()))
+                .map_err(|e| format!("SetDescription failed: {e:?}"))?;
+
+            link.SetIconLocation(PCWSTR(exe_hstring.as_ptr()), task.icon_index)
+                .map_err(|e| format!("SetIconLocation failed: {e:?}"))?;
+
+            let prop_store: IPropertyStore = link
+                .cast()
+                .map_err(|e| format!("Cast to IPropertyStore failed: {e:?}"))?;
+
+            if let Some(propvar) = init_prop_variant_from_str(task.title) {
+                let _ = prop_store.SetValue(&pkey_title, &propvar);
+                let _ = prop_store.Commit();
+            }
+
+            collection
+                .AddObject(&link)
+                .map_err(|e| format!("AddObject failed: {e:?}"))?;
+        }
+
+        let obj_array: IObjectArray = collection
+            .cast()
+            .map_err(|e| format!("Cast to IObjectArray failed: {e:?}"))?;
+
+        dest_list
+            .AddUserTasks(&obj_array)
+            .map_err(|e| format!("AddUserTasks failed: {e:?}"))?;
+
+        dest_list
+            .CommitList()
+            .map_err(|e| format!("CommitList failed: {e:?}"))?;
+
+        Ok(())
+    }
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -161,14 +256,16 @@ mod tests {
     #[test]
     fn test_calendar_jumplist_tasks() {
         let tasks = get_calendar_jumplist_tasks();
-        assert_eq!(tasks.len(), 4);
+        assert_eq!(tasks.len(), 5);
         assert_eq!(tasks[0].title, "New Event");
         assert!(tasks[0].arguments.contains("eventedit"));
-        assert_eq!(tasks[1].title, "Go to Today");
-        assert!(tasks[1].arguments.contains("/r/day"));
-        assert_eq!(tasks[2].title, "Day View");
+        assert_eq!(tasks[1].title, "New Task");
+        assert_eq!(tasks[1].arguments, "--new-task");
+        assert_eq!(tasks[2].title, "Go to Today");
         assert!(tasks[2].arguments.contains("/r/day"));
-        assert_eq!(tasks[3].title, "Week View");
-        assert!(tasks[3].arguments.contains("/r/week"));
+        assert_eq!(tasks[3].title, "Day View");
+        assert!(tasks[3].arguments.contains("/r/day"));
+        assert_eq!(tasks[4].title, "Week View");
+        assert!(tasks[4].arguments.contains("/r/week"));
     }
 }

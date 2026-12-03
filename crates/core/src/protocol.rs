@@ -319,6 +319,9 @@ pub fn resolve_calendar_target_url(raw: &str) -> Option<String> {
     if lower == "--new-event" || lower == "--event" {
         return Some("https://calendar.google.com/calendar/u/0/r/eventedit".to_string());
     }
+    if lower == "--new-task" || lower == "--tasks" || lower == "--task" {
+        return Some("https://calendar.google.com/calendar/u/0/r/tasks".to_string());
+    }
     if lower == "--today" || lower == "--day" {
         return Some("https://calendar.google.com/calendar/u/0/r/day".to_string());
     }

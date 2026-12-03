@@ -38,6 +38,8 @@ console.log('✓ Desktop Mail Jump List tasks verified in Rust');
 assert(jumplistRs.includes('get_calendar_jumplist_tasks'), 'Must define get_calendar_jumplist_tasks');
 assert(jumplistRs.includes('"New Event"'), 'Calendar jumplist must include "New Event"');
 assert(jumplistRs.includes('eventedit'), 'Calendar "New Event" must route to eventedit');
+assert(jumplistRs.includes('"New Task"'), 'Calendar jumplist must include "New Task"');
+assert(jumplistRs.includes('"--new-task"'), 'Calendar "New Task" must use --new-task');
 assert(jumplistRs.includes('"Go to Today"'), 'Calendar jumplist must include "Go to Today"');
 assert(jumplistRs.includes('/r/day'), 'Calendar "Go to Today" must route to /r/day');
 assert(jumplistRs.includes('"Day View"'), 'Calendar jumplist must include "Day View"');
@@ -48,9 +50,10 @@ console.log('✓ Desktop Calendar Jump List tasks verified in Rust');
 // Verify Win32 COM APIs in Rust
 assert(jumplistRs.includes('ICustomDestinationList'), 'Must use ICustomDestinationList');
 assert(jumplistRs.includes('DestinationList'), 'Must instantiate DestinationList coclass');
-assert(jumplistRs.includes('delete_jump_list'), 'Must implement delete_jump_list');
-assert(jumplistRs.includes('DeleteList'), 'Must call DeleteList to disable and hide jump lists');
-console.log('✓ Win32 ICustomDestinationList COM deletion and disable implementation verified');
+assert(jumplistRs.includes('AddUserTasks'), 'Must call AddUserTasks to register jump list items');
+assert(jumplistRs.includes('CommitList'), 'Must call CommitList to commit jump list');
+assert(jumplistRs.includes('IShellLinkW'), 'Must create IShellLinkW entries for tasks');
+console.log('✓ Win32 ICustomDestinationList COM registration implementation verified');
 
 // 2. Verify exports in crates/core/src/lib.rs
 const coreLibRs = fs.readFileSync(path.join(repoRoot, 'crates', 'core', 'src', 'lib.rs'), 'utf8');
@@ -64,16 +67,18 @@ console.log('✓ Crate core exports verified');
 // 3. Verify Desktop Mail app wiring
 const mailLibRs = fs.readFileSync(path.join(repoRoot, 'apps', 'desktop-mail', 'src-tauri', 'src', 'lib.rs'), 'utf8');
 assert(mailLibRs.includes('register_mail_jumplist'), 'Desktop Mail must declare register_mail_jumplist command');
-assert(mailLibRs.includes('delete_jump_list'), 'Desktop Mail must call delete_jump_list on startup');
-assert(mailLibRs.includes('resolve_mail_target_url'), 'Desktop Mail must use resolve_mail_target_url for arguments');
-console.log('✓ Desktop Mail startup jump list disabling and CLI routing verified');
+assert(mailLibRs.includes('register_jump_list'), 'Desktop Mail must call register_jump_list on startup');
+assert(mailLibRs.includes('get_mail_jumplist_tasks'), 'Desktop Mail must register mail jumplist tasks');
+assert(mailLibRs.includes('resolve_launch_target_from_args'), 'Desktop Mail must use resolve_launch_target_from_args');
+console.log('✓ Desktop Mail startup jump list registration and CLI routing verified');
 
 // 4. Verify Desktop Calendar app wiring
 const calLibRs = fs.readFileSync(path.join(repoRoot, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
 assert(calLibRs.includes('register_calendar_jumplist'), 'Desktop Calendar must declare register_calendar_jumplist command');
-assert(calLibRs.includes('delete_jump_list'), 'Desktop Calendar must call delete_jump_list on startup');
-assert(calLibRs.includes('resolve_calendar_target_url'), 'Desktop Calendar must use resolve_calendar_target_url');
-console.log('✓ Desktop Calendar startup jump list disabling and CLI routing verified');
+assert(calLibRs.includes('register_jump_list'), 'Desktop Calendar must call register_jump_list on startup');
+assert(calLibRs.includes('get_calendar_jumplist_tasks'), 'Desktop Calendar must register calendar jumplist tasks');
+assert(calLibRs.includes('resolve_launch_target_from_args'), 'Desktop Calendar must use resolve_launch_target_from_args');
+console.log('✓ Desktop Calendar startup jump list registration and CLI routing verified');
 
 // 5. Verify protocol resolution matches Jump List tasks
 const protocolRs = fs.readFileSync(path.join(repoRoot, 'crates', 'core', 'src', 'protocol.rs'), 'utf8');
@@ -84,6 +89,7 @@ assert(protocolRs.includes('--url='), 'Must handle --url= arguments');
 
 // Calendar jump list targets
 assert(protocolRs.includes('https://calendar.google.com/calendar/u/0/r/eventedit'), 'Must route --new-event to eventedit');
+assert(protocolRs.includes('https://calendar.google.com/calendar/u/0/r/tasks'), 'Must route --new-task to tasks');
 assert(protocolRs.includes('https://calendar.google.com/calendar/u/0/r/day'), 'Must route --today / --day to day view');
 assert(protocolRs.includes('https://calendar.google.com/calendar/u/0/r/week'), 'Must route --week to week view');
 console.log('✓ Protocol routing logic matches Jump List arguments');

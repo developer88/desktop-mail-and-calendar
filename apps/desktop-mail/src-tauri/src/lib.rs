@@ -665,7 +665,10 @@ mod commands {
 
     #[tauri::command]
     pub fn register_mail_jumplist() -> Result<(), String> {
-        desktop_google_core::delete_jump_list(APP_ID)
+        desktop_google_core::register_jump_list(
+            APP_ID,
+            &desktop_google_core::get_mail_jumplist_tasks(),
+        )
     }
 
     #[tauri::command]
@@ -1193,7 +1196,6 @@ pub fn run() {
         })
         .setup(move |app| {
             let _ = desktop_google_core::register_mail_protocol_handlers(None);
-            let _ = desktop_google_core::delete_jump_list(APP_ID);
             let icon_path = desktop_google_core::register_aumid_with_icons(
                 APP_ID,
                 "Desktop Mail",
@@ -1203,6 +1205,10 @@ pub fn run() {
             if let Some(p) = icon_path {
                 let _ = APP_ICON_PATH.set(p);
             }
+            let _ = desktop_google_core::register_jump_list(
+                APP_ID,
+                &desktop_google_core::get_mail_jumplist_tasks(),
+            );
             use tauri_plugin_notification::NotificationExt;
             let app_click = app.handle().clone();
             let _ = app.notification().on_action(move |_action| {
