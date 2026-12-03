@@ -83,6 +83,13 @@ fn sync_child_webview_bounds<R: Runtime>(
             });
         }
     }
+
+    if let Some(subview) = app.get_webview("subview") {
+        let _ = subview.set_bounds(Rect {
+            position: PhysicalPosition::new(0, bar_h as i32).into(),
+            size: PhysicalSize::new(width, height.saturating_sub(bar_h)).into(),
+        });
+    }
 }
 
 fn broadcast_accounts_state<R: Runtime>(app: &AppHandle<R>) {
@@ -106,15 +113,122 @@ fn broadcast_accounts_state<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+fn set_shell_back_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    if let Some(shell) = app.get_webview("shell") {
+        let js = format!(
+            "window.__desktop_set_back_visible && window.__desktop_set_back_visible({});",
+            visible
+        );
+        let _ = shell.eval(&js);
+    }
+}
+
 fn update_shell_back_state<R: Runtime>(app: &AppHandle<R>, url_str: &str) {
     if let Some(visible) = desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail) {
-        if let Some(shell) = app.get_webview("shell") {
-            let js = format!(
-                "window.__desktop_set_back_visible && window.__desktop_set_back_visible({});",
-                visible
-            );
-            let _ = shell.eval(&js);
+        set_shell_back_visible(app, visible);
+    }
+}
+
+fn close_mail_subview<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(sv) = app.get_webview("subview") {
+        let _ = sv.close();
+    }
+    let label = active_webview_label(app);
+    if let Some(wv) = app.get_webview(&label) {
+        let _ = wv.show();
+        let _ = wv.set_focus();
+        if let Ok(url) = wv.url() {
+            update_shell_back_state(app, url.as_str());
+            return;
         }
+    }
+    set_shell_back_visible(app, false);
+}
+
+fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: tauri::Url) {
+    if let Some(sv) = app.get_webview("subview") {
+        let _ = sv.close();
+    }
+    let Some(window) = app.get_window("main") else {
+        return;
+    };
+
+    let account_opt = {
+        let state = app.state::<AppAccounts>();
+        let guard = state.0.lock().unwrap();
+        guard.accounts.iter().find(|a| a.id == account_id).cloned()
+    };
+
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let size = window.inner_size().unwrap_or(PhysicalSize::new(1280, 800));
+    let bar_h = titlebar_physical_height(scale).min(size.height);
+
+    let init_script = "window.addEventListener('keydown', function(e) { if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); document.title = '__desktop_cmd__:subview_back'; } }, true);";
+
+    let app_cmd = app.clone();
+    let app_nav = app.clone();
+    let app_win = app.clone();
+
+    let mut builder = WebviewBuilder::new("subview", WebviewUrl::External(url))
+        .user_agent(USER_AGENT)
+        .initialization_script(init_script);
+
+    if let Some(ref acc) = account_opt {
+        if let Some(dir) = profile_dir(APP_ID, acc) {
+            let _ = std::fs::create_dir_all(&dir);
+            builder = builder.data_directory(dir);
+        }
+    }
+
+    builder = builder
+        .on_document_title_changed(move |_wv, title| {
+            if title == "__desktop_cmd__:subview_back" {
+                close_mail_subview(&app_cmd);
+            }
+        })
+        .on_navigation(move |nav_url| {
+            let url_str = nav_url.as_str();
+            if desktop_google_core::should_open_in_external_browser(
+                url_str,
+                desktop_google_core::AppKind::Mail,
+            ) {
+                use tauri_plugin_shell::ShellExt;
+                let target = desktop_google_core::get_external_browser_target(url_str);
+                let _ = app_nav.shell().open(target, None);
+                false
+            } else {
+                true
+            }
+        })
+        .on_new_window(move |new_url, _features| {
+            let url_str = new_url.as_str();
+            if desktop_google_core::should_open_in_external_browser(
+                url_str,
+                desktop_google_core::AppKind::Mail,
+            ) {
+                use tauri_plugin_shell::ShellExt;
+                let target = desktop_google_core::get_external_browser_target(url_str);
+                let _ = app_win.shell().open(target, None);
+            } else if new_url.scheme() != "about" && new_url.scheme() != "javascript" {
+                if let Some(sv) = app_win.get_webview("subview") {
+                    let _ = sv.navigate(new_url);
+                }
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
+
+    if let Ok(sv) = window.add_child(
+        builder,
+        PhysicalPosition::new(0, bar_h as i32),
+        PhysicalSize::new(size.width, size.height.saturating_sub(bar_h)),
+    ) {
+        let active_label = active_webview_label(app);
+        if let Some(content_wv) = app.get_webview(&active_label) {
+            let _ = content_wv.hide();
+        }
+        let _ = sv.set_zoom(get_zoom());
+        let _ = sv.set_focus();
+        set_shell_back_visible(app, true);
     }
 }
 
@@ -137,6 +251,9 @@ fn broadcast_notifications_enabled<R: Runtime>(app: &AppHandle<R>, enabled: bool
 }
 
 fn switch_to_account<R: Runtime>(app: &AppHandle<R>, account_id: &str) -> AccountsState {
+    if let Some(sv) = app.get_webview("subview") {
+        let _ = sv.close();
+    }
     let (snapshot, labels_to_toggle) = {
         let state = app.state::<AppAccounts>();
         let mut guard = state.0.lock().unwrap();
@@ -205,6 +322,7 @@ fn spawn_account_webview<R: Runtime>(
     let label_nav = label.clone();
     let label_win = label.clone();
     let acc_id_title = account.id.clone();
+    let acc_id_win = account.id.clone();
 
     let mut content_builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed_url))
         .user_agent(USER_AGENT)
@@ -395,9 +513,15 @@ fn spawn_account_webview<R: Runtime>(
                         }
                     }
                 } else if url.scheme() != "about" && url.scheme() != "javascript" {
-                    update_shell_back_state(&app_win, url_str);
-                    if let Some(wv) = app_win.get_webview(&label_win) {
-                        let _ = wv.navigate(url);
+                    if desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail)
+                        == Some(true)
+                    {
+                        open_mail_subview(&app_win, &acc_id_win, url);
+                    } else {
+                        update_shell_back_state(&app_win, url_str);
+                        if let Some(wv) = app_win.get_webview(&label_win) {
+                            let _ = wv.navigate(url);
+                        }
                     }
                 }
                 tauri::webview::NewWindowResponse::Deny
@@ -691,6 +815,10 @@ mod commands {
 
     #[tauri::command]
     pub fn navigate_back<R: Runtime>(app: AppHandle<R>) {
+        if app.get_webview("subview").is_some() {
+            close_mail_subview(&app);
+            return;
+        }
         let label = active_webview_label(&app);
         let fallback = DesktopAppConfig::for_mail().initial_url;
         if let Some(wv) = app.get_webview(&label) {

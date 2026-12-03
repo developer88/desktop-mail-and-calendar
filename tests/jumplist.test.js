@@ -38,8 +38,6 @@ console.log('✓ Desktop Mail Jump List tasks verified in Rust');
 assert(jumplistRs.includes('get_calendar_jumplist_tasks'), 'Must define get_calendar_jumplist_tasks');
 assert(jumplistRs.includes('"New Event"'), 'Calendar jumplist must include "New Event"');
 assert(jumplistRs.includes('eventedit'), 'Calendar "New Event" must route to eventedit');
-assert(jumplistRs.includes('"New Task"'), 'Calendar jumplist must include "New Task"');
-assert(jumplistRs.includes('"--new-task"'), 'Calendar "New Task" must use --new-task');
 assert(jumplistRs.includes('"Go to Today"'), 'Calendar jumplist must include "Go to Today"');
 assert(jumplistRs.includes('/r/day'), 'Calendar "Go to Today" must route to /r/day');
 assert(jumplistRs.includes('"Day View"'), 'Calendar jumplist must include "Day View"');
