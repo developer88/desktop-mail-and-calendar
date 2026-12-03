@@ -76,6 +76,7 @@ console.log('✓ Desktop Mail startup jump list registration and CLI routing ver
 const calLibRs = fs.readFileSync(path.join(repoRoot, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
 assert(calLibRs.includes('register_calendar_jumplist'), 'Desktop Calendar must declare register_calendar_jumplist command');
 assert(calLibRs.includes('register_jump_list'), 'Desktop Calendar must call register_jump_list on startup');
+assert(calLibRs.includes('set_window_relaunch_properties'), 'Desktop Calendar must set window AUMID & relaunch properties for Jump List attachment');
 assert(calLibRs.includes('get_calendar_jumplist_tasks'), 'Desktop Calendar must register calendar jumplist tasks');
 assert(calLibRs.includes('resolve_launch_target_from_args'), 'Desktop Calendar must use resolve_launch_target_from_args');
 console.log('✓ Desktop Calendar startup jump list registration and CLI routing verified');

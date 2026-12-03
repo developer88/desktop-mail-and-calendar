@@ -1147,6 +1147,11 @@ pub fn run() {
                         hwnd,
                         desktop_google_core::WindowBackdrop::Mica,
                     );
+                    desktop_google_core::icon::windows::set_window_relaunch_properties(
+                        hwnd,
+                        APP_ID,
+                        "Desktop Calendar",
+                    );
                 }
             }
 
