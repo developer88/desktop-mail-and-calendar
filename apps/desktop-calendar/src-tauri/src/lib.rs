@@ -106,6 +106,20 @@ fn broadcast_accounts_state<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+fn update_shell_back_state<R: Runtime>(app: &AppHandle<R>, url_str: &str) {
+    if let Some(visible) =
+        desktop_google_core::is_standalone_subview_url(url_str, AppKind::Calendar)
+    {
+        if let Some(shell) = app.get_webview("shell") {
+            let js = format!(
+                "window.__desktop_set_back_visible && window.__desktop_set_back_visible({});",
+                visible
+            );
+            let _ = shell.eval(&js);
+        }
+    }
+}
+
 fn broadcast_notifications_enabled<R: Runtime>(app: &AppHandle<R>, enabled: bool) {
     let labels: Vec<String> = {
         let state = app.state::<AppAccounts>();
@@ -146,6 +160,9 @@ fn switch_to_account<R: Runtime>(app: &AppHandle<R>, account_id: &str) -> Accoun
                 let _ = wv.show();
                 let _ = wv.set_focus();
                 let _ = wv.set_zoom(get_zoom());
+                if let Ok(url) = wv.url() {
+                    update_shell_back_state(app, url.as_str());
+                }
             } else {
                 let _ = wv.hide();
             }
@@ -311,6 +328,7 @@ fn spawn_account_webview<R: Runtime>(
                 let _ = app_nav.shell().open(target, None);
                 false
             } else {
+                update_shell_back_state(&app_nav, url_str);
                 true
             }
         })
@@ -347,6 +365,7 @@ fn spawn_account_webview<R: Runtime>(
                 tauri::webview::NewWindowResponse::Deny
             } else {
                 if url.scheme() != "about" && url.scheme() != "javascript" {
+                    update_shell_back_state(&app_win, url_str);
                     if let Some(wv) = app_win.get_webview(&label_win) {
                         let _ = wv.navigate(url);
                     }
@@ -554,6 +573,19 @@ mod commands {
         }
         broadcast_notifications_enabled(&app, enabled);
         Ok(())
+    }
+
+    #[tauri::command]
+    pub fn navigate_back<R: Runtime>(app: AppHandle<R>) {
+        let label = active_webview_label(&app);
+        let fallback = DesktopAppConfig::for_calendar().initial_url;
+        if let Some(wv) = app.get_webview(&label) {
+            let js = format!(
+                "if (window.history.length > 1) {{ window.history.back(); }} else {{ window.location.replace('{}'); }}",
+                fallback
+            );
+            let _ = wv.eval(&js);
+        }
     }
 
     #[tauri::command]
@@ -955,6 +987,7 @@ pub fn run() {
             commands::register_calendar_jumplist,
             commands::get_windows_accent_color,
             commands::update_calendar_date_icon,
+            commands::navigate_back,
             commands::drag_window,
             commands::minimize_window,
             commands::maximize_window,

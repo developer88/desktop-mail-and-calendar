@@ -179,6 +179,17 @@
   color: #ffffff !important;
 }
 
+#desktop-caption-back {
+  display: none !important;
+  width: 38px !important;
+  height: 32px !important;
+  flex-shrink: 0 !important;
+}
+
+#desktop-caption-back.visible {
+  display: inline-flex !important;
+}
+
 .desktop-caption-btn svg {
   width: 10px !important;
   height: 10px !important;

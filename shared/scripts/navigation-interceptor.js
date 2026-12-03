@@ -94,10 +94,15 @@
     return isGoogleHost(host);
   }
 
-  // Keyboard reload shortcut: F5 or Ctrl+R / Cmd+R
+  // Keyboard reload shortcut: F5 or Ctrl+R / Cmd+R, and Back shortcut: Alt+ArrowLeft
   window.addEventListener('keydown', function(e) {
     if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R'))) {
       window.location.reload();
+    } else if (e.altKey && e.key === 'ArrowLeft') {
+      if (window.history.length > 1) {
+        e.preventDefault();
+        window.history.back();
+      }
     }
   }, true);
 

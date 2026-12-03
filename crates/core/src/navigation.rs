@@ -291,6 +291,54 @@ pub fn should_open_in_external_browser(raw_url: &str, app_kind: AppKind) -> bool
     }
 }
 
+/// Determines whether a URL is a top-level standalone sub-view that lacks the main SPA
+/// navigation bar (such as Gmail's "View entire message" `view=lg`, print `view=pt`,
+/// standalone compose `view=cm`, or Calendar's `eventedit` / `addcalendar` / `export`),
+/// or `Some(false)` for the main SPA view, or `None` for background/widget/iframe URLs.
+pub fn is_standalone_subview_url(raw_url: &str, app_kind: AppKind) -> Option<bool> {
+    let parsed = Url::parse(raw_url).ok()?;
+    let scheme = parsed.scheme();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+
+    let host = parsed.host_str()?.to_lowercase();
+    let path = parsed.path().to_lowercase();
+    let query_lower = parsed.query().unwrap_or("").to_lowercase();
+
+    // Ignore embedded widgets/sidebars/companion iframes
+    if path.contains("/embed")
+        || path.contains("/widget")
+        || query_lower.contains("companion")
+        || query_lower.contains("embed")
+    {
+        return None;
+    }
+
+    if is_auth_host_or_path(&host, parsed.path()) {
+        return Some(true);
+    }
+
+    match app_kind {
+        AppKind::Mail if host == "mail.google.com" || host.starts_with("mail.google.") => {
+            let is_standalone = parsed.query_pairs().any(|(k, v)| {
+                k.eq_ignore_ascii_case("view")
+                    && matches!(v.to_ascii_lowercase().as_str(), "lg" | "pt" | "cm" | "om")
+            });
+            Some(is_standalone)
+        }
+        AppKind::Calendar
+            if host == "calendar.google.com" || host.starts_with("calendar.google.") =>
+        {
+            let is_standalone = path.contains("/r/eventedit")
+                || path.contains("/r/settings/addcalendar")
+                || path.contains("/r/settings/export");
+            Some(is_standalone)
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -545,6 +593,74 @@ mod tests {
             "mailto:person@example.com",
             AppKind::Calendar
         ));
+    }
+
+    #[test]
+    fn test_standalone_subview_detection_for_contextual_back() {
+        // Gmail standalone views show Back button
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://mail.google.com/mail/u/0/?ui=2&ik=abc&view=lg&permmsgid=msg-f:123",
+                AppKind::Mail
+            ),
+            Some(true)
+        );
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://mail.google.com/mail/u/0/?view=pt&ik=abc",
+                AppKind::Mail
+            ),
+            Some(true)
+        );
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=a@b.com",
+                AppKind::Mail
+            ),
+            Some(true)
+        );
+        // Gmail main SPA hides Back button
+        assert_eq!(
+            is_standalone_subview_url("https://mail.google.com/mail/u/0/#inbox", AppKind::Mail),
+            Some(false)
+        );
+
+        // Calendar standalone views show Back button
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://calendar.google.com/calendar/u/0/r/eventedit?text=Sync",
+                AppKind::Calendar
+            ),
+            Some(true)
+        );
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://calendar.google.com/calendar/u/0/r/settings/addcalendar?cid=http://x/a.ics",
+                AppKind::Calendar
+            ),
+            Some(true)
+        );
+        // Calendar main SPA hides Back button
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://calendar.google.com/calendar/u/0/r",
+                AppKind::Calendar
+            ),
+            Some(false)
+        );
+
+        // Background widget / API URLs do not alter Back button state
+        assert_eq!(
+            is_standalone_subview_url("https://ogs.google.com/widget/app", AppKind::Mail),
+            None
+        );
+        assert_eq!(
+            is_standalone_subview_url(
+                "https://fonts.gstatic.com/s/roboto/v30.woff2",
+                AppKind::Mail
+            ),
+            None
+        );
     }
 
     #[test]

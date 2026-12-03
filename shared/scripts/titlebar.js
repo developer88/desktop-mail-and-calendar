@@ -252,6 +252,15 @@
       path.setAttribute('stroke', 'currentColor');
       path.setAttribute('stroke-width', '1.4');
       svg.appendChild(path);
+    } else if (type === 'back') {
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'M 12.5,8 L 3.5,8 M 7.5,4 L 3.5,8 L 7.5,12');
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
     } else if (type === 'gear') {
       const circle = document.createElementNS(svgNS, 'circle');
       circle.setAttribute('cx', '8');
@@ -2103,6 +2112,24 @@
     titlebar.id = 'desktop-custom-titlebar';
     titlebar.setAttribute('data-tauri-drag-region', 'deep');
 
+    // Contextual Back Button (shown only on standalone sub-views like "View entire message")
+    const backBtn = document.createElement('button');
+    backBtn.className = 'desktop-caption-btn back-btn';
+    backBtn.id = 'desktop-caption-back';
+    backBtn.title = 'Back (Alt+Left)';
+    backBtn.setAttribute('aria-label', 'Back');
+    backBtn.appendChild(createSvgIcon('back'));
+    backBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      closeMenu();
+      if (window.__TAURI__ && window.__TAURI__.core) {
+        window.__TAURI__.core.invoke('navigate_back').catch(() => {});
+      } else if (window.history.length > 1) {
+        window.history.back();
+      }
+    });
+
     const dragArea = document.createElement('div');
     dragArea.id = 'desktop-custom-titlebar-drag';
     dragArea.setAttribute('data-tauri-drag-region', 'deep');
@@ -2186,6 +2213,7 @@
     controls.appendChild(maxBtn);
     controls.appendChild(closeBtn);
 
+    titlebar.appendChild(backBtn);
     titlebar.appendChild(dragArea);
     titlebar.appendChild(controls);
 
@@ -2279,6 +2307,17 @@
     } catch (_) {}
   }
   initAccentColorSync();
+
+  window.__desktop_set_back_visible = function(visible) {
+    const btn = document.getElementById('desktop-caption-back');
+    if (btn) {
+      if (visible) {
+        btn.classList.add('visible');
+      } else {
+        btn.classList.remove('visible');
+      }
+    }
+  };
 
   // Expose UI methods for runtime interactions and headless UI testing
   window.__desktop_ui = {
