@@ -965,6 +965,7 @@ pub fn run() {
                 desktop_google_core::resolve_launch_target_from_args(&args, AppKind::Calendar)
             {
                 if let Ok(parsed) = target_url.parse() {
+                    update_shell_back_state(app, &target_url);
                     let label = active_webview_label(app);
                     if let Some(wv) = app.get_webview(&label) {
                         let _ = wv.navigate(parsed);

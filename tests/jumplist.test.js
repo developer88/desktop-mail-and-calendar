@@ -84,7 +84,7 @@ console.log('✓ Desktop Calendar startup jump list registration and CLI routing
 const protocolRs = fs.readFileSync(path.join(repoRoot, 'crates', 'core', 'src', 'protocol.rs'), 'utf8');
 
 // Mail jump list targets
-assert(protocolRs.includes('https://mail.google.com/mail/u/0/?view=cm&fs=1'), 'Must route --compose to in-app compose');
+assert(protocolRs.includes('https://mail.google.com/mail/u/0/#inbox?compose=new'), 'Must route --compose to in-app floating compose popup');
 assert(protocolRs.includes('--url='), 'Must handle --url= arguments');
 
 // Calendar jump list targets

@@ -273,9 +273,9 @@ pub fn resolve_mail_target_url(raw: &str) -> Option<String> {
 
     let lower = clean.to_ascii_lowercase();
 
-    // 1. Direct compose flags
+    // 1. Direct compose flags (opens Gmail's native floating compose popup without full-page reload)
     if lower == "--compose" || lower == "-c" || lower == "--new-message" || lower == "--new" {
-        return Some("https://mail.google.com/mail/u/0/?view=cm&fs=1".to_string());
+        return Some("https://mail.google.com/mail/u/0/#inbox?compose=new".to_string());
     }
 
     // 2. Direct --url= flag
@@ -1163,15 +1163,15 @@ END:VCALENDAR";
     fn test_resolve_mail_target_url_compose_and_views() {
         assert_eq!(
             resolve_mail_target_url("--compose").unwrap(),
-            "https://mail.google.com/mail/u/0/?view=cm&fs=1"
+            "https://mail.google.com/mail/u/0/#inbox?compose=new"
         );
         assert_eq!(
             resolve_mail_target_url("-c").unwrap(),
-            "https://mail.google.com/mail/u/0/?view=cm&fs=1"
+            "https://mail.google.com/mail/u/0/#inbox?compose=new"
         );
         assert_eq!(
             resolve_mail_target_url("--new-message").unwrap(),
-            "https://mail.google.com/mail/u/0/?view=cm&fs=1"
+            "https://mail.google.com/mail/u/0/#inbox?compose=new"
         );
         assert_eq!(
             resolve_mail_target_url("--url=https://mail.google.com/mail/u/0/#inbox").unwrap(),

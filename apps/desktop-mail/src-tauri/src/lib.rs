@@ -1109,9 +1109,45 @@ pub fn run() {
             if let Some(target_url) =
                 desktop_google_core::resolve_launch_target_from_args(&args, AppKind::Mail)
             {
-                if let Ok(parsed) = target_url.parse() {
+                if let Ok(parsed) = target_url.parse::<tauri::Url>() {
                     let label = active_webview_label(app);
                     if let Some(wv) = app.get_webview(&label) {
+                        let on_main_mail_spa = wv
+                            .url()
+                            .ok()
+                            .map(|cur| {
+                                cur.host_str()
+                                    .map(|h| h == "mail.google.com" || h.starts_with("mail.google."))
+                                    .unwrap_or(false)
+                                    && desktop_google_core::is_standalone_subview_url(
+                                        cur.as_str(),
+                                        AppKind::Mail,
+                                    ) == Some(false)
+                            })
+                            .unwrap_or(false);
+
+                        if on_main_mail_spa {
+                            if let Some(fragment) = parsed.fragment() {
+                                if fragment == "inbox?compose=new" {
+                                    let _ = wv.eval(
+                                        "var base = (window.location.hash || '#inbox').split('?')[0] || '#inbox'; window.location.hash = base + '?compose=new';",
+                                    );
+                                    return;
+                                } else if !fragment.is_empty() {
+                                    if let Ok(hash_json) =
+                                        serde_json::to_string(&format!("#{}", fragment))
+                                    {
+                                        let _ = wv.eval(&format!(
+                                            "window.location.hash = {};",
+                                            hash_json
+                                        ));
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+
+                        update_shell_back_state(app, &target_url);
                         let _ = wv.navigate(parsed);
                     }
                 }
