@@ -196,6 +196,12 @@ fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: taur
                 let target = desktop_google_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
+            } else if desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail)
+                == Some(false)
+            {
+                // Returning to main Gmail SPA -> close overlay subview cleanly
+                close_mail_subview(&app_nav);
+                false
             } else {
                 true
             }
@@ -322,6 +328,7 @@ fn spawn_account_webview<R: Runtime>(
     let label_nav = label.clone();
     let label_win = label.clone();
     let acc_id_title = account.id.clone();
+    let acc_id_nav = account.id.clone();
     let acc_id_win = account.id.clone();
 
     let mut content_builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed_url))
@@ -476,6 +483,9 @@ fn spawn_account_webview<R: Runtime>(
                 let target = desktop_google_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
+            } else if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Mail) {
+                open_mail_subview(&app_nav, &acc_id_nav, url.clone());
+                false
             } else {
                 update_shell_back_state(&app_nav, url_str);
                 true
@@ -513,9 +523,7 @@ fn spawn_account_webview<R: Runtime>(
                         }
                     }
                 } else if url.scheme() != "about" && url.scheme() != "javascript" {
-                    if desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail)
-                        == Some(true)
-                    {
+                    if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Mail) {
                         open_mail_subview(&app_win, &acc_id_win, url);
                     } else {
                         update_shell_back_state(&app_win, url_str);

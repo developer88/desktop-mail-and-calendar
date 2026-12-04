@@ -391,9 +391,53 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   assert(drawnTexts.some((t) => t.text === '265K' && t.width === 512), 'Canvas must format 265432 as "265K" matching Telegram style');
 
   // 1g. Verify Navigation Interceptor rewrites internal target="_blank" to "_self"
+  //     EXCEPT standalone subview links (like Gmail "View entire message" view=lg)
   const intLink = document.getElementById('int-link');
   intLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.strictEqual(intLink.target, '_self', 'Internal Google link with target="_blank" must be rewritten to "_self"');
+
+  const viewEntireLink = document.createElement('a');
+  viewEntireLink.id = 'view-entire-link';
+  viewEntireLink.href = 'https://mail.google.com/mail/u/0/?ui=2&ik=abc&view=lg&permmsgid=msg-f:123';
+  viewEntireLink.target = '_blank';
+  document.body.appendChild(viewEntireLink);
+  viewEntireLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.strictEqual(
+    viewEntireLink.target,
+    '_blank',
+    'Standalone subview link (view=lg) must keep target="_blank" so on_new_window opens overlay subview'
+  );
+
+  // Verify external Meet link with target="_blank" is NOT rewritten to "_self"
+  const meetLink = document.createElement('a');
+  meetLink.id = 'meet-link';
+  meetLink.href = 'https://meet.google.com/abc-defg-hij';
+  meetLink.target = '_blank';
+  document.body.appendChild(meetLink);
+  meetLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.strictEqual(meetLink.target, '_blank', 'External Meet link must keep target="_blank" for external browser');
+
+  // Verify mailto: link with query params routes cleanly via __DESKTOP_NAVIGATE__
+  let navigatedUrl = null;
+  window.__DESKTOP_NAVIGATE__ = (u) => {
+    navigatedUrl = u;
+  };
+  const mailtoLink = document.createElement('a');
+  mailtoLink.href = 'mailto:partner@example.com?subject=Test%20Subj&body=Hello';
+  document.body.appendChild(mailtoLink);
+  mailtoLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert(navigatedUrl && navigatedUrl.includes('to=partner%40example.com'), 'mailto must preserve decoded to=');
+  assert(navigatedUrl.includes('su=Test+Subj') || navigatedUrl.includes('su=Test%20Subj'), 'mailto must map subject= to su=');
+  assert(navigatedUrl.includes('body=Hello'), 'mailto must preserve body=');
+
+  // Verify Alt+ArrowLeft triggers history.back() when history.length > 1
+  let backCalled = false;
+  Object.defineProperty(window.history, 'length', { value: 2, configurable: true });
+  window.history.back = () => {
+    backCalled = true;
+  };
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }));
+  assert(backCalled, 'Alt+ArrowLeft must trigger history.back() when history.length > 1');
 
   env.cleanup();
   console.log('PASS: Desktop Mail full E2E lifecycle verified.');

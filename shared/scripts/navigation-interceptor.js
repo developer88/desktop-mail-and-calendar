@@ -68,6 +68,26 @@
     return false;
   }
 
+  function isStandaloneSubviewUrl(url) {
+    try {
+      const path = (url.pathname || '').toLowerCase();
+      if (url.searchParams) {
+        const view = (url.searchParams.get('view') || '').toLowerCase();
+        if (view === 'lg' || view === 'pt' || view === 'cm' || view === 'om') {
+          return true;
+        }
+      }
+      if (
+        path.includes('/r/eventedit') ||
+        path.includes('/r/settings/addcalendar') ||
+        path.includes('/r/settings/export')
+      ) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function isInternalUrl(url) {
     if (!url) return false;
     const proto = (url.protocol || '').toLowerCase();
@@ -192,7 +212,7 @@
 
     try {
       const url = new URL(href, window.location.href);
-      if (isInternalUrl(url)) {
+      if (isInternalUrl(url) && !isStandaloneSubviewUrl(url)) {
         // If an internal link requested a new window/tab, redirect in current window so it doesn't get blocked
         if (target.target === '_blank' || target.getAttribute('target') === '_blank') {
           target.target = '_self';

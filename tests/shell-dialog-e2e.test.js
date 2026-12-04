@@ -43,6 +43,17 @@ for (const [name, src] of [['Desktop Calendar', calLibRs], ['Desktop Mail', mail
   assert(src.includes('.transparent(true)'), `${name} must configure transparent(true) for Mica`);
   assert(src.includes('.owner_raw(hwnd)'), `${name} must use owner_raw(hwnd) for dialog window so it floats above WebView2`);
   assert(!src.includes('.parent_raw(hwnd)'), `${name} must NOT use parent_raw(hwnd) (WS_CHILD hides behind WebView2)`);
+
+  // Ensure zero-reload overlay "subview" is wired in on_navigation, on_new_window, and navigate_back
+  assert(src.includes('is_overlay_subview_url'), `${name} must check is_overlay_subview_url in navigation handlers`);
+  assert(src.includes('WebviewBuilder::new("subview"'), `${name} must spawn in-window overlay subview`);
+  assert(src.includes('app.get_webview("subview").is_some()'), `${name} navigate_back must close overlay subview without reloading main SPA`);
+  assert(src.includes('is_standalone_subview_url(url_str,'), `${name} must auto-close overlay subview when returning to main SPA`);
+
+  // Ensure single-instance, one-window-only, and AUMID attachment are wired
+  assert(src.includes('tauri_plugin_single_instance::init'), `${name} must enforce single instance via tauri_plugin_single_instance::init`);
+  assert(src.includes('url.scheme() != "about" && url.scheme() != "javascript"'), `${name} must guard about:/javascript: in on_new_window`);
+  assert(src.includes('set_window_relaunch_properties'), `${name} must set window AUMID & relaunch properties`);
 }
 console.log('PASS: Native menu, off-thread dialog spawn, and Mica backdrop verified for both apps.');
 
@@ -92,6 +103,19 @@ console.log('\n[2/4] Verifying Shell WebView on tauri.localhost...');
   const minBtn = document.getElementById('desktop-caption-min');
   minBtn.click();
   assert(invoked.some((c) => c.cmd === 'minimize_window'), 'Minimize button must invoke minimize_window');
+
+  // Verify contextual Back button in shell.html
+  const backBtn = document.getElementById('desktop-caption-back');
+  assert(backBtn, 'Contextual Back button must exist in shell.html');
+  assert(!backBtn.classList.contains('visible'), 'Contextual Back button must be hidden by default');
+  assert(backBtn.querySelector('svg'), 'Contextual Back button must render an SVG arrow icon');
+  assert(shellCss.includes('#desktop-caption-back.visible'), 'shell.css must define visible state for contextual Back button');
+  window.__desktop_set_back_visible(true);
+  assert(backBtn.classList.contains('visible'), '__desktop_set_back_visible(true) must show Back button');
+  backBtn.click();
+  assert(invoked.some((c) => c.cmd === 'navigate_back'), 'Clicking Back button must invoke navigate_back');
+  window.__desktop_set_back_visible(false);
+  assert(!backBtn.classList.contains('visible'), '__desktop_set_back_visible(false) must hide Back button');
   console.log('PASS: Shell WebView renders on tauri.localhost and dispatches native commands.');
 }
 

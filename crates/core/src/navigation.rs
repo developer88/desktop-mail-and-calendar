@@ -339,6 +339,50 @@ pub fn is_standalone_subview_url(raw_url: &str, app_kind: AppKind) -> Option<boo
     }
 }
 
+/// Returns `true` when `raw_url` is a standalone subview (e.g. Gmail's "View entire message"
+/// `view=lg`, print `view=pt`, show-original `view=om`, or Calendar's `eventedit` /
+/// `addcalendar` / `export`) that should open in an in-window overlay `"subview"` WebView
+/// so the main SPA stays alive underneath for instant zero-reload Back navigation.
+pub fn is_overlay_subview_url(raw_url: &str, app_kind: AppKind) -> bool {
+    let Ok(parsed) = Url::parse(raw_url) else {
+        return false;
+    };
+    let scheme = parsed.scheme();
+    if scheme != "http" && scheme != "https" {
+        return false;
+    }
+    let Some(host) = parsed.host_str().map(|h| h.to_lowercase()) else {
+        return false;
+    };
+    let path = parsed.path().to_lowercase();
+    let query_lower = parsed.query().unwrap_or("").to_lowercase();
+
+    if path.contains("/embed")
+        || path.contains("/widget")
+        || query_lower.contains("companion")
+        || query_lower.contains("embed")
+    {
+        return false;
+    }
+
+    match app_kind {
+        AppKind::Mail if host == "mail.google.com" || host.starts_with("mail.google.") => {
+            parsed.query_pairs().any(|(k, v)| {
+                k.eq_ignore_ascii_case("view")
+                    && matches!(v.to_ascii_lowercase().as_str(), "lg" | "pt" | "om")
+            })
+        }
+        AppKind::Calendar
+            if host == "calendar.google.com" || host.starts_with("calendar.google.") =>
+        {
+            path.contains("/r/eventedit")
+                || path.contains("/r/settings/addcalendar")
+                || path.contains("/r/settings/export")
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -661,6 +705,47 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn test_overlay_subview_url_preserves_main_spa() {
+        assert!(is_overlay_subview_url(
+            "https://mail.google.com/mail/u/0/?ui=2&ik=abc&view=lg&permmsgid=msg-f:123",
+            AppKind::Mail
+        ));
+        assert!(is_overlay_subview_url(
+            "https://mail.google.com/mail/u/0/?view=pt&ik=abc",
+            AppKind::Mail
+        ));
+        assert!(is_overlay_subview_url(
+            "https://mail.google.com/mail/u/0/?view=om&th=123",
+            AppKind::Mail
+        ));
+        assert!(!is_overlay_subview_url(
+            "https://mail.google.com/mail/u/0/#inbox",
+            AppKind::Mail
+        ));
+        assert!(!is_overlay_subview_url(
+            "https://accounts.google.com/ServiceLogin",
+            AppKind::Mail
+        ));
+
+        assert!(is_overlay_subview_url(
+            "https://calendar.google.com/calendar/u/0/r/eventedit?text=Sync",
+            AppKind::Calendar
+        ));
+        assert!(is_overlay_subview_url(
+            "https://calendar.google.com/calendar/u/0/r/settings/addcalendar?cid=http://x/a.ics",
+            AppKind::Calendar
+        ));
+        assert!(is_overlay_subview_url(
+            "https://calendar.google.com/calendar/u/0/r/settings/export",
+            AppKind::Calendar
+        ));
+        assert!(!is_overlay_subview_url(
+            "https://calendar.google.com/calendar/u/0/r",
+            AppKind::Calendar
+        ));
     }
 
     #[test]
