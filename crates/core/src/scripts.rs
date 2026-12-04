@@ -13,6 +13,7 @@ pub const NOTIFICATION_BRIDGE_SCRIPT: &str =
 pub const ACCOUNT_OBSERVER_SCRIPT: &str =
     include_str!("../../../shared/scripts/account-observer.js");
 pub const TITLEBAR_SCRIPT: &str = include_str!("../../../shared/scripts/titlebar.js");
+pub const MENU_SCRIPT: &str = include_str!("../../../shared/scripts/menu.js");
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct ProfilePayload {
@@ -275,6 +276,51 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
         shell = escaped_shell,
         theme = escaped_theme,
         titlebar = TITLEBAR_SCRIPT,
+    )
+}
+
+/// Constructs the script injected into the pre-warmed floating "menu" WebView window.
+pub fn get_menu_bundle(app_kind: AppKind) -> String {
+    let app_kind_str = match app_kind {
+        AppKind::Mail => "mail",
+        AppKind::Calendar => "calendar",
+    };
+    let accent = crate::theme::get_windows_accent_color();
+    let accent_css = crate::theme::generate_accent_css(&accent);
+    let escaped_accent = accent_css.replace('\\', "\\\\").replace('`', "\\`");
+    let escaped_shell = SHELL_CSS.replace('\\', "\\\\").replace('`', "\\`");
+
+    format!(
+        r#"
+(function() {{
+    window.__DESKTOP_APP_KIND__ = "{app_kind_str}";
+    function applyMenuStyles() {{
+        var target = document.head || document.documentElement;
+        if (!target) return;
+        if (!document.getElementById('desktop-accent-theme')) {{
+            var accentEl = document.createElement('style');
+            accentEl.id = 'desktop-accent-theme';
+            accentEl.textContent = `{accent}`;
+            target.appendChild(accentEl);
+        }}
+        if (!document.getElementById('desktop-shell-theme')) {{
+            var shellEl = document.createElement('style');
+            shellEl.id = 'desktop-shell-theme';
+            shellEl.textContent = `{shell}`;
+            target.appendChild(shellEl);
+        }}
+    }}
+    applyMenuStyles();
+    if (document.readyState === 'loading') {{
+        document.addEventListener('DOMContentLoaded', applyMenuStyles);
+    }}
+    {menu}
+}})();
+"#,
+        app_kind_str = app_kind_str,
+        accent = escaped_accent,
+        shell = escaped_shell,
+        menu = MENU_SCRIPT,
     )
 }
 

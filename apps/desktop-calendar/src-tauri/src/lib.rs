@@ -3,7 +3,9 @@ use desktop_google_core::{
         avatar_cache_path, download_avatar_to_cache, format_toast_attribution, profile_dir,
         webview_label, AccountInfo, AccountsState,
     },
-    scripts::{get_content_bundle, get_dialog_bundle, get_shell_bundle, ProfilePayload},
+    scripts::{
+        get_content_bundle, get_dialog_bundle, get_menu_bundle, get_shell_bundle, ProfilePayload,
+    },
     AppKind, DesktopAppConfig,
 };
 use std::path::Path;
@@ -12,11 +14,8 @@ use std::sync::{
     Mutex,
 };
 use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder},
-    webview::WebviewBuilder,
-    window::WindowBuilder,
-    AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Rect, Runtime, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent,
+    webview::WebviewBuilder, window::WindowBuilder, AppHandle, Manager, PhysicalPosition,
+    PhysicalSize, Rect, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 // Standard Microsoft Edge on Windows 11 User-Agent required by Google Calendar and Google Services
@@ -600,6 +599,57 @@ fn open_dialog_window_impl<R: Runtime>(
     }
 }
 
+fn ensure_menu_window_impl<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::WebviewWindow<R>> {
+    if let Some(existing) = app.get_webview_window("menu") {
+        return Some(existing);
+    }
+
+    let menu_script = get_menu_bundle(AppKind::Calendar);
+    let mut builder = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("menu.html".into()))
+        .title("Menu")
+        .inner_size(268.0, 290.0)
+        .resizable(false)
+        .decorations(false)
+        .shadow(true)
+        .visible(false)
+        .skip_taskbar(true)
+        .initialization_script(&menu_script);
+
+    #[cfg(target_os = "windows")]
+    if let Some(main_win) = app.get_window("main") {
+        if let Ok(hwnd) = main_win.hwnd() {
+            builder = builder.owner_raw(hwnd);
+        }
+    }
+
+    match builder.build() {
+        Ok(menu_win) => {
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd_obj) = menu_win.hwnd() {
+                unsafe {
+                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                }
+            }
+            let win_hide = menu_win.clone();
+            menu_win.on_window_event(move |event| match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = win_hide.hide();
+                }
+                WindowEvent::Focused(false) => {
+                    let _ = win_hide.hide();
+                }
+                _ => {}
+            });
+            Some(menu_win)
+        }
+        Err(e) => {
+            eprintln!("[Menu] Failed to create floating menu window: {}", e);
+            None
+        }
+    }
+}
+
 mod commands {
     use super::*;
 
@@ -871,140 +921,91 @@ mod commands {
 
     #[tauri::command]
     pub fn show_app_menu<R: Runtime>(app: AppHandle<R>, x: f64, y: f64) -> Result<(), String> {
-        let Some(window) = app.get_window("main") else {
+        let Some(main_win) = app.get_window("main") else {
+            return Ok(());
+        };
+        let Some(menu_win) = ensure_menu_window_impl(&app) else {
             return Ok(());
         };
 
-        let file_menu = SubmenuBuilder::new(&app, "File")
-            .item(
-                &MenuItemBuilder::with_id("view_reload", "Reload")
-                    .accelerator("CmdOrCtrl+R")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("app_settings", "Settings...")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("app_about", "About Desktop Calendar...")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("file_exit", "Exit")
-                    .accelerator("Alt+F4")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .build()
-            .map_err(|e| e.to_string())?;
+        if menu_win.is_visible().unwrap_or(false) {
+            let _ = menu_win.hide();
+            return Ok(());
+        }
 
-        let edit_menu = SubmenuBuilder::new(&app, "Edit")
-            .item(
-                &MenuItemBuilder::with_id("edit_undo", "Undo")
-                    .accelerator("CmdOrCtrl+Z")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("edit_redo", "Redo")
-                    .accelerator("CmdOrCtrl+Y")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("edit_cut", "Cut")
-                    .accelerator("CmdOrCtrl+X")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("edit_copy", "Copy")
-                    .accelerator("CmdOrCtrl+C")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("edit_paste", "Paste")
-                    .accelerator("CmdOrCtrl+V")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("edit_select_all", "Select All")
-                    .accelerator("CmdOrCtrl+A")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .build()
-            .map_err(|e| e.to_string())?;
+        let scale = main_win.scale_factor().unwrap_or(1.0);
+        let main_pos = main_win
+            .inner_position()
+            .unwrap_or(PhysicalPosition::new(0, 0));
+        let menu_w = 268.0_f64;
+        let offset_x = (x + 46.0 - menu_w).max(8.0);
+        let target_x = main_pos.x + (offset_x * scale).round() as i32;
+        let target_y = main_pos.y + ((y + 4.0) * scale).round() as i32;
 
-        let view_menu = SubmenuBuilder::new(&app, "View")
-            .item(
-                &MenuItemBuilder::with_id("view_zoom_reset", "Actual Size")
-                    .accelerator("CmdOrCtrl+0")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("view_zoom_in", "Zoom In")
-                    .accelerator("CmdOrCtrl+=")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("view_zoom_out", "Zoom Out")
-                    .accelerator("CmdOrCtrl+-")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("view_fullscreen", "Toggle Fullscreen")
-                    .accelerator("F11")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .build()
-            .map_err(|e| e.to_string())?;
+        let zoom_pct = (get_zoom() * 100.0).round() as u32;
+        let _ = menu_win.eval(&format!(
+            "window.__desktop_set_menu_zoom && window.__desktop_set_menu_zoom({});",
+            zoom_pct
+        ));
+        let _ = menu_win.set_position(PhysicalPosition::new(target_x, target_y));
+        let _ = menu_win.show();
+        let _ = menu_win.set_focus();
+        Ok(())
+    }
 
-        let window_menu = SubmenuBuilder::new(&app, "Window")
-            .item(
-                &MenuItemBuilder::with_id("win_minimize", "Minimize")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .item(
-                &MenuItemBuilder::with_id("win_maximize", "Maximize / Restore")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .separator()
-            .item(
-                &MenuItemBuilder::with_id("win_close", "Close")
-                    .build(&app)
-                    .map_err(|e| e.to_string())?,
-            )
-            .build()
-            .map_err(|e| e.to_string())?;
+    #[tauri::command]
+    pub fn close_menu<R: Runtime>(app: AppHandle<R>) {
+        if let Some(m) = app.get_webview_window("menu") {
+            let _ = m.hide();
+        }
+    }
 
-        let menu = MenuBuilder::new(&app)
-            .item(&file_menu)
-            .item(&edit_menu)
-            .item(&view_menu)
-            .item(&window_menu)
-            .build()
-            .map_err(|e| e.to_string())?;
+    #[tauri::command]
+    pub fn menu_zoom<R: Runtime>(app: AppHandle<R>, delta: f64) -> u32 {
+        set_zoom_level(&app, get_zoom() + delta);
+        (get_zoom() * 100.0).round() as u32
+    }
 
-        window
-            .popup_menu_at(&menu, LogicalPosition::new(x, y))
-            .map_err(|e| e.to_string())
+    #[tauri::command]
+    pub fn menu_zoom_reset<R: Runtime>(app: AppHandle<R>) -> u32 {
+        set_zoom_level(&app, 1.0);
+        100
+    }
+
+    #[tauri::command]
+    pub fn menu_action<R: Runtime>(app: AppHandle<R>, action: String) {
+        if let Some(m) = app.get_webview_window("menu") {
+            let _ = m.hide();
+        }
+        let active_label = active_webview_label(&app);
+        match action.as_str() {
+            "reload" => {
+                if let Some(wv) = app.get_webview(&active_label) {
+                    let _ = wv.reload();
+                }
+            }
+            "fullscreen" => {
+                if let Some(w) = app.get_window("main") {
+                    if let Ok(is_full) = w.is_fullscreen() {
+                        let _ = w.set_fullscreen(!is_full);
+                    }
+                }
+            }
+            "settings" => {
+                let app_dlg = app.clone();
+                std::thread::spawn(move || {
+                    open_dialog_window_impl(&app_dlg, "settings", false, true);
+                });
+            }
+            "about" => {
+                let app_dlg = app.clone();
+                std::thread::spawn(move || {
+                    open_dialog_window_impl(&app_dlg, "about", false, true);
+                });
+            }
+            "exit" => app.exit(0),
+            _ => {}
+        }
     }
 }
 
@@ -1156,6 +1157,10 @@ pub fn run() {
             commands::close_window,
             commands::close_dialog,
             commands::show_app_menu,
+            commands::close_menu,
+            commands::menu_action,
+            commands::menu_zoom,
+            commands::menu_zoom_reset,
             commands::mark_first_run_completed,
             commands::open_default_apps,
             commands::register_app_protocols,
@@ -1390,11 +1395,17 @@ pub fn run() {
                     let _ = app_setup.run_on_main_thread(move || {
                         open_dialog_window_impl(&app_welcome, "welcome", true, true);
                     });
+                    let app_menu = app_setup.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(800));
+                        let _ = ensure_menu_window_impl(&app_menu);
+                    });
                 } else {
                     let app_prewarm = app_setup.clone();
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(600));
                         open_dialog_window_impl(&app_prewarm, "settings", false, false);
+                        let _ = ensure_menu_window_impl(&app_prewarm);
                     });
                 }
             });

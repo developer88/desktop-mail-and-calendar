@@ -13,27 +13,25 @@ const shellCss = fs.readFileSync(path.join(root, 'shared/styles/shell.css'), 'ut
 const win11ThemeCss = fs.readFileSync(path.join(root, 'shared/styles/win11-theme.css'), 'utf8');
 
 // ============================================================================
-// 1. Verify Native Menu Structure & Mica Backdrop in Both Rust Apps
+// 1. Verify Floating Menu Window & Mica Backdrop in Both Rust Apps
 // ============================================================================
-console.log('\n[1/4] Verifying native menu structure, off-thread dialog spawn, and Mica backdrop...');
+console.log('\n[1/4] Verifying floating menu window, off-thread dialog spawn, and Mica backdrop...');
 for (const [name, src] of [['Desktop Calendar', calLibRs], ['Desktop Mail', mailLibRs]]) {
-  // Single File->Settings and File->About (no duplicates, no New Event/New Message)
+  // Single Settings/About actions (no duplicates, no New Event/New Message)
   assert(!src.includes('app_settings_top'), `${name} must NOT duplicate Settings at top level`);
   assert(!src.includes('file_new_event'), `${name} must NOT have New Event menu item`);
   assert(!src.includes('file_new_message'), `${name} must NOT have New Message menu item`);
 
-  const fileMenuMatch = src.match(/let file_menu = SubmenuBuilder::new\(&app, "File"\)([\s\S]*?)\.build\(\)/);
-  assert(fileMenuMatch, `${name} must define File submenu`);
-  assert(fileMenuMatch[1].includes('"app_settings"'), `${name} File submenu must contain Settings...`);
-  assert(fileMenuMatch[1].includes('"app_about"'), `${name} File submenu must contain About...`);
+  // Verify Option 1 floating "menu" WebView window & commands
+  assert(src.includes('ensure_menu_window_impl'), `${name} must define ensure_menu_window_impl`);
+  assert(src.includes('WebviewWindowBuilder::new(app, "menu"'), `${name} must build floating "menu" WebviewWindow`);
+  assert(src.includes('WindowEvent::Focused(false)'), `${name} floating menu must auto-hide on focus loss`);
+  assert(src.includes('commands::menu_action'), `${name} must register menu_action command`);
+  assert(src.includes('commands::menu_zoom'), `${name} must register menu_zoom command`);
+  assert(src.includes('commands::menu_zoom_reset'), `${name} must register menu_zoom_reset command`);
+  assert(src.includes('commands::close_menu'), `${name} must register close_menu command`);
 
-  // Ensure root MenuBuilder only adds the 4 standard submenus
-  const rootMenuMatch = src.match(/let menu = MenuBuilder::new\(&app\)([\s\S]*?)\.build\(\)/);
-  assert(rootMenuMatch, `${name} must build root MenuBuilder`);
-  assert(!rootMenuMatch[1].includes('app_settings'), `${name} root menu must not duplicate Settings`);
-  assert(!rootMenuMatch[1].includes('app_about'), `${name} root menu must not duplicate About`);
-
-  // Ensure dialog window creation in on_menu_event is spawned off the main thread
+  // Ensure dialog window creation is spawned off the main thread and pre-warmed
   assert(src.includes('open_dialog_window_impl(&app_dlg, "settings", false, true);'), `${name} must spawn Settings dialog off main thread`);
   assert(src.includes('open_dialog_window_impl(&app_dlg, "about", false, true);'), `${name} must spawn About dialog off main thread`);
   assert(src.includes('open_dialog_window_impl(&app_prewarm, "settings", false, false);'), `${name} must pre-warm hidden dialog window for instant opening`);
@@ -271,15 +269,60 @@ console.log('\n[4/5] Verifying dialog mode handles WebView2 document_start (null
 }
 
 // ============================================================================
-// 5. Verify UI HTML Entrypoints Exist for Both Apps
+// 5. Verify UI HTML Entrypoints Exist for Both Apps & Floating Menu Behavior
 // ============================================================================
-console.log('\n[5/5] Verifying shell.html and dialog.html exist for both apps...');
+console.log('\n[5/5] Verifying shell.html, dialog.html, menu.html, and floating menu behavior...');
 for (const app of ['desktop-calendar', 'desktop-mail']) {
-  for (const file of ['shell.html', 'dialog.html']) {
+  for (const file of ['shell.html', 'dialog.html', 'menu.html']) {
     const p = path.join(root, 'apps', app, 'ui', file);
     assert(fs.existsSync(p), `Missing ${app}/ui/${file}`);
   }
 }
-console.log('PASS: All shell.html and dialog.html assets exist.');
+
+{
+  const menuScript = fs.readFileSync(path.join(root, 'shared/scripts/menu.js'), 'utf8');
+  assert(!menuScript.includes('.innerHTML'), 'menu.js must never use .innerHTML');
+  assert(!menuScript.includes('insertAdjacentHTML'), 'menu.js must never use insertAdjacentHTML');
+
+  const dom = new JSDOM('<!DOCTYPE html><html class="desktop-menu-window"><head><title>Menu</title></head><body></body></html>', {
+    url: 'https://tauri.localhost/menu.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const { window } = dom;
+  const { document } = window;
+  const invoked = [];
+  window.__TAURI__ = {
+    core: {
+      invoke: (cmd, args) => {
+        invoked.push({ cmd, args });
+        if (cmd === 'menu_zoom') return Promise.resolve(args.delta > 0 ? 110 : 90);
+        if (cmd === 'menu_zoom_reset') return Promise.resolve(100);
+        return Promise.resolve();
+      }
+    }
+  };
+  const styleEl = document.createElement('style');
+  styleEl.textContent = shellCss;
+  document.head.appendChild(styleEl);
+  window.eval(menuScript);
+
+  const menuEl = document.getElementById('desktop-floating-menu');
+  assert(menuEl, 'Floating menu container must render in menu.html');
+  assert(menuEl.querySelectorAll('svg').length >= 6, 'Floating menu must render crisp SVG icons');
+
+  document.querySelector('[data-menu-action="settings"]').click();
+  assert(invoked.some((c) => c.cmd === 'menu_action' && c.args.action === 'settings'), 'Clicking Settings must invoke menu_action(settings)');
+
+  document.getElementById('desktop-fmenu-zoom-in').click();
+  assert(invoked.some((c) => c.cmd === 'menu_zoom' && c.args.delta === 0.1), 'Clicking Zoom + must invoke menu_zoom(+0.1)');
+
+  document.getElementById('desktop-fmenu-zoom-reset').click();
+  assert(invoked.some((c) => c.cmd === 'menu_zoom_reset'), 'Clicking Zoom % must invoke menu_zoom_reset');
+
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert(invoked.some((c) => c.cmd === 'close_menu'), 'Pressing Escape in menu must invoke close_menu');
+}
+console.log('PASS: All shell.html, dialog.html, menu.html, and floating menu tests passed.');
 console.log('\nALL DUAL-WEBVIEW SHELL & DIALOG E2E TESTS PASSED!');
 process.exit(0);
