@@ -424,7 +424,16 @@ fn spawn_account_webview<R: Runtime>(
                         if changed {
                             broadcast_accounts_state(&app_cmd);
                         }
-                        apply_unread_count(&win_cmd, total, None, None, None, None);
+                        let badge_count = {
+                            let state = app_cmd.state::<AppAccounts>();
+                            let guard = state.0.lock().unwrap();
+                            if guard.show_unread_badge {
+                                total
+                            } else {
+                                0
+                            }
+                        };
+                        apply_unread_count(&win_cmd, badge_count, None, None, None, None);
                     }
                     return;
                 }
@@ -453,7 +462,16 @@ fn spawn_account_webview<R: Runtime>(
                             if changed {
                                 broadcast_accounts_state(&app_cmd);
                             }
-                            apply_unread_count(&win_cmd, total, None, None, None, None);
+                            let badge_count = {
+                                let state = app_cmd.state::<AppAccounts>();
+                                let guard = state.0.lock().unwrap();
+                                if guard.show_unread_badge {
+                                    total
+                                } else {
+                                    0
+                                }
+                            };
+                            apply_unread_count(&win_cmd, badge_count, None, None, None, None);
                         }
                     }
                 }
@@ -600,6 +618,12 @@ fn open_dialog_window_impl<R: Runtime>(
 
     match builder.build() {
         Ok(dlg) => {
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd_obj) = dlg.hwnd() {
+                unsafe {
+                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                }
+            }
             let dlg_hide = dlg.clone();
             dlg.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
@@ -711,7 +735,19 @@ mod commands {
         }
 
         if let Some(window) = app.get_window("main") {
-            apply_unread_count(&window, total_unread, None, None, None, None);
+            let show_badge = {
+                let state = app.state::<AppAccounts>();
+                let guard = state.0.lock().unwrap();
+                guard.show_unread_badge
+            };
+            apply_unread_count(
+                &window,
+                if show_badge { total_unread } else { 0 },
+                None,
+                None,
+                None,
+                None,
+            );
         }
 
         std::thread::spawn(move || {
@@ -744,6 +780,32 @@ mod commands {
     }
 
     #[tauri::command]
+    pub fn set_unread_badge_enabled<R: Runtime>(
+        app: AppHandle<R>,
+        enabled: bool,
+    ) -> Result<(), String> {
+        let total = {
+            let state = app.state::<AppAccounts>();
+            let mut guard = state.0.lock().unwrap();
+            guard.show_unread_badge = enabled;
+            let _ = guard.save(APP_ID);
+            guard.total_unread()
+        };
+        broadcast_accounts_state(&app);
+        if let Some(window) = app.get_window("main") {
+            apply_unread_count(
+                &window,
+                if enabled { total } else { 0 },
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        Ok(())
+    }
+
+    #[tauri::command]
     pub fn update_unread_badge<R: Runtime>(
         app: AppHandle<R>,
         webview: tauri::Webview<R>,
@@ -757,17 +819,20 @@ mod commands {
             .unwrap_or("default")
             .to_string();
 
-        let (changed, total) = {
+        let (changed, total, show_badge) = {
             let state = app.state::<AppAccounts>();
             let mut guard = state.0.lock().unwrap();
-            guard.set_unread_count(&acc_id, count)
+            let (changed, total) = guard.set_unread_count(&acc_id, count);
+            (changed, total, guard.show_unread_badge)
         };
         if changed {
             broadcast_accounts_state(&app);
         }
 
         if let Some(window) = app.get_window("main") {
-            if total == count {
+            if !show_badge {
+                apply_unread_count(&window, 0, None, None, None, None);
+            } else if total == count {
                 apply_unread_count(&window, total, icon_rgba, overlay_rgba, width, height);
             } else {
                 apply_unread_count(&window, total, None, None, None, None);
@@ -1299,6 +1364,7 @@ pub fn run() {
             commands::switch_account,
             commands::remove_account,
             commands::set_notifications_enabled,
+            commands::set_unread_badge_enabled,
             commands::update_unread_badge,
             commands::handle_mailto,
             commands::handle_mail_url,

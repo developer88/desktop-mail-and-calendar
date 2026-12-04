@@ -366,11 +366,17 @@ html.desktop-calendar-app body {
   max-width: 92vw !important;
   height: 695px !important;
   max-height: 90vh !important;
-  font-family: "Google Sans", Roboto, "Segoe UI Variable Text", "Segoe UI", -apple-system, sans-serif !important;
+  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  text-rendering: optimizeLegibility !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
   user-select: none !important;
+}
+
+#desktop-settings-dialog svg,
+#desktop-splash-dialog svg {
+  shape-rendering: geometricPrecision !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -570,6 +576,7 @@ html.desktop-calendar-app body {
   align-items: flex-start !important;
   gap: 14px !important;
   flex: 1 !important;
+  min-width: 0 !important;
   padding-right: 16px !important;
 }
 
@@ -906,13 +913,19 @@ html.desktop-calendar-app body {
 }
 
 .desktop-settings-done-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   background: var(--win11-wrapper-accent, #0b57d0) !important;
   color: var(--win11-wrapper-accent-text, #ffffff) !important;
   border: none !important;
-  border-radius: 20px !important;
-  padding: 10px 28px !important;
+  border-radius: 999px !important;
+  height: 36px !important;
+  padding: 0 24px !important;
   font-size: 14px !important;
   font-weight: 500 !important;
+  line-height: 1 !important;
+  -webkit-font-smoothing: subpixel-antialiased !important;
   cursor: pointer !important;
   transition: background-color 0.15s ease, box-shadow 0.15s ease !important;
 }
@@ -1214,8 +1227,27 @@ html.desktop-dialog-window #desktop-splash-dialog {
   height: 100vh !important;
   max-width: 100vw !important;
   max-height: 100vh !important;
-  border-radius: 8px !important;
+  border-radius: 12px !important;
+  border: none !important;
   box-shadow: none !important;
+}
+
+#desktop-settings-dialog ::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+}
+
+#desktop-settings-dialog ::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+#desktop-settings-dialog ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16) !important;
+  border-radius: 999px !important;
+}
+
+#desktop-settings-dialog ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28) !important;
 }
 
 /* Dark mode enhancements when system prefers dark */

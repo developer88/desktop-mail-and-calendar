@@ -31,7 +31,10 @@
   function extractNameFromAria(aria, email) {
     const normalized = cleanText(aria);
     const emailIdx = normalized.indexOf(email);
-    let beforeEmail = emailIdx > 0 ? normalized.slice(0, emailIdx) : normalized;
+    if (emailIdx <= 0) {
+      return '';
+    }
+    let beforeEmail = normalized.slice(0, emailIdx);
     beforeEmail = beforeEmail
       .replace(/^(Google Account|Google-Konto|Compte Google|Cuenta de Google|Account Google)\s*:\s*/i, '')
       .replace(/,?\s*Google\s+(membership|One|Workspace)\b.*/i, '')
@@ -47,9 +50,9 @@
     let avatarUrl = '';
 
     try {
-      // 1. Look for Google Account switcher button in header / banner
+      // 1. Look for Google Account switcher button strictly in header / banner / SignOutOptions
       const candidates = document.querySelectorAll(
-        'a[aria-label*="Google Account"], a[aria-label*="Google-Konto"], a[aria-label*="@"], a[href*="SignOutOptions"], [data-ogsr-up] a'
+        'a[aria-label*="Google Account"], a[aria-label*="Google-Konto"], a[href*="SignOutOptions"], [data-ogsr-up] a, header a[aria-label*="@"], [role="banner"] a[aria-label*="@"]'
       );
       for (let i = 0; i < candidates.length; i++) {
         const el = candidates[i];

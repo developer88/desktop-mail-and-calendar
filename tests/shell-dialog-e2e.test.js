@@ -54,6 +54,7 @@ for (const [name, src] of [['Desktop Calendar', calLibRs], ['Desktop Mail', mail
   assert(src.includes('tauri_plugin_single_instance::init'), `${name} must enforce single instance via tauri_plugin_single_instance::init`);
   assert(src.includes('url.scheme() != "about" && url.scheme() != "javascript"'), `${name} must guard about:/javascript: in on_new_window`);
   assert(src.includes('set_window_relaunch_properties'), `${name} must set window AUMID & relaunch properties`);
+  assert(src.includes('apply_window_rounded_corners_win32'), `${name} must apply hardware-antialiased DWM rounded corners to dialog window`);
 }
 console.log('PASS: Native menu, off-thread dialog spawn, and Mica backdrop verified for both apps.');
 
@@ -109,6 +110,9 @@ console.log('\n[2/4] Verifying Shell WebView on tauri.localhost...');
   assert(backBtn, 'Contextual Back button must exist in shell.html');
   assert(!backBtn.classList.contains('visible'), 'Contextual Back button must be hidden by default');
   assert(backBtn.querySelector('svg'), 'Contextual Back button must render an SVG arrow icon');
+  assert.strictEqual(backBtn.querySelector('svg').getAttribute('shape-rendering'), 'geometricPrecision', 'SVG icons must use geometricPrecision for crisp Retina rendering');
+  assert(shellCss.includes('-webkit-font-smoothing: antialiased'), 'shell.css must enable antialiased font smoothing');
+  assert(win11ThemeCss.includes('text-rendering: optimizeLegibility'), 'win11-theme.css must enable optimizeLegibility');
   assert(shellCss.includes('#desktop-caption-back.visible'), 'shell.css must define visible state for contextual Back button');
   window.__desktop_set_back_visible(true);
   assert(backBtn.classList.contains('visible'), '__desktop_set_back_visible(true) must show Back button');
@@ -171,6 +175,7 @@ for (const mode of ['settings', 'about', 'welcome']) {
       contentEl.scrollTop = 180;
       window.__desktop_open_dialog_mode('general');
       assert.strictEqual(contentEl.scrollTop, 0, 'Reopening dialog mode must reset scrollTop to 0');
+      assert(!dialog.textContent.includes('Taskbar Unread Badge'), 'Calendar Settings must NOT show Taskbar Unread Badge toggle');
     }
     if (mode === 'about') {
       assert(dialog.textContent.includes('Desktop Calendar'), 'About mode must display Desktop Calendar info');
@@ -180,6 +185,55 @@ for (const mode of ['settings', 'about', 'welcome']) {
     doneBtn.click();
     assert(invoked.some((c) => c.cmd === 'close_dialog'), 'Done button must invoke close_dialog');
   }
+}
+
+// Verify Mail Settings includes Taskbar Unread Badge toggle (ON by default) and invokes set_unread_badge_enabled
+{
+  const dom = new JSDOM('<!DOCTYPE html><html class="desktop-dialog-window"><head><title>Desktop Dialog</title></head><body></body></html>', {
+    url: 'https://tauri.localhost/dialog.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const { window } = dom;
+  const { document } = window;
+  const invoked = [];
+  window.APP_KIND = 'mail';
+  window.PRIMARY_HOST = 'mail.google.com';
+  window.__DESKTOP_DIALOG_MODE__ = 'settings';
+  window.__DESKTOP_FIRST_RUN__ = false;
+  window.fetch = () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+  window.__TAURI__ = {
+    core: {
+      invoke: (cmd, args) => {
+        invoked.push({ cmd, args });
+        return Promise.resolve();
+      }
+    }
+  };
+  const styleEl = document.createElement('style');
+  styleEl.textContent = shellCss + '\n' + win11ThemeCss;
+  document.head.appendChild(styleEl);
+  window.eval(titlebarScript);
+
+  const dialog = document.getElementById('desktop-settings-dialog');
+  assert(dialog.textContent.includes('Taskbar Unread Badge'), 'Mail Settings must show Taskbar Unread Badge toggle');
+  const cards = Array.from(dialog.querySelectorAll('.desktop-settings-card'));
+  const badgeCard = cards.find((c) => c.textContent.includes('Taskbar Unread Badge'));
+  assert(badgeCard, 'Taskbar Unread Badge card must exist');
+  const toggleBtn = badgeCard.querySelector('.desktop-toggle-switch');
+  assert(toggleBtn && toggleBtn.classList.contains('on'), 'Taskbar Unread Badge toggle must be ON by default');
+  toggleBtn.click();
+  assert(!toggleBtn.classList.contains('on'), 'Clicking Taskbar Unread Badge toggle must turn it OFF');
+  assert(
+    invoked.some((c) => c.cmd === 'set_unread_badge_enabled' && c.args && c.args.enabled === false),
+    'Toggling Taskbar Unread Badge OFF must invoke set_unread_badge_enabled(false)'
+  );
+  toggleBtn.click();
+  assert(toggleBtn.classList.contains('on'), 'Clicking Taskbar Unread Badge toggle again must turn it ON');
+  assert(
+    invoked.some((c) => c.cmd === 'set_unread_badge_enabled' && c.args && c.args.enabled === true),
+    'Toggling Taskbar Unread Badge ON must invoke set_unread_badge_enabled(true)'
+  );
 }
 console.log('PASS: All child dialog modes (settings, about, welcome) verified.');
 

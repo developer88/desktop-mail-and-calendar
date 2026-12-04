@@ -215,6 +215,7 @@
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('width', '16');
     svg.setAttribute('height', '16');
+    svg.setAttribute('shape-rendering', 'geometricPrecision');
     svg.style.pointerEvents = 'none';
 
     if (type === 'menu') {
@@ -261,6 +262,23 @@
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
+    } else if (type === 'badge') {
+      const rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', '2');
+      rect.setAttribute('y', '3.5');
+      rect.setAttribute('width', '12');
+      rect.setAttribute('height', '9');
+      rect.setAttribute('rx', '2');
+      rect.setAttribute('fill', 'none');
+      rect.setAttribute('stroke', 'currentColor');
+      rect.setAttribute('stroke-width', '1.4');
+      svg.appendChild(rect);
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', '13');
+      circle.setAttribute('cy', '3.5');
+      circle.setAttribute('r', '2.5');
+      circle.setAttribute('fill', '#eb4034');
+      svg.appendChild(circle);
     } else if (type === 'gear') {
       const circle = document.createElementNS(svgNS, 'circle');
       circle.setAttribute('cx', '8');
@@ -886,7 +904,8 @@
   let accountsState = {
     active_account_id: 'default',
     accounts: [{ id: 'default', email: null, name: null, avatar_url: null, unread_count: 0 }],
-    notifications_enabled: true
+    notifications_enabled: true,
+    show_unread_badge: true
   };
   let activeAccountsRerender = null;
 
@@ -1003,6 +1022,9 @@
     accountsState = newState;
     if (typeof newState.notifications_enabled === 'boolean') {
       setPref('notifications_enabled', newState.notifications_enabled);
+    }
+    if (typeof newState.show_unread_badge === 'boolean') {
+      setPref('show_unread_badge', newState.show_unread_badge);
     }
     renderTitlebarAccountStack();
     if (typeof activeAccountsRerender === 'function') {
@@ -1231,6 +1253,23 @@
         testWrap.appendChild(testBtn);
         notifCardData.textWrap.appendChild(testWrap);
 
+        // 1b. Taskbar Unread Badge Pill (Desktop Mail only, enabled by default)
+        if (!isCalendar) {
+          renderToggleCard(
+            contentArea,
+            'badge',
+            'Taskbar Unread Badge',
+            'Show unread email count pill on the taskbar icon.',
+            'show_unread_badge',
+            true,
+            (enabled) => {
+              if (window.__TAURI__ && window.__TAURI__.core) {
+                window.__TAURI__.core.invoke('set_unread_badge_enabled', { enabled: Boolean(enabled) }).catch(() => {});
+              }
+            }
+          );
+        }
+
         // 2. Open at login (off by default)
         renderToggleCard(
           contentArea,
@@ -1341,12 +1380,6 @@
               activeBadge.textContent = 'Active';
               nameRow.appendChild(activeBadge);
             }
-            if (!isCalendar && acc.unread_count > 0) {
-              const unreadBadge = document.createElement('span');
-              unreadBadge.className = 'desktop-account-unread-badge';
-              unreadBadge.textContent = acc.unread_count + ' unread';
-              nameRow.appendChild(unreadBadge);
-            }
 
             const emailRow = document.createElement('div');
             emailRow.className = 'desktop-account-row-email';
@@ -1449,7 +1482,7 @@
         resetBtn.className = 'desktop-reset-btn';
         resetBtn.textContent = 'Reset stored permissions';
         resetBtn.addEventListener('click', () => {
-          ['notifications_enabled', 'open_at_login', 'perm_mic', 'perm_camera', 'perm_location'].forEach((k) => {
+          ['notifications_enabled', 'show_unread_badge', 'open_at_login', 'perm_mic', 'perm_camera', 'perm_location'].forEach((k) => {
             try { localStorage.removeItem('desktop_pref_' + k); } catch (_) {}
           });
           try { localStorage.removeItem('desktop_first_run_completed'); } catch (_) {}

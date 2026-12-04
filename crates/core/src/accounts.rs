@@ -52,6 +52,8 @@ pub struct AccountsState {
     pub accounts: Vec<AccountInfo>,
     #[serde(default = "default_true")]
     pub notifications_enabled: bool,
+    #[serde(default = "default_true")]
+    pub show_unread_badge: bool,
 }
 
 impl Default for AccountsState {
@@ -66,6 +68,7 @@ impl AccountsState {
             active_account_id: "default".to_string(),
             accounts: vec![AccountInfo::default_account()],
             notifications_enabled: true,
+            show_unread_badge: true,
         }
     }
 
@@ -348,6 +351,8 @@ mod tests {
     fn test_default_state_and_webview_labels() {
         let state = AccountsState::default_state();
         assert_eq!(state.active_account_id, "default");
+        assert!(state.notifications_enabled);
+        assert!(state.show_unread_badge);
         assert_eq!(state.accounts.len(), 1);
         assert_eq!(state.accounts[0].id, "default");
         assert_eq!(state.accounts[0].profile_subdir, None);

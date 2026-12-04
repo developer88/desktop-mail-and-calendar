@@ -580,6 +580,12 @@ fn open_dialog_window_impl<R: Runtime>(
 
     match builder.build() {
         Ok(dlg) => {
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd_obj) = dlg.hwnd() {
+                unsafe {
+                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                }
+            }
             let dlg_hide = dlg.clone();
             dlg.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {

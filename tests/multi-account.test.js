@@ -159,7 +159,7 @@ console.log('[1/4] PASS: Trusted Types CSP compliance verified.');
   assert(list.textContent.includes('personal@gmail.com'), 'Must display first account email');
   assert(list.textContent.includes('work@company.com'), 'Must display second account email');
   assert(list.textContent.includes('Active'), 'Must mark active account');
-  assert(list.textContent.includes('5 unread'), 'Must display unread count per account in Mail');
+  assert(!list.textContent.includes('5 unread'), 'Accounts menu must not clutter account rows with unread pills');
 
   const addInSettings = document.getElementById('desktop-accounts-add-btn');
   assert(addInSettings, 'Accounts tab must have Add account button');
@@ -182,6 +182,7 @@ console.log('[1/4] PASS: Trusted Types CSP compliance verified.');
 // 4. Account Observer Profile Extraction (including invisible chars & ", Google membership" stripping)
 {
   const dom = new JSDOM(`<!DOCTYPE html><html><head><title>Inbox (4) - test@gmail.com - Gmail</title></head><body>
+    <nav><a aria-label="hello@eremin.eu 31 unread has menu" href="#inbox">hello@eremin.eu</a></nav>
     <header>
       <a aria-label="Google Account: Andrey Eremin\u00A0\u200B(andrey@example.com), Google membership" href="https://accounts.google.com/SignOutOptions">
         <img src="https://lh3.googleusercontent.com/a/avatar123=s64" />

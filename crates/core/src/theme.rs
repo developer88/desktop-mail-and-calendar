@@ -294,6 +294,73 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, backdrop: WindowBackdrop)
     success
 }
 
+/// Applies native Windows 11 hardware-antialiased rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`)
+/// and neutral hairline border (`DWMWA_BORDER_COLOR`) to a frameless dialog window.
+#[cfg(target_os = "windows")]
+pub unsafe fn apply_window_rounded_corners_win32(hwnd: isize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryA(lp_lib_file_name: *const u8) -> *mut std::ffi::c_void;
+        fn GetProcAddress(
+            h_module: *mut std::ffi::c_void,
+            lp_proc_name: *const u8,
+        ) -> Option<unsafe extern "system" fn()>;
+        fn FreeLibrary(h_lib_module: *mut std::ffi::c_void) -> i32;
+    }
+
+    let dwmapi = LoadLibraryA(b"dwmapi.dll\0".as_ptr());
+    if dwmapi.is_null() {
+        return false;
+    }
+
+    let proc = GetProcAddress(dwmapi, b"DwmSetWindowAttribute\0".as_ptr());
+    let success = if let Some(func) = proc {
+        type DwmSetWindowAttributeFn = unsafe extern "system" fn(
+            hwnd: isize,
+            dw_attribute: u32,
+            pv_attribute: *const std::ffi::c_void,
+            cb_attribute: u32,
+        ) -> i32;
+        let func: DwmSetWindowAttributeFn = std::mem::transmute(func);
+
+        // DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
+        const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+        let corner_pref: u32 = 2;
+        let hr = func(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner_pref as *const u32 as *const std::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+
+        // DWMWA_BORDER_COLOR = 34, neutral subtle hairline (0x00DCDCDC COLORREF)
+        const DWMWA_BORDER_COLOR: u32 = 34;
+        let border_color: u32 = 0x00DCDCDC;
+        let _ = func(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            &border_color as *const u32 as *const std::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+
+        hr == 0
+    } else {
+        false
+    };
+
+    FreeLibrary(dwmapi);
+    success
+}
+
+#[cfg(not(target_os = "windows"))]
+pub unsafe fn apply_window_rounded_corners_win32(_hwnd: isize) -> bool {
+    false
+}
+
 #[cfg(not(windows))]
 pub unsafe fn apply_window_backdrop_win32(hwnd: isize, _backdrop: WindowBackdrop) -> bool {
     if hwnd == 0 {
