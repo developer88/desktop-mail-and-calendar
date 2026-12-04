@@ -714,7 +714,46 @@ for (let i = 0; i < scenarios.length; i++) {
       `${appName} floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
     );
   }
-  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}) and floating menu height=${menuH}px.`);
+  // Verify Update pill SVG icon and label are vertically centered with each other
+  const pillGeomPath = path.join(harnessDir, 'pill-geometry-check.html');
+  fs.writeFileSync(
+    pillGeomPath,
+    `<!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+    </head>
+    <body>
+      <script>
+        window.APP_KIND = 'calendar';
+        window.PRIMARY_HOST = 'calendar.google.com';
+        window.__DESKTOP_SHELL_ONLY__ = true;
+      </script>
+      <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+      <script>
+        window.addEventListener('load', function() {
+          window.__desktop_ui.showUpdateBanner('9.9.9', 'https://example.com');
+          var pill = document.getElementById('desktop-caption-update-pill');
+          var svg = pill.querySelector('svg').getBoundingClientRect();
+          var txt = pill.querySelector('span').getBoundingClientRect();
+          var diff = Math.abs((svg.top + svg.height / 2) - (txt.top + txt.height / 2));
+          document.documentElement.setAttribute('data-pill-diff', diff.toFixed(2));
+        });
+      </script>
+    </body>
+    </html>`
+  );
+  const pillDomOut = execSync(
+    `"${browserPath}" --headless=new --virtual-time-budget=1000 --dump-dom --window-size=600,100 "${toFileUrl(pillGeomPath)}"`,
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+  const pillMatch = pillDomOut.match(/data-pill-diff="([0-9.]+)"/);
+  assert(pillMatch, 'Headless browser must compute data-pill-diff');
+  const pillDiff = parseFloat(pillMatch[1]);
+  assert(pillDiff <= 1.5, `Update pill icon/text vertical centers must align within 1.5px (got ${pillDiff}px)`);
+
+  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px.`);
 }
 
 // 4. Clean up temporary test harnesses
