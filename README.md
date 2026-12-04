@@ -1,6 +1,6 @@
 # Desktop Mail & Desktop Calendar (Windows 11)
 
-[![Release](https://img.shields.io/badge/Release-v0.6.0-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
+[![Release](https://img.shields.io/badge/Version-0.9.0-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
 [![Rust](https://img.shields.io/badge/Rust-1.80+-orange.svg)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8DB.svg)](https://tauri.app/)
 [![Windows 11](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg)](https://www.microsoft.com/windows)
@@ -53,21 +53,19 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 
 ## ✨ Features & Windows 11 Integration
 
-* **Independent Lifecycles:** Separate standalone executables (`desktop-mail.exe` and `desktop-calendar.exe`). Closing your browser or encountering a tab crash does not interrupt your email or calendar. Closing the application window exits the process cleanly.
-* **Windows 11 Fluent Design:** Custom frameless titlebar with native Windows 11 minimize, maximize/restore, and close controls, hamburger menu (`File`, `Edit`, `View`, `Window`), full-window snapping, and adaptive theme synchronization (Dark/Light and Gmail background luminance sampling).
-* **Calibrated Window Dimensions:** Desktop Calendar defaults to `1380×920` (minimum `800×600`) so user profile avatars, action icons, companion sidebars, and drawer navigation display with zero horizontal cutoffs or layout shift.
-* **First-Run Welcome Notice Before Sign-In:** Dedicated `shell.css` stylesheet ensures the welcome notice and native controls render cleanly on initial startup even on `accounts.google.com` before user sign-in, with persistent dismissal tracking stored in `%LOCALAPPDATA%`.
-* **Dynamic Taskbar Icons & Badges:**
-  * **Desktop Mail:** Renders a Telegram-style red unread counter pill badge directly onto the taskbar icon and taskbar overlay badge (`1`–`999`, `K`, and `M` formatting), driven by both DOM mutation observers and native Win32 GDI+ `HICON` rendering.
-  * **Desktop Calendar:** Dynamically renders the current day of the month (`1`–`31`) in emerald green (`#15803d`) on the calendar taskbar icon and automatically updates across midnight.
-* **High-DPI Distinct Icon Identity:** Custom-crafted 1024×1024 and 512×512 tactile orange envelope (Mail) and emerald green desk calendar (Calendar) icons, bundled with multi-resolution Windows `.ico` resources and Win32 `IPropertyStore` taskbar Jump List relaunch metadata (`Desktop Mail` and `Desktop Calendar`).
-* **Smart External Link Routing:** First-party Google ecosystem domains (`*.google.com`, `*.googleapis.com`, `*.gstatic.com`, regional Google ccTLDs) remain in-app, while external links and Google redirector links (`google.com/url?q=...`) are automatically unwrapped and opened in your default Windows browser.
-* **Protocol & File Associations:**
-  * **Desktop Mail:** Supports `mailto:` URI command-line arguments and in-app `mailto:` links (RFC 6068 parser routing directly into the compose view).
-  * **Desktop Calendar:** Supports `webcal://`, `webcals://`, and `.ics` command-line arguments and in-app `webcal:` links, routing directly to the calendar subscription view.
-  * **Windows Default Apps Integration:** Full registration of `FriendlyAppName`, ProgID application records, and URL associations (`mailto:`, `webcal:`, `.ics`), allowing Windows 11 Settings &rarr; Default Apps to properly recommend Desktop Mail and Desktop Calendar with clean friendly names.
-* **Ultra High-DPI NSIS Setup Installers:** Dual distribution with both standalone portable binaries and setup installers with 6x High-DPI uncompressed branding bitmaps (984×1884) and full Windows PE `VERSIONINFO` metadata.
-* **Native Settings Modal & In-App Updates:** 3-tab Settings dialog (**General**, **Privacy & permissions**, **About**) built with strict DOM APIs (`createElementNS`) for 100% compliance with Google's Trusted Types CSP, including direct GitHub Releases update checking.
+* **Independent Lifecycles & Single-Instance One-Window Design:** Separate standalone executables (`desktop-mail.exe` and `desktop-calendar.exe`) enforced via `tauri-plugin-single-instance`. Launching a second instance—or opening `mailto:`, `webcal://`, `webcals://`, or `.ics` files—focuses the existing window and routes in-place instead of spawning duplicate windows. Closing the application window exits the process cleanly.
+* **Windows 11 Fluent Design & Multi-WebView Architecture:** Custom 32px frameless titlebar (`shell.html`) isolated from untouched Google content WebViews, native Windows 11 Mica backdrop (`DwmSetWindowAttribute`), hardware-antialiased rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`) on floating dialogs and menus, and automatic **Windows 11 Personalization Accent Color** synchronization (`DwmGetColorizationColor`).
+* **Custom Floating Menu Window:** Modern borderless floating menu (`menu.html`) with crisp `geometricPrecision` SVG icons, **Reload** (`Ctrl+R`), inline **Zoom** pill (`−` `100%` `+`), **Fullscreen** (`F11`), **Settings...**, **About**, and **Exit** (`Alt+F4`).
+* **Contextual Back Button & Zero-Reload Subviews:** Standalone subviews (such as Gmail's *"View entire message"*, Print, or Calendar's `eventedit`) open in an in-window overlay `"subview"` WebView while keeping the main SPA alive underneath—clicking the contextual `← Back` titlebar button (or pressing `Alt+Left`) returns instantaneously with zero reload.
+* **Multi-Account Support:** Add, switch, and remove multiple Google accounts with isolated WebView2 profile directories, Jira-style overlapping titlebar avatar stack, background unread/notification monitoring, and per-account toast attribution.
+* **Native Notifications & 1-Click Join Video Call:** Bridges Web Notifications / ServiceWorker notifications to native Windows 11 `ToastGeneric` notifications, including automatic Google Meet / video call URL extraction and a **[ Join Video Call ]** toast action button.
+* **Dynamic Taskbar Icons, Badges & Jump Lists:**
+  * **Desktop Mail:** Renders a Telegram-style red unread counter pill badge on the taskbar icon (`1`–`999`, `K`, and `M` formatting), controllable via the **Taskbar Unread Badge** toggle in Settings (enabled by default).
+  * **Desktop Calendar:** Dynamically renders the current day of the month (`1`–`31`) in emerald green (`#15803d`) on the window icon and updates across midnight (clean static "31" taskbar icon with zero dots).
+  * **Windows 11 Taskbar Jump Lists (`ICustomDestinationList`):** Right-click the taskbar icon for quick actions (**New Message**, **Inbox**, **Starred**, **Sent** for Mail; **New Event**, **Go to Today**, **Day View**, **Week View** for Calendar).
+* **Smart External Link Routing:** Keeps first-party Mail/Calendar navigation and auth flows in-app while routing external links, Google redirectors (`google.com/url?q=...`), `meet.google.com`, `docs/sheets/slides/drive.google.com`, `g.co`, `goo.gl`, `maps`, and cross-service links to your default Windows browser.
+* **Protocol & File Associations:** Supports `mailto:` (Desktop Mail) and `webcal://`, `webcals://`, and `.ics` files (Desktop Calendar), with full Windows Settings &rarr; Default Apps registration (`RegisteredApplications`, `Capabilities`, `FriendlyAppName`).
+* **High-DPI NSIS Setup Installers & 4-Tab Settings Dialog:** Setup installers with High-DPI branding bitmaps (`984×1884`), complete PE `VERSIONINFO` metadata, and a pre-warmed 4-tab Settings dialog (**General**, **Accounts**, **Privacy & permissions**, **About**) built with strict DOM APIs (`createElementNS`) for 100% Google Trusted Types CSP compliance.
 
 ---
 
@@ -83,7 +81,7 @@ desktop-google-apps/
 │   │   │   ├── build.rs                # Windows PE VERSIONINFO & icon resource compiler
 │   │   │   ├── icons/                  # 1024x1024, 512x512, 256x256, 128x128, 32x32 & ICO
 │   │   │   └── src/ (main.rs, lib.rs)
-│   │   └── ui/                         # Fallback offline & loader view
+│   │   └── ui/                         # shell.html, dialog.html, menu.html
 │   │
 │   └── desktop-calendar/               # Desktop Calendar (Tauri v2 application)
 │       ├── tauri.conf.json             # "Desktop Calendar" product & bundle configuration
@@ -92,18 +90,23 @@ desktop-google-apps/
 │       │   ├── build.rs                # Windows PE VERSIONINFO & icon resource compiler
 │       │   ├── icons/                  # 1024x1024, 512x512, blank_1024, blank_512 & ICO
 │       │   └── src/ (main.rs, lib.rs)
-│       └── ui/                         # Fallback offline & loader view
+│       └── ui/                         # shell.html, dialog.html, menu.html
 │
 ├── crates/
 │   └── core/                           # Shared Rust library (desktop-google-core)
 │       ├── Cargo.toml
 │       └── src/
 │           ├── lib.rs                  # Public exports
+│           ├── accounts.rs             # Multi-account persistence, avatars & badge preferences
+│           ├── aumid.rs                # Windows AUMID & icon registration
 │           ├── config.rs               # Window dimensions, initial URLs, first-run tracking
 │           ├── icon.rs                 # Win32 GDI+ HICON badge/date renderer & IPropertyStore
-│           ├── navigation.rs           # Google ecosystem URL classifier & redirect unwrapper
-│           ├── protocol.rs             # RFC 6068 mailto parser & compose URL converter
-│           └── scripts.rs              # Consolidated CSS & JS initialization bundle builder
+│           ├── jumplist.rs             # Windows 11 Taskbar Jump Lists (ICustomDestinationList)
+│           ├── navigation.rs           # URL classifier, subview detection & redirect unwrapper
+│           ├── protocol.rs             # RFC 6068 mailto, webcal, .ics & CLI arg resolver
+│           ├── scripts.rs              # Consolidated CSS & JS bundle builders (shell/dialog/menu)
+│           ├── theme.rs                # Windows 11 accent color, Mica & DWM rounded corners
+│           └── toast.rs                # Native ToastGeneric XML & meeting URL extraction
 │
 ├── docs/
 │   └── screenshots/                    # High-resolution documentation screenshots
@@ -117,14 +120,17 @@ desktop-google-apps/
 ├── shared/
 │   ├── installer/                      # High-DPI NSIS installer wizard bitmaps (984x1884)
 │   ├── scripts/
-│   │   ├── calendar-date-observer.js   # 512x512 live calendar date renderer & toast cleaner
-│   │   ├── navigation-interceptor.js   # Client-side link routing & keyboard reload shortcuts
-│   │   ├── titlebar.js                 # Frameless titlebar, menu, settings modal & updater
+│   │   ├── account-observer.js         # Google account profile, email & avatar extractor
+│   │   ├── calendar-date-observer.js   # 512x512 live calendar date renderer
+│   │   ├── menu.js                     # Custom floating hamburger menu (Option 1)
+│   │   ├── navigation-interceptor.js   # Client-side link routing & keyboard shortcuts
+│   │   ├── notification-bridge.js      # Web/ServiceWorker notification bridge to WinRT toast
+│   │   ├── titlebar.js                 # Frameless titlebar, settings modal & updater
 │   │   └── unread-observer.js          # 512x512 unread badge renderer & DOM/title observer
 │   └── styles/
-│       ├── shell.css                   # Standalone titlebar & first-run dialog stylesheet
-│       ├── win11-theme.css             # Windows 11 Fluent titlebar, menu & dialog styling
-│       └── declutter.css               # Clean web layout & scroll-lock styling
+│       ├── shell.css                   # Titlebar, floating menu & account UI styles
+│       ├── win11-theme.css             # Windows 11 Fluent dialog & welcome modal styling
+│       └── declutter.css               # Reserved layout styling (zero Google DOM interference)
 │
 ├── scripts/
 │   ├── build-installers.js             # NSIS setup installer compiler
@@ -136,11 +142,21 @@ desktop-google-apps/
 │
 ├── tests/
 │   ├── about-dialog.test.js            # Trusted Types CSP & SVG logo verification
+│   ├── accent-color.test.js            # Windows 11 accent color sync verification
+│   ├── calendar-date-e2e.test.js       # Calendar dynamic icon & clean taskbar E2E tests
+│   ├── calendar-protocol.test.js       # .ics & webcal:// protocol & installer tests
 │   ├── e2e-binaries.test.js            # E2E PE executable, installer & manifest verification
 │   ├── e2e-bundle.test.js              # E2E JSDOM full bundle simulation (Mail/Calendar/Auth)
 │   ├── icon-assets.test.js             # 1024x1024 & 512x512 PNG/ICO asset verification
+│   ├── jumplist.test.js                # Windows 11 Taskbar Jump Lists verification
 │   ├── mock-dom.js                     # Strict Trusted Types DOM mock
-│   └── observers.test.js               # Unread & calendar date observer verification
+│   ├── multi-account.test.js           # Multi-account UI & account observer tests
+│   ├── notification-bridge.test.js     # Notification bridge & toast action tests
+│   ├── notification-e2e-simulation.test.js # End-to-end notification simulation suite
+│   ├── observers.test.js               # Unread & calendar date observer verification
+│   ├── screenshot-ui.test.js           # Headless Edge visual regression & DOM geometry tests
+│   ├── shell-dialog-e2e.test.js        # Dual-webview shell, floating menu & dialog E2E tests
+│   └── update-notification.test.js     # Update checker & titlebar pill tests
 │
 ├── dist/                               # Staged release executables, installers & checksums
 ├── AGENTS.md                           # AI agent operating guidelines & brand constraints
