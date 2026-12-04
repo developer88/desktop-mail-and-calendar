@@ -681,16 +681,27 @@ html.desktop-calendar-app body {
 
 .desktop-settings-action-btn,
 .desktop-test-notif-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
+  line-height: 1 !important;
+  font-family: inherit !important;
   background: #f1f3f4 !important;
   color: var(--win11-wrapper-accent, #1a73e8) !important;
   border: 1px solid var(--win11-wrapper-accent-border, #dadce0) !important;
   border-radius: 8px !important;
-  padding: 6px 14px !important;
+  padding: 0 14px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   white-space: nowrap !important;
-  transition: all 0.15s ease !important;
+  outline: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.desktop-test-notif-btn {
+  min-width: 172px !important;
 }
 
 .desktop-settings-action-btn:hover,

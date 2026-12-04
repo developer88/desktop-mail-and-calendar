@@ -1236,7 +1236,7 @@
         testBtn.className = 'desktop-test-notif-btn';
         testBtn.textContent = 'Send test notification';
         testBtn.addEventListener('click', () => {
-          testBtn.textContent = 'Notification Sent ✓';
+          testBtn.textContent = 'Notification sent';
           try {
             if (typeof Notification !== 'undefined') {
               new Notification(isCalendar ? 'Desktop Calendar' : 'Desktop Mail', {

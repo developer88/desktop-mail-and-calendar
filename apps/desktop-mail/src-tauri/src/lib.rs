@@ -645,7 +645,7 @@ fn ensure_menu_window_impl<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Webv
     let menu_script = get_menu_bundle(AppKind::Mail);
     let mut builder = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("menu.html".into()))
         .title("Menu")
-        .inner_size(268.0, 290.0)
+        .inner_size(268.0, 250.0)
         .resizable(false)
         .decorations(false)
         .shadow(true)

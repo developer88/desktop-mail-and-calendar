@@ -111,6 +111,7 @@ console.log('\n[2/4] Verifying Shell WebView on tauri.localhost...');
   assert.strictEqual(backBtn.querySelector('svg').getAttribute('shape-rendering'), 'geometricPrecision', 'SVG icons must use geometricPrecision for crisp Retina rendering');
   assert(shellCss.includes('-webkit-font-smoothing: antialiased'), 'shell.css must enable antialiased font smoothing');
   assert(win11ThemeCss.includes('text-rendering: optimizeLegibility'), 'win11-theme.css must enable optimizeLegibility');
+  assert(win11ThemeCss.includes('min-width: 172px'), 'win11-theme.css must lock .desktop-test-notif-btn min-width to prevent layout jump');
   assert(shellCss.includes('#desktop-caption-back.visible'), 'shell.css must define visible state for contextual Back button');
   window.__desktop_set_back_visible(true);
   assert(backBtn.classList.contains('visible'), '__desktop_set_back_visible(true) must show Back button');

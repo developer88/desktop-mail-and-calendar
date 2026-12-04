@@ -1101,7 +1101,7 @@ html.desktop-menu-window body {
 
 #desktop-floating-menu {
   width: 100% !important;
-  height: 100% !important;
+  height: auto !important;
   padding: 6px !important;
   box-sizing: border-box !important;
   display: flex !important;
@@ -1114,6 +1114,7 @@ html.desktop-menu-window body {
   align-items: center !important;
   justify-content: space-between !important;
   height: 34px !important;
+  flex-shrink: 0 !important;
   padding: 0 10px !important;
   border-radius: 8px !important;
   border: none !important;
@@ -1164,6 +1165,7 @@ html.desktop-menu-window body {
 
 .desktop-fmenu-sep {
   height: 1px !important;
+  flex-shrink: 0 !important;
   background: rgba(0, 0, 0, 0.08) !important;
   margin: 4px 6px !important;
 }
@@ -1173,6 +1175,7 @@ html.desktop-menu-window body {
   align-items: center !important;
   justify-content: space-between !important;
   height: 36px !important;
+  flex-shrink: 0 !important;
   padding: 0 10px !important;
   font-size: 13px !important;
 }

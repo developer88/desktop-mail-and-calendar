@@ -517,6 +517,23 @@ const scenarios = [
       </body>
       </html>
     `
+  },
+  {
+    name: '18-floating-menu',
+    title: 'Floating Hamburger Menu Window (Option 1)',
+    generateHarness: () => `
+      <!DOCTYPE html>
+      <html class="desktop-menu-window">
+      <head>
+        <meta charset="utf-8">
+        <title>Menu</title>
+        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+      </head>
+      <body>
+        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'menu.js'))}"></script>
+      </body>
+      </html>
+    `
   }
 ];
 
@@ -598,6 +615,106 @@ for (let i = 0; i < scenarios.length; i++) {
   }
 
   passedCount++;
+}
+
+// Real Headless Chromium/Edge DOM Geometry Verification:
+// 1. Verify .desktop-test-notif-btn keeps identical width, height, and outline-style='none' on click
+// 2. Verify #desktop-floating-menu fits snugly inside 268x264 without overflow or excess bottom whitespace
+{
+  console.log('\n[Geometry] Verifying real headless browser layout & button stability...');
+  const geomPath = path.join(harnessDir, 'geometry-check.html');
+  fs.writeFileSync(
+    geomPath,
+    `<!DOCTYPE html>
+    <html class="desktop-dialog-window">
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+    </head>
+    <body>
+      <script>
+        window.APP_KIND = 'mail';
+        window.APP_VERSION = '${appVersion}';
+        window.__DESKTOP_DIALOG_MODE__ = 'settings';
+        window.__DESKTOP_FIRST_RUN__ = false;
+      </script>
+      <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+      <script>
+        window.addEventListener('load', function() {
+          setTimeout(function() {
+            var btn = document.querySelector('.desktop-test-notif-btn');
+            var before = btn.getBoundingClientRect();
+            btn.focus();
+            btn.click();
+            var after = btn.getBoundingClientRect();
+            var cs = getComputedStyle(btn);
+            document.documentElement.setAttribute('data-notif-check', JSON.stringify({
+              beforeW: Math.round(before.width),
+              beforeH: Math.round(before.height),
+              afterW: Math.round(after.width),
+              afterH: Math.round(after.height),
+              outline: cs.outlineStyle,
+              textAfter: btn.textContent
+            }));
+          }, 100);
+        });
+      </script>
+    </body>
+    </html>`
+  );
+  const domOut = execSync(
+    `"${browserPath}" --headless=new --virtual-time-budget=1500 --dump-dom --window-size=680,520 "${toFileUrl(geomPath)}"`,
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+  const match = domOut.match(/data-notif-check="([^"]+)"/);
+  assert(match, 'Headless browser must compute data-notif-check geometry');
+  const check = JSON.parse(match[1].replace(/&quot;/g, '"'));
+  assert.strictEqual(check.beforeW, check.afterW, `Test notification button width must not jump (${check.beforeW} -> ${check.afterW})`);
+  assert.strictEqual(check.beforeH, check.afterH, `Test notification button height must not jump (${check.beforeH} -> ${check.afterH})`);
+  assert.strictEqual(check.outline, 'none', 'Test notification button must not show focus outline');
+  assert.strictEqual(check.textAfter, 'Notification sent');
+
+  // Verify floating menu content height fits snugly inside 264px
+  const menuGeomPath = path.join(harnessDir, 'menu-geometry-check.html');
+  fs.writeFileSync(
+    menuGeomPath,
+    `<!DOCTYPE html>
+    <html class="desktop-menu-window">
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+    </head>
+    <body>
+      <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'menu.js'))}"></script>
+      <script>
+        window.addEventListener('load', function() {
+          var m = document.getElementById('desktop-floating-menu');
+          document.documentElement.setAttribute('data-menu-h', String(Math.round(m.scrollHeight)));
+        });
+      </script>
+    </body>
+    </html>`
+  );
+  const menuDomOut = execSync(
+    `"${browserPath}" --headless=new --virtual-time-budget=1000 --dump-dom --window-size=400,400 "${toFileUrl(menuGeomPath)}"`,
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+  const menuMatch = menuDomOut.match(/data-menu-h="(\d+)"/);
+  assert(menuMatch, 'Headless browser must compute data-menu-h');
+  const menuH = parseInt(menuMatch[1], 10);
+  // Extract inner_size(268.0, H) from desktop-mail and desktop-calendar to ensure exact pixel fit
+  for (const appName of ['desktop-mail', 'desktop-calendar']) {
+    const libSrc = fs.readFileSync(path.join(root, 'apps', appName, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+    const sizeMatch = libSrc.match(/WebviewWindowBuilder::new\(app,\s*"menu"[\s\S]*?\.inner_size\(268\.0,\s*([0-9.]+)\)/);
+    assert(sizeMatch, `${appName} must configure inner_size(268.0, ...) on menu window`);
+    const configuredH = parseFloat(sizeMatch[1]);
+    assert(
+      Math.abs(configuredH - menuH) <= 4,
+      `${appName} floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
+    );
+  }
+  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}) and floating menu height=${menuH}px.`);
 }
 
 // 4. Clean up temporary test harnesses
