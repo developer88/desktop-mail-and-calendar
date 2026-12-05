@@ -72,7 +72,7 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 ## 📁 Repository Structure
 
 ```text
-desktop-google-apps/
+desktop-mail-and-calendar/
 ├── apps/
 │   ├── desktop-mail/                   # Desktop Mail (Tauri v2 application)
 │   │   ├── tauri.conf.json             # "Desktop Mail" product & bundle configuration
@@ -93,7 +93,7 @@ desktop-google-apps/
 │       └── ui/                         # shell.html, dialog.html, menu.html
 │
 ├── crates/
-│   └── core/                           # Shared Rust library (desktop-google-core)
+│   └── core/                           # Shared Rust library (desktop-apps-core)
 │       ├── Cargo.toml
 │       └── src/
 │           ├── lib.rs                  # Public exports
@@ -129,8 +129,7 @@ desktop-google-apps/
 │   │   └── unread-observer.js          # 512x512 unread badge renderer & DOM/title observer
 │   └── styles/
 │       ├── shell.css                   # Titlebar, floating menu & account UI styles
-│       ├── win11-theme.css             # Windows 11 Fluent dialog & welcome modal styling
-│       └── declutter.css               # Reserved layout styling (zero Google DOM interference)
+│       └── win11-theme.css             # Windows 11 Fluent dialog & welcome modal styling
 │
 ├── scripts/
 │   ├── build-installers.js             # NSIS setup installer compiler

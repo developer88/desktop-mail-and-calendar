@@ -1,4 +1,4 @@
-use desktop_google_core::{
+use desktop_apps_core::{
     accounts::{
         avatar_cache_path, download_avatar_to_cache, format_toast_attribution, profile_dir,
         webview_label, AccountInfo, AccountsState,
@@ -123,8 +123,7 @@ fn set_shell_back_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 }
 
 fn update_shell_back_state<R: Runtime>(app: &AppHandle<R>, url_str: &str) {
-    if let Some(visible) =
-        desktop_google_core::is_standalone_subview_url(url_str, AppKind::Calendar)
+    if let Some(visible) = desktop_apps_core::is_standalone_subview_url(url_str, AppKind::Calendar)
     {
         set_shell_back_visible(app, visible);
     }
@@ -189,15 +188,15 @@ fn open_calendar_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: 
         })
         .on_navigation(move |nav_url| {
             let url_str = nav_url.as_str();
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Calendar,
+                desktop_apps_core::AppKind::Calendar,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
-            } else if desktop_google_core::is_standalone_subview_url(url_str, AppKind::Calendar)
+            } else if desktop_apps_core::is_standalone_subview_url(url_str, AppKind::Calendar)
                 == Some(false)
             {
                 // Returning from eventedit/addcalendar to main Calendar SPA -> close overlay subview cleanly
@@ -209,12 +208,12 @@ fn open_calendar_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: 
         })
         .on_new_window(move |new_url, _features| {
             let url_str = new_url.as_str();
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Calendar,
+                desktop_apps_core::AppKind::Calendar,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_win.shell().open(target, None);
             } else if new_url.scheme() != "about" && new_url.scheme() != "javascript" {
                 if let Some(sv) = app_win.get_webview("subview") {
@@ -344,9 +343,9 @@ fn spawn_account_webview<R: Runtime>(
         .on_document_title_changed(move |_webview, title| {
             if let Some(cmd) = title.strip_prefix("__desktop_cmd__:") {
                 if let Some(hex_data) = cmd.strip_prefix("notify:") {
-                    if let Some(json_str) = desktop_google_core::scripts::from_hex(hex_data) {
+                    if let Some(json_str) = desktop_apps_core::scripts::from_hex(hex_data) {
                         if let Ok(payload) = serde_json::from_str::<
-                            desktop_google_core::scripts::NotificationPayload,
+                            desktop_apps_core::scripts::NotificationPayload,
                         >(&json_str)
                         {
                             let meeting_url = payload
@@ -355,10 +354,10 @@ fn spawn_account_webview<R: Runtime>(
                                     payload
                                         .body
                                         .as_deref()
-                                        .and_then(desktop_google_core::toast::extract_meeting_url)
+                                        .and_then(desktop_apps_core::toast::extract_meeting_url)
                                 })
                                 .or_else(|| {
-                                    desktop_google_core::toast::extract_meeting_url(&payload.title)
+                                    desktop_apps_core::toast::extract_meeting_url(&payload.title)
                                 });
                             show_native_toast(
                                 &app_cmd,
@@ -374,7 +373,7 @@ fn spawn_account_webview<R: Runtime>(
                     return;
                 }
                 if let Some(hex_data) = cmd.strip_prefix("profile:") {
-                    if let Some(json_str) = desktop_google_core::scripts::from_hex(hex_data) {
+                    if let Some(json_str) = desktop_apps_core::scripts::from_hex(hex_data) {
                         if let Ok(profile) = serde_json::from_str::<ProfilePayload>(&json_str) {
                             let avatar_url_to_fetch = {
                                 let state = app_cmd.state::<AppAccounts>();
@@ -423,7 +422,7 @@ fn spawn_account_webview<R: Runtime>(
 
             let url_str = url.as_str();
             if url.scheme() == "webcal" || url.scheme() == "webcals" {
-                let target = desktop_google_core::to_calendar_subscribe_url(url_str);
+                let target = desktop_apps_core::to_calendar_subscribe_url(url_str);
                 if let Ok(parsed_target) = target.parse() {
                     if let Some(wv) = app_nav.get_webview(&label_nav) {
                         let _ = wv.navigate(parsed_target);
@@ -443,15 +442,15 @@ fn spawn_account_webview<R: Runtime>(
                 }
             }
 
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Calendar,
+                desktop_apps_core::AppKind::Calendar,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
-            } else if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Calendar) {
+            } else if desktop_apps_core::is_overlay_subview_url(url_str, AppKind::Calendar) {
                 let already_on_calendar = app_nav
                     .get_webview(&label_nav)
                     .and_then(|wv| wv.url().ok())
@@ -472,7 +471,7 @@ fn spawn_account_webview<R: Runtime>(
         .on_new_window(move |url, _features| {
             let url_str = url.as_str();
             if url.scheme() == "webcal" || url.scheme() == "webcals" {
-                let target = desktop_google_core::to_calendar_subscribe_url(url_str);
+                let target = desktop_apps_core::to_calendar_subscribe_url(url_str);
                 if let Ok(parsed_target) = target.parse() {
                     if let Some(wv) = app_win.get_webview(&label_win) {
                         let _ = wv.navigate(parsed_target);
@@ -492,17 +491,17 @@ fn spawn_account_webview<R: Runtime>(
                 }
             }
 
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Calendar,
+                desktop_apps_core::AppKind::Calendar,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_win.shell().open(target, None);
                 tauri::webview::NewWindowResponse::Deny
             } else {
                 if url.scheme() != "about" && url.scheme() != "javascript" {
-                    if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Calendar) {
+                    if desktop_apps_core::is_overlay_subview_url(url_str, AppKind::Calendar) {
                         open_calendar_subview(&app_win, &acc_id_win, url);
                     } else {
                         update_shell_back_state(&app_win, url_str);
@@ -557,7 +556,7 @@ fn set_main_modal_locked<R: Runtime>(app: &AppHandle<R>, locked: bool) {
     if let Some(main_win) = app.get_window("main") {
         if let Ok(hwnd) = main_win.hwnd() {
             unsafe {
-                desktop_google_core::set_window_enabled_win32(hwnd.0 as isize, !locked);
+                desktop_apps_core::set_window_enabled_win32(hwnd.0 as isize, !locked);
             }
         }
         if !locked {
@@ -621,7 +620,7 @@ fn open_dialog_window_impl<R: Runtime>(
             #[cfg(target_os = "windows")]
             if let Ok(hwnd_obj) = dlg.hwnd() {
                 unsafe {
-                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                    desktop_apps_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
                 }
             }
             position_dialog_over_main(app, &dlg, w, h);
@@ -677,7 +676,7 @@ fn ensure_menu_window_impl<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Webv
             #[cfg(target_os = "windows")]
             if let Ok(hwnd_obj) = menu_win.hwnd() {
                 unsafe {
-                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                    desktop_apps_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
                 }
             }
             let win_hide = menu_win.clone();
@@ -896,7 +895,7 @@ mod commands {
 
     #[tauri::command]
     pub fn mark_first_run_completed() {
-        desktop_google_core::config::mark_first_run_completed(APP_ID);
+        desktop_apps_core::config::mark_first_run_completed(APP_ID);
     }
 
     #[tauri::command]
@@ -907,7 +906,7 @@ mod commands {
 
     #[tauri::command]
     pub fn register_app_protocols() -> Result<(), String> {
-        desktop_google_core::register_calendar_protocol_handlers(None)
+        desktop_apps_core::register_calendar_protocol_handlers(None)
     }
 
     #[tauri::command]
@@ -925,7 +924,7 @@ mod commands {
         app: AppHandle<R>,
         url_or_path: String,
     ) -> Result<(), String> {
-        if let Some(target_url) = desktop_google_core::resolve_calendar_target_url(&url_or_path) {
+        if let Some(target_url) = desktop_apps_core::resolve_calendar_target_url(&url_or_path) {
             if let Some(window) = app.get_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
@@ -942,20 +941,20 @@ mod commands {
 
     #[tauri::command]
     pub fn register_calendar_protocols() -> Result<(), String> {
-        desktop_google_core::register_calendar_protocol_handlers(None)
+        desktop_apps_core::register_calendar_protocol_handlers(None)
     }
 
     #[tauri::command]
     pub fn register_calendar_jumplist() -> Result<(), String> {
-        desktop_google_core::register_jump_list(
+        desktop_apps_core::register_jump_list(
             APP_ID,
-            &desktop_google_core::get_calendar_jumplist_tasks(),
+            &desktop_apps_core::get_calendar_jumplist_tasks(),
         )
     }
 
     #[tauri::command]
-    pub fn get_windows_accent_color() -> desktop_google_core::AccentColor {
-        desktop_google_core::get_windows_accent_color()
+    pub fn get_windows_accent_color() -> desktop_apps_core::AccentColor {
+        desktop_apps_core::get_windows_accent_color()
     }
 
     #[tauri::command]
@@ -973,9 +972,9 @@ mod commands {
                 if let (Some(rgba), Some(w), Some(h)) = (icon_rgba, width, height) {
                     unsafe {
                         let hicon =
-                            desktop_google_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
+                            desktop_apps_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
                         if hicon != 0 {
-                            desktop_google_core::icon::windows::set_window_hicon(hwnd, hicon);
+                            desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
                         }
                     }
                 }
@@ -1109,7 +1108,7 @@ fn show_native_toast<R: Runtime>(
             .or_else(|| APP_ICON_PATH.get().map(|p| p.as_path()));
 
         let app_click = app.clone();
-        let opts = desktop_google_core::toast::ToastOptions {
+        let opts = desktop_apps_core::toast::ToastOptions {
             aumid: APP_ID,
             app_name: "Desktop Calendar",
             title,
@@ -1129,12 +1128,12 @@ fn show_native_toast<R: Runtime>(
         };
         let action_app = app_click.clone();
         if let Err(e) =
-            desktop_google_core::toast::show_windows_toast(&opts, move |action| match action {
-                desktop_google_core::toast::ToastAction::JoinMeeting(url) => {
+            desktop_apps_core::toast::show_windows_toast(&opts, move |action| match action {
+                desktop_apps_core::toast::ToastAction::JoinMeeting(url) => {
                     use tauri_plugin_shell::ShellExt;
                     let _ = action_app.shell().open(&url, None);
                 }
-                desktop_google_core::toast::ToastAction::OpenApp(target_acc) => {
+                desktop_apps_core::toast::ToastAction::OpenApp(target_acc) => {
                     if let Some(w) = action_app.get_window("main") {
                         let _ = w.show();
                         let _ = w.unminimize();
@@ -1169,7 +1168,7 @@ pub fn run() {
     let initial_accounts = AccountsState::load(APP_ID);
 
     let start_url =
-        desktop_google_core::resolve_launch_target_from_args(std::env::args(), AppKind::Calendar)
+        desktop_apps_core::resolve_launch_target_from_args(std::env::args(), AppKind::Calendar)
             .unwrap_or_else(|| config.initial_url.clone());
 
     tauri::Builder::<tauri::Wry>::default()
@@ -1180,10 +1179,10 @@ pub fn run() {
                 let _ = w.set_focus();
             }
             if let Some(target_url) =
-                desktop_google_core::resolve_launch_target_from_args(&args, AppKind::Calendar)
+                desktop_apps_core::resolve_launch_target_from_args(&args, AppKind::Calendar)
             {
                 if let Ok(parsed) = target_url.parse() {
-                    if desktop_google_core::is_overlay_subview_url(&target_url, AppKind::Calendar) {
+                    if desktop_apps_core::is_overlay_subview_url(&target_url, AppKind::Calendar) {
                         let active_acc = {
                             let state = app.state::<AppAccounts>();
                             let guard = state.0.lock().unwrap();
@@ -1314,8 +1313,8 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            let _ = desktop_google_core::register_calendar_protocol_handlers(None);
-            let icon_path = desktop_google_core::register_aumid_with_icons(
+            let _ = desktop_apps_core::register_calendar_protocol_handlers(None);
+            let icon_path = desktop_apps_core::register_aumid_with_icons(
                 APP_ID,
                 "Desktop Calendar",
                 Some(include_bytes!("../icons/512x512.png")),
@@ -1324,9 +1323,9 @@ pub fn run() {
             if let Some(p) = icon_path {
                 let _ = APP_ICON_PATH.set(p);
             }
-            let _ = desktop_google_core::register_jump_list(
+            let _ = desktop_apps_core::register_jump_list(
                 APP_ID,
-                &desktop_google_core::get_calendar_jumplist_tasks(),
+                &desktop_apps_core::get_calendar_jumplist_tasks(),
             );
             use tauri_plugin_notification::NotificationExt;
             let app_click = app.handle().clone();
@@ -1338,7 +1337,7 @@ pub fn run() {
                 }
             });
 
-            let is_first_run = desktop_google_core::config::is_first_run(APP_ID);
+            let is_first_run = desktop_apps_core::config::is_first_run(APP_ID);
             let shell_script = get_shell_bundle(config.kind);
 
             let mut win_builder = WindowBuilder::new(app, "main")
@@ -1353,12 +1352,12 @@ pub fn run() {
 
             #[cfg(target_os = "windows")]
             {
-                let day = unsafe { desktop_google_core::icon::windows::get_local_day() };
+                let day = unsafe { desktop_apps_core::icon::windows::get_local_day() };
                 if let Ok(base_img) =
                     tauri::image::Image::from_bytes(include_bytes!("../icons/blank_256.png"))
                 {
                     if let Some(rgba) = unsafe {
-                        desktop_google_core::icon::windows::render_calendar_date_rgba(
+                        desktop_apps_core::icon::windows::render_calendar_date_rgba(
                             base_img.rgba(),
                             day,
                         )
@@ -1375,11 +1374,11 @@ pub fn run() {
             if let Ok(hwnd_obj) = window.hwnd() {
                 let hwnd = hwnd_obj.0 as isize;
                 unsafe {
-                    desktop_google_core::apply_window_backdrop_win32(
+                    desktop_apps_core::apply_window_backdrop_win32(
                         hwnd,
-                        desktop_google_core::WindowBackdrop::Mica,
+                        desktop_apps_core::WindowBackdrop::Mica,
                     );
-                    desktop_google_core::icon::windows::set_window_relaunch_properties(
+                    desktop_apps_core::icon::windows::set_window_relaunch_properties(
                         hwnd,
                         APP_ID,
                         "Desktop Calendar",
@@ -1488,7 +1487,7 @@ pub fn run() {
                         if let Some(ref img) = base_img {
                             unsafe {
                                 if let Some(rgba) =
-                                    desktop_google_core::icon::windows::render_calendar_date_rgba(
+                                    desktop_apps_core::icon::windows::render_calendar_date_rgba(
                                         img.rgba(),
                                         current_day,
                                     )
@@ -1502,25 +1501,25 @@ pub fn run() {
                                         let hwnd = hwnd_obj.0 as isize;
                                         if hwnd != 0 {
                                             let hicon =
-                                                desktop_google_core::icon::windows::create_hicon_from_rgba(
+                                                desktop_apps_core::icon::windows::create_hicon_from_rgba(
                                                     &rgba,
                                                     256,
                                                     256,
                                                 );
                                             if hicon != 0 {
-                                                desktop_google_core::icon::windows::set_window_hicon(
+                                                desktop_apps_core::icon::windows::set_window_hicon(
                                                     hwnd, hicon,
                                                 );
                                             }
 
                                             // Ensure taskbar has no overlay badge/dot for calendar day
-                                            desktop_google_core::icon::windows::set_taskbar_overlay_icon(
+                                            desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
                                                 hwnd,
                                                 0,
                                                 "",
                                             );
 
-                                            desktop_google_core::icon::windows::notify_shell_icon_cache_change();
+                                            desktop_apps_core::icon::windows::notify_shell_icon_cache_change();
                                         }
                                     }
                                 }
@@ -1531,14 +1530,14 @@ pub fn run() {
                     let startup_delays_ms = [50, 100, 200, 400, 800, 1500, 3000];
                     for &delay in &startup_delays_ms {
                         std::thread::sleep(std::time::Duration::from_millis(delay));
-                        let day = unsafe { desktop_google_core::icon::windows::get_local_day() };
+                        let day = unsafe { desktop_apps_core::icon::windows::get_local_day() };
                         last_day = day;
                         update_icon(&win_handle, day);
                     }
 
                     loop {
                         std::thread::sleep(std::time::Duration::from_secs(10));
-                        let day = unsafe { desktop_google_core::icon::windows::get_local_day() };
+                        let day = unsafe { desktop_apps_core::icon::windows::get_local_day() };
                         if day != last_day {
                             last_day = day;
                             update_icon(&win_handle, day);
@@ -1639,11 +1638,11 @@ mod tests {
         #[cfg(target_os = "windows")]
         unsafe {
             let rendered =
-                desktop_google_core::icon::windows::render_calendar_date_rgba(img.rgba(), 15);
+                desktop_apps_core::icon::windows::render_calendar_date_rgba(img.rgba(), 15);
             assert!(rendered.is_some());
             let rgba = rendered.unwrap();
             assert_eq!(rgba.len(), 512 * 512 * 4);
-            let hicon = desktop_google_core::icon::windows::create_hicon_from_rgba(&rgba, 512, 512);
+            let hicon = desktop_apps_core::icon::windows::create_hicon_from_rgba(&rgba, 512, 512);
             assert_ne!(hicon, 0);
         }
     }

@@ -105,7 +105,6 @@ const scenarios = [
         <title>Desktop Mail</title>
         <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
         <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
-        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'declutter.css'))}">
         <style>
           body { margin: 0; padding: 0; background: #f6f8fc; font-family: 'Segoe UI Variable', system-ui, sans-serif; height: 100vh; overflow: hidden; }
           .mock-body { margin-top: 36px; padding: 24px; display: flex; gap: 20px; }
@@ -139,7 +138,6 @@ const scenarios = [
         <title>Desktop Calendar</title>
         <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
         <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
-        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'declutter.css'))}">
         <style>
           body { margin: 0; padding: 0; background: #ffffff; font-family: 'Segoe UI Variable', system-ui, sans-serif; height: 100vh; overflow: hidden; }
           .mock-body { margin-top: 36px; padding: 24px; display: flex; gap: 20px; }

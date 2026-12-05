@@ -1,6 +1,6 @@
 # Agent Operating Guidelines & Project Rules
 
-This document specifies mandatory rules, design constraints, and operational guidelines for all AI agents working on the `desktop-mail-and-calendar` (Desktop Google Apps) repository.
+This document specifies mandatory rules, design constraints, and operational guidelines for all AI agents working on the `desktop-mail-and-calendar` (Desktop Mail & Desktop Calendar) repository.
 
 ---
 
@@ -70,7 +70,7 @@ This document specifies mandatory rules, design constraints, and operational gui
 ## 6. Verification & Test Discipline
 
 * **Run CI Before Reporting Completion:** Always run `npm test` and `scripts/ci.sh` inside WSL and verify 100% passing tests across:
-  1. Rust unit tests (`cargo test --package desktop-google-core`).
+  1. Rust unit tests (`cargo test --package desktop-apps-core`).
   2. UI & Trusted Types CSP tests (`node tests/about-dialog.test.js`).
   3. Icon resolution tests (`node tests/icon-assets.test.js`).
   4. Observer tests (`node tests/observers.test.js`).
@@ -84,3 +84,18 @@ This document specifies mandatory rules, design constraints, and operational gui
   * **Unit & Integration Tests:** Every code change must add or update unit tests (Rust `cargo test` and/or Node test suites under `tests/`) and integration tests (`tests/observers.test.js`, `tests/update-notification.test.js`, `tests/e2e-bundle.test.js`, `tests/e2e-binaries.test.js`, `tests/calendar-date-e2e.test.js`, etc.) covering the changed behavior, edge cases, and regressions.
   * **Mandatory Screenshot Tests for UI & Visual Changes:** Every user-facing feature, menu structure, dialog, icon/badge, or UI surface change must be covered by headless browser screenshot tests (`tests/screenshot-ui.test.js`) and inspected/verified against rendered output.
   * **No Untested Changes:** A task is incomplete if the modified or added behavior is not exercised by passing automated tests (unit, integration/E2E, and screenshot tests as applicable).
+
+---
+
+## 7. Trademark, Legal & Store Listing Guardrails (Mandatory)
+
+All future updates, code changes, installers, and store/release listings (including Microsoft Store submissions) must strictly enforce the following legal and trademark guardrails:
+
+* **No Ad-Blocking or Google DOM Edits:** Never inject CSS, modify DOM elements, hide or block ads/promotional widgets, or auto-dismiss Google alerts/toasts inside `mail.google.com` or `calendar.google.com`. Read-only title/badge observers and link-routing listeners are permitted; DOM mutation inside Google web pages is strictly prohibited.
+* **No Bots, Scraping, or `accounts.google.com` Scripts:** Never implement automated bots, background data scraping, or automated form submission against Google services. Never inject or execute custom scripts, observers, or stylesheets on `accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints (`isAuthFlow()` must keep authentication flows 100% untouched).
+* **No Google Logos, Colors, or Trademarks in App Titles & Store Listings:**
+  * App titles, window titles, `tauri.conf.json` `productName`, PE `VERSIONINFO`, NSIS installers, and Microsoft Store / release listings must strictly use **"Desktop Mail"** and **"Desktop Calendar"**.
+  * Never use **"Gmail"**, **"Google Calendar"**, or **"Google"** in app titles or package names.
+  * Never use Google logos, Google app icons, or Google blue (`#1a73e8`).
+* **Zero Telemetry & Zero Data Collection:** Never add analytics SDKs, tracking pixels, crash-reporting beacons, keystroke/activity logging, or third-party data collection. All credentials, emails, and calendar data must remain strictly between the local Edge WebView2 profile and Google's official servers.
+* **Automated Guardrail Enforcement:** Any new feature or store metadata update must continue to pass `tests/legal-guardrails.test.js` and `cargo test --package desktop-apps-core`.

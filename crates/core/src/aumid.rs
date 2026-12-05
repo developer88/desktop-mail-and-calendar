@@ -274,3 +274,31 @@ pub fn register_aumid_with_icons(
 ) -> Option<std::path::PathBuf> {
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_register_aumid_non_panicking() {
+        let res = register_aumid("com.andrey.desktop-mail.test", "Desktop Mail");
+        #[cfg(not(target_os = "windows"))]
+        assert!(res.is_none());
+        #[cfg(target_os = "windows")]
+        let _ = res;
+    }
+
+    #[test]
+    fn test_register_aumid_with_empty_icons_non_panicking() {
+        let res = register_aumid_with_icons(
+            "com.andrey.desktop-calendar.test",
+            "Desktop Calendar",
+            None,
+            None,
+        );
+        #[cfg(not(target_os = "windows"))]
+        assert!(res.is_none());
+        #[cfg(target_os = "windows")]
+        let _ = res;
+    }
+}

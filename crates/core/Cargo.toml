@@ -1,5 +1,5 @@
 [package]
-name = "desktop-google-core"
+name = "desktop-apps-core"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

@@ -13,7 +13,7 @@ if [ -d "/home/andrey/.cargo/bin" ]; then
 fi
 
 echo "============================================================"
-echo " Starting Local CI for Desktop Google Apps"
+echo " Starting Local CI for Desktop Mail & Desktop Calendar"
 echo "============================================================"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,7 +35,7 @@ fi
 # Step 2: Run Unit Tests
 echo ""
 echo "-> [2/6] Running unit and integration tests across workspace..."
-cargo test --package desktop-google-core -- --nocapture
+cargo test --package desktop-apps-core -- --nocapture
 
 # Step 3: Run UI & Asset Verification Tests
 echo ""
@@ -43,6 +43,10 @@ echo "-> [3/6] Verifying UI, icons up to 1024x1024, and Trusted Types CSP compli
 node tests/about-dialog.test.js
 node tests/icon-assets.test.js
 node tests/observers.test.js
+node tests/legal-guardrails.test.js
+node tests/notification-bridge.test.js
+node tests/notification-e2e-simulation.test.js
+node tests/update-notification.test.js
 
 # Step 4: Check Windows WebView2 Targets
 echo ""
@@ -60,6 +64,7 @@ echo ""
 echo "-> [6/6] Running End-to-End (E2E) bundle simulation and PE binary verification tests..."
 node tests/e2e-bundle.test.js
 node tests/e2e-binaries.test.js
+node tests/calendar-date-e2e.test.js
 node tests/calendar-protocol.test.js
 node tests/accent-color.test.js
 node tests/jumplist.test.js

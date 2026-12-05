@@ -2,7 +2,6 @@ use crate::config::AppKind;
 
 pub const SHELL_CSS: &str = include_str!("../../../shared/styles/shell.css");
 pub const WIN11_THEME_CSS: &str = include_str!("../../../shared/styles/win11-theme.css");
-pub const DECLUTTER_CSS: &str = include_str!("../../../shared/styles/declutter.css");
 pub const NAVIGATION_INTERCEPTOR_SCRIPT: &str =
     include_str!("../../../shared/scripts/navigation-interceptor.js");
 pub const UNREAD_OBSERVER_SCRIPT: &str = include_str!("../../../shared/scripts/unread-observer.js");
@@ -342,7 +341,6 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
 
     let escaped_shell = SHELL_CSS.replace('\\', "\\\\").replace('`', "\\`");
     let escaped_theme = WIN11_THEME_CSS.replace('\\', "\\\\").replace('`', "\\`");
-    let escaped_declutter = DECLUTTER_CSS.replace('\\', "\\\\").replace('`', "\\`");
     let unread_script = match app_kind {
         AppKind::Mail => UNREAD_OBSERVER_SCRIPT,
         AppKind::Calendar => CALENDAR_DATE_SCRIPT,
@@ -439,7 +437,7 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
             if (target) {{
                 var styleEl = document.createElement('style');
                 styleEl.id = 'desktop-theme';
-                styleEl.textContent = `{theme}\n{declutter}`;
+                styleEl.textContent = `{theme}`;
                 target.appendChild(styleEl);
 
                 var accentEl = document.getElementById('desktop-accent-theme');
@@ -477,7 +475,6 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
         accent = escaped_accent,
         shell = escaped_shell,
         theme = escaped_theme,
-        declutter = escaped_declutter,
         notif = NOTIFICATION_BRIDGE_SCRIPT,
         nav = NAVIGATION_INTERCEPTOR_SCRIPT,
         unread = unread_script,
@@ -558,28 +555,50 @@ mod tests {
             let dialog = get_dialog_bundle(kind, "settings", false);
             assert!(dialog.contains("__DESKTOP_DIALOG_MODE__ = \"settings\""));
             assert!(dialog.contains("desktop-theme"));
+
+            let about_dialog = get_dialog_bundle(kind, "about", false);
+            assert!(about_dialog.contains("__DESKTOP_DIALOG_MODE__ = \"about\""));
+            assert!(about_dialog.contains("desktop-accent-theme"));
+
+            let welcome_dialog = get_dialog_bundle(kind, "welcome", true);
+            assert!(welcome_dialog.contains("__DESKTOP_DIALOG_MODE__ = \"welcome\""));
+            assert!(welcome_dialog.contains("__DESKTOP_FIRST_RUN__ = true"));
+
+            let menu = get_menu_bundle(kind);
+            assert!(menu.contains("window.__DESKTOP_APP_KIND__"));
+            assert!(menu.contains("applyMenuStyles"));
+            assert!(menu.contains("desktop-shell-theme"));
+            assert!(menu.contains("desktop-accent-theme"));
         }
     }
 
     #[test]
     fn test_zero_inner_html_in_injected_bundles() {
         for kind in [AppKind::Mail, AppKind::Calendar] {
-            let bundle = get_injected_bundle(kind, true);
-            assert!(
-                !bundle.contains(".innerHTML"),
-                "Bundle for {:?} must not contain .innerHTML (violates Google Trusted Types CSP)",
-                kind
-            );
-            assert!(
-                !bundle.contains(".outerHTML"),
-                "Bundle for {:?} must not contain .outerHTML (violates Google Trusted Types CSP)",
-                kind
-            );
-            assert!(
-                !bundle.contains("insertAdjacentHTML"),
-                "Bundle for {:?} must not contain insertAdjacentHTML (violates Google Trusted Types CSP)",
-                kind
-            );
+            let bundles = [
+                get_injected_bundle(kind, true),
+                get_content_bundle(kind),
+                get_shell_bundle(kind),
+                get_dialog_bundle(kind, "settings", true),
+                get_menu_bundle(kind),
+            ];
+            for bundle in bundles {
+                assert!(
+                    !bundle.contains(".innerHTML"),
+                    "Bundle for {:?} must not contain .innerHTML (violates Google Trusted Types CSP)",
+                    kind
+                );
+                assert!(
+                    !bundle.contains(".outerHTML"),
+                    "Bundle for {:?} must not contain .outerHTML (violates Google Trusted Types CSP)",
+                    kind
+                );
+                assert!(
+                    !bundle.contains("insertAdjacentHTML"),
+                    "Bundle for {:?} must not contain insertAdjacentHTML (violates Google Trusted Types CSP)",
+                    kind
+                );
+            }
         }
     }
 

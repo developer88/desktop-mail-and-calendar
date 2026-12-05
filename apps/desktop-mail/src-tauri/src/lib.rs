@@ -1,4 +1,4 @@
-use desktop_google_core::{
+use desktop_apps_core::{
     accounts::{
         account_id_from_webview_label, avatar_cache_path, download_avatar_to_cache,
         format_toast_attribution, profile_dir, webview_label, AccountInfo, AccountsState,
@@ -123,7 +123,7 @@ fn set_shell_back_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 }
 
 fn update_shell_back_state<R: Runtime>(app: &AppHandle<R>, url_str: &str) {
-    if let Some(visible) = desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail) {
+    if let Some(visible) = desktop_apps_core::is_standalone_subview_url(url_str, AppKind::Mail) {
         set_shell_back_visible(app, visible);
     }
 }
@@ -187,15 +187,15 @@ fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: taur
         })
         .on_navigation(move |nav_url| {
             let url_str = nav_url.as_str();
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Mail,
+                desktop_apps_core::AppKind::Mail,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
-            } else if desktop_google_core::is_standalone_subview_url(url_str, AppKind::Mail)
+            } else if desktop_apps_core::is_standalone_subview_url(url_str, AppKind::Mail)
                 == Some(false)
             {
                 // Returning to main Gmail SPA -> close overlay subview cleanly
@@ -207,12 +207,12 @@ fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: taur
         })
         .on_new_window(move |new_url, _features| {
             let url_str = new_url.as_str();
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Mail,
+                desktop_apps_core::AppKind::Mail,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_win.shell().open(target, None);
             } else if new_url.scheme() != "about" && new_url.scheme() != "javascript" {
                 if let Some(sv) = app_win.get_webview("subview") {
@@ -343,9 +343,9 @@ fn spawn_account_webview<R: Runtime>(
         .on_document_title_changed(move |_webview, title| {
             if let Some(cmd) = title.strip_prefix("__desktop_cmd__:") {
                 if let Some(hex_data) = cmd.strip_prefix("notify:") {
-                    if let Some(json_str) = desktop_google_core::scripts::from_hex(hex_data) {
+                    if let Some(json_str) = desktop_apps_core::scripts::from_hex(hex_data) {
                         if let Ok(payload) = serde_json::from_str::<
-                            desktop_google_core::scripts::NotificationPayload,
+                            desktop_apps_core::scripts::NotificationPayload,
                         >(&json_str)
                         {
                             let meeting_url = payload
@@ -354,10 +354,10 @@ fn spawn_account_webview<R: Runtime>(
                                     payload
                                         .body
                                         .as_deref()
-                                        .and_then(desktop_google_core::toast::extract_meeting_url)
+                                        .and_then(desktop_apps_core::toast::extract_meeting_url)
                                 })
                                 .or_else(|| {
-                                    desktop_google_core::toast::extract_meeting_url(&payload.title)
+                                    desktop_apps_core::toast::extract_meeting_url(&payload.title)
                                 });
                             show_native_toast(
                                 &app_cmd,
@@ -373,7 +373,7 @@ fn spawn_account_webview<R: Runtime>(
                     return;
                 }
                 if let Some(hex_data) = cmd.strip_prefix("profile:") {
-                    if let Some(json_str) = desktop_google_core::scripts::from_hex(hex_data) {
+                    if let Some(json_str) = desktop_apps_core::scripts::from_hex(hex_data) {
                         if let Ok(profile) = serde_json::from_str::<ProfilePayload>(&json_str) {
                             let avatar_url_to_fetch = {
                                 let state = app_cmd.state::<AppAccounts>();
@@ -492,15 +492,15 @@ fn spawn_account_webview<R: Runtime>(
                 }
             }
 
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Mail,
+                desktop_apps_core::AppKind::Mail,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_nav.shell().open(target, None);
                 false
-            } else if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Mail) {
+            } else if desktop_apps_core::is_overlay_subview_url(url_str, AppKind::Mail) {
                 open_mail_subview(&app_nav, &acc_id_nav, url.clone());
                 false
             } else {
@@ -520,18 +520,17 @@ fn spawn_account_webview<R: Runtime>(
                 }
             }
 
-            if desktop_google_core::should_open_in_external_browser(
+            if desktop_apps_core::should_open_in_external_browser(
                 url_str,
-                desktop_google_core::AppKind::Mail,
+                desktop_apps_core::AppKind::Mail,
             ) {
                 use tauri_plugin_shell::ShellExt;
-                let target = desktop_google_core::get_external_browser_target(url_str);
+                let target = desktop_apps_core::get_external_browser_target(url_str);
                 let _ = app_win.shell().open(target, None);
                 tauri::webview::NewWindowResponse::Deny
             } else {
                 if url.scheme() == "mailto" {
-                    if let Some(compose_url) = desktop_google_core::resolve_mail_target_url(url_str)
-                    {
+                    if let Some(compose_url) = desktop_apps_core::resolve_mail_target_url(url_str) {
                         if let Ok(parsed) = compose_url.parse() {
                             update_shell_back_state(&app_win, &compose_url);
                             if let Some(wv) = app_win.get_webview(&label_win) {
@@ -540,7 +539,7 @@ fn spawn_account_webview<R: Runtime>(
                         }
                     }
                 } else if url.scheme() != "about" && url.scheme() != "javascript" {
-                    if desktop_google_core::is_overlay_subview_url(url_str, AppKind::Mail) {
+                    if desktop_apps_core::is_overlay_subview_url(url_str, AppKind::Mail) {
                         open_mail_subview(&app_win, &acc_id_win, url);
                     } else {
                         update_shell_back_state(&app_win, url_str);
@@ -595,7 +594,7 @@ fn set_main_modal_locked<R: Runtime>(app: &AppHandle<R>, locked: bool) {
     if let Some(main_win) = app.get_window("main") {
         if let Ok(hwnd) = main_win.hwnd() {
             unsafe {
-                desktop_google_core::set_window_enabled_win32(hwnd.0 as isize, !locked);
+                desktop_apps_core::set_window_enabled_win32(hwnd.0 as isize, !locked);
             }
         }
         if !locked {
@@ -659,7 +658,7 @@ fn open_dialog_window_impl<R: Runtime>(
             #[cfg(target_os = "windows")]
             if let Ok(hwnd_obj) = dlg.hwnd() {
                 unsafe {
-                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                    desktop_apps_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
                 }
             }
             position_dialog_over_main(app, &dlg, w, h);
@@ -715,7 +714,7 @@ fn ensure_menu_window_impl<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Webv
             #[cfg(target_os = "windows")]
             if let Ok(hwnd_obj) = menu_win.hwnd() {
                 unsafe {
-                    desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
+                    desktop_apps_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
                 }
             }
             let win_hide = menu_win.clone();
@@ -943,7 +942,7 @@ mod commands {
 
     #[tauri::command]
     pub fn handle_mailto<R: Runtime>(app: AppHandle<R>, mailto: String) -> Result<(), String> {
-        if let Some(target_url) = desktop_google_core::resolve_mail_target_url(&mailto) {
+        if let Some(target_url) = desktop_apps_core::resolve_mail_target_url(&mailto) {
             if let Some(window) = app.get_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
@@ -963,7 +962,7 @@ mod commands {
         app: AppHandle<R>,
         url_or_path: String,
     ) -> Result<(), String> {
-        if let Some(target_url) = desktop_google_core::resolve_mail_target_url(&url_or_path) {
+        if let Some(target_url) = desktop_apps_core::resolve_mail_target_url(&url_or_path) {
             if let Some(window) = app.get_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
@@ -980,10 +979,7 @@ mod commands {
 
     #[tauri::command]
     pub fn register_mail_jumplist() -> Result<(), String> {
-        desktop_google_core::register_jump_list(
-            APP_ID,
-            &desktop_google_core::get_mail_jumplist_tasks(),
-        )
+        desktop_apps_core::register_jump_list(APP_ID, &desktop_apps_core::get_mail_jumplist_tasks())
     }
 
     #[tauri::command]
@@ -1032,12 +1028,12 @@ mod commands {
 
     #[tauri::command]
     pub fn register_mail_protocols() -> Result<(), String> {
-        desktop_google_core::register_mail_protocol_handlers(None)
+        desktop_apps_core::register_mail_protocol_handlers(None)
     }
 
     #[tauri::command]
-    pub fn get_windows_accent_color() -> desktop_google_core::AccentColor {
-        desktop_google_core::get_windows_accent_color()
+    pub fn get_windows_accent_color() -> desktop_apps_core::AccentColor {
+        desktop_apps_core::get_windows_accent_color()
     }
 
     #[tauri::command]
@@ -1069,7 +1065,7 @@ mod commands {
 
     #[tauri::command]
     pub fn mark_first_run_completed() {
-        desktop_google_core::config::mark_first_run_completed(APP_ID);
+        desktop_apps_core::config::mark_first_run_completed(APP_ID);
     }
 
     #[tauri::command]
@@ -1080,7 +1076,7 @@ mod commands {
 
     #[tauri::command]
     pub fn register_app_protocols() -> Result<(), String> {
-        desktop_google_core::register_mail_protocol_handlers(None)
+        desktop_apps_core::register_mail_protocol_handlers(None)
     }
 
     #[tauri::command]
@@ -1218,7 +1214,7 @@ fn show_native_toast<R: Runtime>(
             .or_else(|| APP_ICON_PATH.get().map(|p| p.as_path()));
 
         let app_click = app.clone();
-        let opts = desktop_google_core::toast::ToastOptions {
+        let opts = desktop_apps_core::toast::ToastOptions {
             aumid: APP_ID,
             app_name: "Desktop Mail",
             title,
@@ -1238,12 +1234,12 @@ fn show_native_toast<R: Runtime>(
         };
         let action_app = app_click.clone();
         if let Err(e) =
-            desktop_google_core::toast::show_windows_toast(&opts, move |action| match action {
-                desktop_google_core::toast::ToastAction::JoinMeeting(url) => {
+            desktop_apps_core::toast::show_windows_toast(&opts, move |action| match action {
+                desktop_apps_core::toast::ToastAction::JoinMeeting(url) => {
                     use tauri_plugin_shell::ShellExt;
                     let _ = action_app.shell().open(&url, None);
                 }
-                desktop_google_core::toast::ToastAction::OpenApp(target_acc) => {
+                desktop_apps_core::toast::ToastAction::OpenApp(target_acc) => {
                     if let Some(w) = action_app.get_window("main") {
                         let _ = w.show();
                         let _ = w.unminimize();
@@ -1295,19 +1291,19 @@ fn apply_unread_count<R: Runtime>(
             if count > 0 {
                 if let (Some(rgba), Some(w), Some(h)) = (icon_rgba, width, height) {
                     let hicon =
-                        desktop_google_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
+                        desktop_apps_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
                     if hicon != 0 {
-                        desktop_google_core::icon::windows::set_window_hicon(hwnd, hicon);
+                        desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
                     }
                 } else if let Ok(img) =
                     tauri::image::Image::from_bytes(include_bytes!("../icons/512x512.png"))
                 {
-                    let hicon = desktop_google_core::icon::windows::render_mail_badged_hicon(
+                    let hicon = desktop_apps_core::icon::windows::render_mail_badged_hicon(
                         img.rgba(),
                         count,
                     );
                     if hicon != 0 {
-                        desktop_google_core::icon::windows::set_window_hicon(hwnd, hicon);
+                        desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
                     }
                 }
 
@@ -1317,36 +1313,36 @@ fn apply_unread_count<R: Runtime>(
                     } else {
                         32
                     };
-                    let ol_hicon = desktop_google_core::icon::windows::create_hicon_from_rgba(
+                    let ol_hicon = desktop_apps_core::icon::windows::create_hicon_from_rgba(
                         &ol_rgba, ol_size, ol_size,
                     );
                     if ol_hicon != 0 {
                         let desc = format!("{} unread", count);
-                        desktop_google_core::icon::windows::set_taskbar_overlay_icon(
+                        desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
                             hwnd, ol_hicon, &desc,
                         );
                     }
                 } else {
-                    let ol_hicon = desktop_google_core::icon::windows::render_overlay_hicon(count);
+                    let ol_hicon = desktop_apps_core::icon::windows::render_overlay_hicon(count);
                     if ol_hicon != 0 {
                         let desc = format!("{} unread", count);
-                        desktop_google_core::icon::windows::set_taskbar_overlay_icon(
+                        desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
                             hwnd, ol_hicon, &desc,
                         );
                     }
                 }
             } else {
-                desktop_google_core::icon::windows::set_taskbar_overlay_icon(hwnd, 0, "");
+                desktop_apps_core::icon::windows::set_taskbar_overlay_icon(hwnd, 0, "");
                 if let Ok(img) =
                     tauri::image::Image::from_bytes(include_bytes!("../icons/512x512.png"))
                 {
-                    let hicon = desktop_google_core::icon::windows::create_hicon_from_rgba(
+                    let hicon = desktop_apps_core::icon::windows::create_hicon_from_rgba(
                         img.rgba(),
                         img.width(),
                         img.height(),
                     );
                     if hicon != 0 {
-                        desktop_google_core::icon::windows::set_window_hicon(hwnd, hicon);
+                        desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
                     }
                 }
             }
@@ -1363,7 +1359,7 @@ pub fn run() {
     }
 
     let start_url =
-        desktop_google_core::resolve_launch_target_from_args(std::env::args(), AppKind::Mail)
+        desktop_apps_core::resolve_launch_target_from_args(std::env::args(), AppKind::Mail)
             .unwrap_or_else(|| config.initial_url.clone());
 
     tauri::Builder::<tauri::Wry>::default()
@@ -1374,7 +1370,7 @@ pub fn run() {
                 let _ = w.set_focus();
             }
             if let Some(target_url) =
-                desktop_google_core::resolve_launch_target_from_args(&args, AppKind::Mail)
+                desktop_apps_core::resolve_launch_target_from_args(&args, AppKind::Mail)
             {
                 if let Ok(parsed) = target_url.parse::<tauri::Url>() {
                     let label = active_webview_label(app);
@@ -1386,7 +1382,7 @@ pub fn run() {
                                 cur.host_str()
                                     .map(|h| h == "mail.google.com" || h.starts_with("mail.google."))
                                     .unwrap_or(false)
-                                    && desktop_google_core::is_standalone_subview_url(
+                                    && desktop_apps_core::is_standalone_subview_url(
                                         cur.as_str(),
                                         AppKind::Mail,
                                     ) == Some(false)
@@ -1536,8 +1532,8 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            let _ = desktop_google_core::register_mail_protocol_handlers(None);
-            let icon_path = desktop_google_core::register_aumid_with_icons(
+            let _ = desktop_apps_core::register_mail_protocol_handlers(None);
+            let icon_path = desktop_apps_core::register_aumid_with_icons(
                 APP_ID,
                 "Desktop Mail",
                 Some(include_bytes!("../icons/512x512.png")),
@@ -1546,9 +1542,9 @@ pub fn run() {
             if let Some(p) = icon_path {
                 let _ = APP_ICON_PATH.set(p);
             }
-            let _ = desktop_google_core::register_jump_list(
+            let _ = desktop_apps_core::register_jump_list(
                 APP_ID,
-                &desktop_google_core::get_mail_jumplist_tasks(),
+                &desktop_apps_core::get_mail_jumplist_tasks(),
             );
             use tauri_plugin_notification::NotificationExt;
             let app_click = app.handle().clone();
@@ -1560,7 +1556,7 @@ pub fn run() {
                 }
             });
 
-            let is_first_run = desktop_google_core::config::is_first_run(APP_ID);
+            let is_first_run = desktop_apps_core::config::is_first_run(APP_ID);
             let shell_script = get_shell_bundle(config.kind);
 
             let window = WindowBuilder::new(app, "main")
@@ -1578,11 +1574,11 @@ pub fn run() {
             if let Ok(hwnd_obj) = window.hwnd() {
                 let hwnd = hwnd_obj.0 as isize;
                 unsafe {
-                    desktop_google_core::apply_window_backdrop_win32(
+                    desktop_apps_core::apply_window_backdrop_win32(
                         hwnd,
-                        desktop_google_core::WindowBackdrop::Mica,
+                        desktop_apps_core::WindowBackdrop::Mica,
                     );
-                    desktop_google_core::icon::windows::set_window_relaunch_properties(
+                    desktop_apps_core::icon::windows::set_window_relaunch_properties(
                         hwnd,
                         APP_ID,
                         "Desktop Mail",

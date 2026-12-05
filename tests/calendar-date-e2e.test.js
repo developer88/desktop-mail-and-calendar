@@ -69,7 +69,7 @@ console.log('\n[3/5] Verifying Desktop Calendar Tauri Config & Window Initializa
   assert(libRs.includes('builder.icon('), 'lib.rs must configure builder.icon() with dynamic date before build()');
   assert(libRs.includes('set_window_hicon'), 'lib.rs must call set_window_hicon for WM_SETICON & GCLP_HICON');
   assert(!libRs.includes('render_calendar_day_overlay_hicon'), 'lib.rs must NOT use day overlay dot badge');
-  assert(libRs.includes('desktop_google_core::icon::windows::set_taskbar_overlay_icon'), 'lib.rs must ensure overlay icon is cleared');
+  assert(libRs.includes('desktop_apps_core::icon::windows::set_taskbar_overlay_icon'), 'lib.rs must ensure overlay icon is cleared');
 
   console.log('PASS: Desktop Calendar lifecycle hooks and clean taskbar icon (no dots) verified.');
 }
@@ -89,7 +89,7 @@ console.log('\n[4/5] Running Core Windows Native Icon & TaskbarList3 Tests...');
   const testPattern = path.join(root, 'target', 'x86_64-pc-windows-msvc', 'debug', 'deps');
   if (fs.existsSync(testPattern)) {
     const files = fs.readdirSync(testPattern)
-      .filter(f => f.startsWith('desktop_google_core-') && f.endsWith('.exe'))
+      .filter(f => f.startsWith('desktop_apps_core-') && f.endsWith('.exe'))
       .map(f => ({ name: f, time: fs.statSync(path.join(testPattern, f)).mtimeMs }))
       .sort((a, b) => b.time - a.time);
 

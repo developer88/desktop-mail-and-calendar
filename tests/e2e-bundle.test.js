@@ -9,7 +9,6 @@ const root = path.resolve(__dirname, '..');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const shellCss = fs.readFileSync(path.join(root, 'shared/styles/shell.css'), 'utf8');
 const win11ThemeCss = fs.readFileSync(path.join(root, 'shared/styles/win11-theme.css'), 'utf8');
-const declutterCss = fs.readFileSync(path.join(root, 'shared/styles/declutter.css'), 'utf8');
 const navScript = fs.readFileSync(path.join(root, 'shared/scripts/navigation-interceptor.js'), 'utf8');
 const unreadScript = fs.readFileSync(path.join(root, 'shared/scripts/unread-observer.js'), 'utf8');
 const calDateScript = fs.readFileSync(path.join(root, 'shared/scripts/calendar-date-observer.js'), 'utf8');
@@ -24,7 +23,6 @@ function buildInjectedBundle(appKind, isFirstRun = true) {
   const primaryHost = appKind === 'mail' ? 'mail.google.com' : 'calendar.google.com';
   const escapedShell = shellCss.replace(/\\/g, '\\\\').replace(/`/g, '\\`');
   const escapedTheme = win11ThemeCss.replace(/\\/g, '\\\\').replace(/`/g, '\\`');
-  const escapedDeclutter = declutterCss.replace(/\\/g, '\\\\').replace(/`/g, '\\`');
   const observerScript = appKind === 'mail' ? unreadScript : calDateScript;
 
   return `
@@ -105,7 +103,7 @@ function buildInjectedBundle(appKind, isFirstRun = true) {
             if (target) {
                 var styleEl = document.createElement('style');
                 styleEl.id = 'desktop-theme';
-                styleEl.textContent = \`${escapedTheme}\\n${escapedDeclutter}\`;
+                styleEl.textContent = \`${escapedTheme}\`;
                 target.appendChild(styleEl);
             }
         }
@@ -567,7 +565,7 @@ console.log('\n[3/5] Testing Authentication Flow Guard on accounts.google.com...
 
   window.eval(buildInjectedBundle('mail', true));
 
-  // 3a. Page styles, declutter CSS, and unread observer must NOT be injected during auth flow
+  // 3a. Page styles and unread observer must NOT be injected during auth flow
   assert(!document.getElementById('desktop-theme'), 'desktop-theme CSS must NOT be injected on accounts.google.com');
   assert.strictEqual(ipcCalls.length, 0, 'No unread badge IPC calls may fire on accounts.google.com');
 
