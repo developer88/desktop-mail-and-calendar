@@ -52,12 +52,12 @@ console.log('[1/5] Verifying package metadata, crate names, and public repositor
 // 2. App titles & Tauri productName must strictly be "Desktop Mail" and "Desktop Calendar"
 console.log('[2/5] Verifying app titles, productName, and identifiers...');
 {
-  const mailConf = JSON.parse(readText('apps/desktop-mail/tauri.conf.json'));
+  const mailConf = JSON.parse(readText('apps/desktop-mail/src-tauri/tauri.conf.json'));
   assert.strictEqual(mailConf.productName, 'Desktop Mail', 'Mail productName must be "Desktop Mail"');
   assert(!mailConf.identifier.toLowerCase().includes('google') && !mailConf.identifier.toLowerCase().includes('gmail'),
     `Mail identifier must not contain Google trademarks: ${mailConf.identifier}`);
 
-  const calConf = JSON.parse(readText('apps/desktop-calendar/tauri.conf.json'));
+  const calConf = JSON.parse(readText('apps/desktop-calendar/src-tauri/tauri.conf.json'));
   assert.strictEqual(calConf.productName, 'Desktop Calendar', 'Calendar productName must be "Desktop Calendar"');
   assert(!calConf.identifier.toLowerCase().includes('google'),
     `Calendar identifier must not contain Google trademarks: ${calConf.identifier}`);

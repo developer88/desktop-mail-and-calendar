@@ -191,9 +191,8 @@ fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: taur
                 url_str,
                 desktop_apps_core::AppKind::Mail,
             ) {
-                use tauri_plugin_shell::ShellExt;
                 let target = desktop_apps_core::get_external_browser_target(url_str);
-                let _ = app_nav.shell().open(target, None);
+                let _ = shell_open(&app_nav, target);
                 false
             } else if desktop_apps_core::is_standalone_subview_url(url_str, AppKind::Mail)
                 == Some(false)
@@ -211,9 +210,8 @@ fn open_mail_subview<R: Runtime>(app: &AppHandle<R>, account_id: &str, url: taur
                 url_str,
                 desktop_apps_core::AppKind::Mail,
             ) {
-                use tauri_plugin_shell::ShellExt;
                 let target = desktop_apps_core::get_external_browser_target(url_str);
-                let _ = app_win.shell().open(target, None);
+                let _ = shell_open(&app_win, target);
             } else if new_url.scheme() != "about" && new_url.scheme() != "javascript" {
                 if let Some(sv) = app_win.get_webview("subview") {
                     let _ = sv.navigate(new_url);
@@ -434,7 +432,6 @@ fn spawn_account_webview<R: Runtime>(
                         };
                         apply_unread_count(&win_cmd, badge_count, None, None, None, None);
                     }
-                    return;
                 }
             } else {
                 // Extract unread count from natural Gmail title: e.g. "Inbox (66) - ...", "(66) Inbox", "Posteingang (12)"
@@ -496,9 +493,8 @@ fn spawn_account_webview<R: Runtime>(
                 url_str,
                 desktop_apps_core::AppKind::Mail,
             ) {
-                use tauri_plugin_shell::ShellExt;
                 let target = desktop_apps_core::get_external_browser_target(url_str);
-                let _ = app_nav.shell().open(target, None);
+                let _ = shell_open(&app_nav, target);
                 false
             } else if desktop_apps_core::is_overlay_subview_url(url_str, AppKind::Mail) {
                 open_mail_subview(&app_nav, &acc_id_nav, url.clone());
@@ -524,9 +520,8 @@ fn spawn_account_webview<R: Runtime>(
                 url_str,
                 desktop_apps_core::AppKind::Mail,
             ) {
-                use tauri_plugin_shell::ShellExt;
                 let target = desktop_apps_core::get_external_browser_target(url_str);
-                let _ = app_win.shell().open(target, None);
+                let _ = shell_open(&app_win, target);
                 tauri::webview::NewWindowResponse::Deny
             } else {
                 if url.scheme() == "mailto" {
@@ -737,15 +732,21 @@ fn ensure_menu_window_impl<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::Webv
     }
 }
 
+#[allow(deprecated)]
+fn shell_open<R: Runtime>(app: &AppHandle<R>, url: impl AsRef<str>) -> Result<(), String> {
+    use tauri_plugin_shell::ShellExt;
+    let url_str = url.as_ref();
+    app.shell()
+        .open(url_str, None)
+        .map_err(|e| format!("Failed to open external url {}: {}", url_str, e))
+}
+
 mod commands {
     use super::*;
 
     #[tauri::command]
     pub fn open_external_url<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
-        use tauri_plugin_shell::ShellExt;
-        app.shell()
-            .open(&url, None)
-            .map_err(|e| format!("Failed to open external url {}: {}", url, e))
+        shell_open(&app, &url)
     }
 
     #[tauri::command]
@@ -1070,8 +1071,7 @@ mod commands {
 
     #[tauri::command]
     pub fn open_default_apps<R: Runtime>(app: AppHandle<R>) {
-        use tauri_plugin_shell::ShellExt;
-        let _ = app.shell().open("ms-settings:defaultapps", None);
+        let _ = shell_open(&app, "ms-settings:defaultapps");
     }
 
     #[tauri::command]
@@ -1113,7 +1113,7 @@ mod commands {
         let target_y = main_pos.y + ((y + 4.0) * scale).round() as i32;
 
         let zoom_pct = (get_zoom() * 100.0).round() as u32;
-        let _ = menu_win.eval(&format!(
+        let _ = menu_win.eval(format!(
             "window.__desktop_set_menu_zoom && window.__desktop_set_menu_zoom({});",
             zoom_pct
         ));
@@ -1236,8 +1236,7 @@ fn show_native_toast<R: Runtime>(
         if let Err(e) =
             desktop_apps_core::toast::show_windows_toast(&opts, move |action| match action {
                 desktop_apps_core::toast::ToastAction::JoinMeeting(url) => {
-                    use tauri_plugin_shell::ShellExt;
-                    let _ = action_app.shell().open(&url, None);
+                    let _ = shell_open(&action_app, &url);
                 }
                 desktop_apps_core::toast::ToastAction::OpenApp(target_acc) => {
                     if let Some(w) = action_app.get_window("main") {
@@ -1258,7 +1257,6 @@ fn show_native_toast<R: Runtime>(
             use tauri_plugin_notification::NotificationExt;
             let _ = app.notification().builder().title(title).body(body).show();
         }
-        return;
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -1400,7 +1398,7 @@ pub fn run() {
                                     if let Ok(hash_json) =
                                         serde_json::to_string(&format!("#{}", fragment))
                                     {
-                                        let _ = wv.eval(&format!(
+                                        let _ = wv.eval(format!(
                                             "window.location.hash = {};",
                                             hash_json
                                         ));
@@ -1720,7 +1718,7 @@ fn set_windows_autostart(enable: bool) {
         let exe_str = exe_path.to_string_lossy();
         if enable {
             let _ = std::process::Command::new("reg")
-                .args(&[
+                .args([
                     "add",
                     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                     "/v",
@@ -1735,7 +1733,7 @@ fn set_windows_autostart(enable: bool) {
                 .output();
         } else {
             let _ = std::process::Command::new("reg")
-                .args(&[
+                .args([
                     "delete",
                     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                     "/v",

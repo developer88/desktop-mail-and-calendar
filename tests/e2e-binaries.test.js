@@ -46,12 +46,12 @@ console.log(`\n[1/4] Verifying version synchronization (${expectedVersion}) acro
   const cargoRoot = fs.readFileSync(path.join(root, 'Cargo.toml'), 'utf8');
   assert(cargoRoot.includes(`version = "${expectedVersion}"`), `Root Cargo.toml must have version = "${expectedVersion}"`);
 
-  const mailTauriConf = JSON.parse(fs.readFileSync(path.join(root, 'apps/desktop-mail/tauri.conf.json'), 'utf8'));
-  assert.strictEqual(mailTauriConf.version, expectedVersion, 'desktop-mail/tauri.conf.json version mismatch');
+  const mailTauriConf = JSON.parse(fs.readFileSync(path.join(root, 'apps/desktop-mail/src-tauri/tauri.conf.json'), 'utf8'));
+  assert.strictEqual(mailTauriConf.version, expectedVersion, 'desktop-mail/src-tauri/tauri.conf.json version mismatch');
   assert.strictEqual(mailTauriConf.productName, 'Desktop Mail');
 
-  const calTauriConf = JSON.parse(fs.readFileSync(path.join(root, 'apps/desktop-calendar/tauri.conf.json'), 'utf8'));
-  assert.strictEqual(calTauriConf.version, expectedVersion, 'desktop-calendar/tauri.conf.json version mismatch');
+  const calTauriConf = JSON.parse(fs.readFileSync(path.join(root, 'apps/desktop-calendar/src-tauri/tauri.conf.json'), 'utf8'));
+  assert.strictEqual(calTauriConf.version, expectedVersion, 'desktop-calendar/src-tauri/tauri.conf.json version mismatch');
   assert.strictEqual(calTauriConf.productName, 'Desktop Calendar');
 
   const titlebarJs = fs.readFileSync(path.join(root, 'shared/scripts/titlebar.js'), 'utf8');

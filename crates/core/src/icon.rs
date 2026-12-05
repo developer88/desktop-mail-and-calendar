@@ -12,7 +12,9 @@ pub mod windows {
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+    #[allow(clippy::upper_case_acronyms)]
     type HRESULT = i32;
+    #[allow(clippy::upper_case_acronyms)]
     type BOOL = i32;
 
     static LAST_MAIN_HICON: AtomicIsize = AtomicIsize::new(0);
@@ -223,12 +225,15 @@ pub mod windows {
     /// (display name, launch command, icon) on the window's IPropertyStore.
     /// This ensures Windows Taskbar right-click shows the proper human-readable application name
     /// (e.g. "Desktop Mail") instead of the executable filename ("desktop-mail.exe").
+    ///
+    /// # Safety
+    /// `hwnd` must be either `0` or a valid Win32 `HWND` for a live window.
     pub unsafe fn set_window_relaunch_properties(hwnd: isize, app_id: &str, display_name: &str) {
         if hwnd == 0 {
             return;
         }
 
-        let shell32 = GetModuleHandleA(b"shell32.dll\0".as_ptr());
+        let shell32 = GetModuleHandleA(c"shell32.dll".as_ptr().cast::<u8>());
         if shell32.is_null() {
             return;
         }
@@ -236,7 +241,9 @@ pub mod windows {
         // 1. Set explicit process AppUserModelID
         let set_aumid_proc = GetProcAddress(
             shell32,
-            b"SetCurrentProcessExplicitAppUserModelID\0".as_ptr(),
+            c"SetCurrentProcessExplicitAppUserModelID"
+                .as_ptr()
+                .cast::<u8>(),
         );
         if let Some(set_aumid) = set_aumid_proc {
             type SetAumidFn = unsafe extern "system" fn(appid: *const u16) -> HRESULT;
@@ -246,7 +253,10 @@ pub mod windows {
         }
 
         // 2. Set window-specific relaunch properties via IPropertyStore
-        let get_store_proc = GetProcAddress(shell32, b"SHGetPropertyStoreForWindow\0".as_ptr());
+        let get_store_proc = GetProcAddress(
+            shell32,
+            c"SHGetPropertyStoreForWindow".as_ptr().cast::<u8>(),
+        );
         if let Some(get_store) = get_store_proc {
             type GetStoreFn = unsafe extern "system" fn(
                 hwnd: HWND,
@@ -304,6 +314,9 @@ pub mod windows {
     }
 
     /// Creates an HICON from 32-bit RGBA pixel buffer (with full 8-bit alpha channel).
+    ///
+    /// # Safety
+    /// Calls Win32 GDI/User32 APIs to allocate a DIB section and icon; caller owns the returned `HICON` handle.
     pub unsafe fn create_hicon_from_rgba(rgba: &[u8], width: u32, height: u32) -> isize {
         if rgba.len() != (width * height * 4) as usize {
             return 0;
@@ -316,7 +329,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -386,6 +399,9 @@ pub mod windows {
     }
 
     /// Returns the local day of the month (1-31).
+    ///
+    /// # Safety
+    /// Invokes Win32 `GetLocalTime` with a valid stack-allocated `SYSTEMTIME` pointer.
     pub unsafe fn get_local_day() -> u32 {
         let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = std::mem::zeroed();
         windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut st);
@@ -394,6 +410,9 @@ pub mod windows {
 
     /// Renders the current day of the month (1-31) onto the Fluent Design Calendar template.
     /// Supports both 256x256 and 128x128 base templates.
+    ///
+    /// # Safety
+    /// Calls Win32 GDI/User32 APIs to render into a DIB section; caller owns the returned `HICON` handle.
     pub unsafe fn render_calendar_date_hicon(base_rgba: &[u8], day: u32) -> isize {
         let width = if base_rgba.len() >= (512 * 512 * 4) {
             512u32
@@ -414,7 +433,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -563,6 +582,9 @@ pub mod windows {
     }
 
     /// Renders the current day of the month (1-31) onto the base calendar image and returns row-major 32-bit RGBA.
+    ///
+    /// # Safety
+    /// Calls Win32 GDI APIs to render text onto a DIB section and reads back the pixel buffer.
     pub unsafe fn render_calendar_date_rgba(base_rgba: &[u8], day: u32) -> Option<Vec<u8>> {
         let width = if base_rgba.len() >= (512 * 512 * 4) {
             512u32
@@ -583,7 +605,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -727,6 +749,9 @@ pub mod windows {
 
     /// Renders the Telegram-style unread badge onto the Fluent Design Mail icon.
     /// Supports both 256x256 and 128x128 base templates.
+    ///
+    /// # Safety
+    /// Calls Win32 GDI/User32 APIs to render into a DIB section; caller owns the returned `HICON` handle.
     pub unsafe fn render_mail_badged_hicon(base_rgba: &[u8], count: u32) -> isize {
         let width = if base_rgba.len() >= (512 * 512 * 4) {
             512u32
@@ -759,7 +784,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -813,7 +838,7 @@ pub mod windows {
 
         let scale = width as f32 / 256.0;
         let bh = (72.0 * scale).round() as i32;
-        let bw = ((48.0 + label.len() as f32 * 26.0).max(72.0).min(170.0) * scale).round() as i32;
+        let bw = ((48.0 + label.len() as f32 * 26.0).clamp(72.0, 170.0) * scale).round() as i32;
         let bx = width as i32 - bw - (6.0 * scale).round() as i32;
         let by = (4.0 * scale).round() as i32;
         let r = bh / 2;
@@ -835,7 +860,7 @@ pub mod windows {
 
         // Vivid red pill (#eb4034 matching Telegram -> BGR: 0x003440EB)
         let red_brush = CreateSolidBrush(0x003440EB);
-        let red_pen = CreatePen(PS_SOLID as i32, 1, 0x003440EB);
+        let red_pen = CreatePen(PS_SOLID, 1, 0x003440EB);
         SelectObject(mem_dc, red_brush as _);
         SelectObject(mem_dc, red_pen as _);
         RoundRect(mem_dc, bx, by, bx + bw, by + bh, r, r);
@@ -940,6 +965,9 @@ pub mod windows {
     }
 
     /// Renders a crisp 64x64 High-DPI overlay icon for taskbar overlay badges (charcoal dark style).
+    ///
+    /// # Safety
+    /// Calls Win32 GDI/User32 APIs to render into a DIB section; caller owns the returned `HICON` handle.
     pub unsafe fn render_overlay_hicon(count: u32) -> isize {
         if count == 0 {
             return 0;
@@ -962,7 +990,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -1005,7 +1033,7 @@ pub mod windows {
         let old_bm = SelectObject(mem_dc, hbm_color as _);
 
         // Charcoal Dark circle (#242424) with subtle high-contrast rim (#555555), maximized to edge of 64x64 canvas
-        let border_pen = CreatePen(PS_SOLID as i32, 1, 0x00555555);
+        let border_pen = CreatePen(PS_SOLID, 1, 0x00555555);
         let dark_brush = CreateSolidBrush(0x00242424);
         let old_brush = SelectObject(mem_dc, dark_brush as _);
         let old_pen = SelectObject(mem_dc, border_pen as _);
@@ -1109,6 +1137,9 @@ pub mod windows {
     }
 
     /// Renders a 32x32 overlay icon for calendar taskbar day badges.
+    ///
+    /// # Safety
+    /// Calls Win32 GDI/User32 APIs to render into a DIB section; caller owns the returned `HICON` handle.
     pub unsafe fn render_calendar_day_overlay_hicon(day: u32) -> isize {
         if day == 0 || day > 31 {
             return 0;
@@ -1125,7 +1156,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: (width * height * 4) as u32,
+            bV5SizeImage: width * height * 4,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -1167,7 +1198,7 @@ pub mod windows {
 
         // Emerald green circle: #15803d -> BGR 0x003D8015
         let green_brush = CreateSolidBrush(0x003D8015);
-        let dark_pen = CreatePen(PS_SOLID as i32, 1, 0x00164E11);
+        let dark_pen = CreatePen(PS_SOLID, 1, 0x00164E11);
         let old_brush = SelectObject(mem_dc, green_brush as _);
         let old_pen = SelectObject(mem_dc, dark_pen as _);
 
@@ -1252,10 +1283,13 @@ pub mod windows {
     }
 
     /// Notifies Windows Shell (Explorer) that associations / icons have updated.
+    ///
+    /// # Safety
+    /// Dynamically resolves and invokes `SHChangeNotify` from `shell32.dll`.
     pub unsafe fn notify_shell_icon_cache_change() {
-        let shell32 = GetModuleHandleA(b"shell32.dll\0".as_ptr());
+        let shell32 = GetModuleHandleA(c"shell32.dll".as_ptr().cast::<u8>());
         if !shell32.is_null() {
-            let proc = GetProcAddress(shell32, b"SHChangeNotify\0".as_ptr());
+            let proc = GetProcAddress(shell32, c"SHChangeNotify".as_ptr().cast::<u8>());
             if let Some(notify_proc) = proc {
                 type NotifyFn = unsafe extern "system" fn(
                     w_event_id: i32,
@@ -1272,6 +1306,9 @@ pub mod windows {
 
     /// Sets both ICON_BIG and ICON_SMALL on the window via SendMessageW.
     /// ICON_BIG is what the Windows Taskbar uses for the taskbar button.
+    ///
+    /// # Safety
+    /// `hwnd` must be either `0` or a valid Win32 `HWND`, and `hicon` must be a valid `HICON` handle.
     pub unsafe fn set_window_hicon(hwnd: isize, hicon: isize) {
         if hwnd == 0 {
             return;
@@ -1311,6 +1348,9 @@ pub mod windows {
 
     /// Sets or clears the taskbar overlay icon via ITaskbarList3::SetOverlayIcon.
     /// Ensures COM is properly initialized on the calling thread.
+    ///
+    /// # Safety
+    /// `hwnd` must be either `0` or a valid Win32 `HWND`, and `overlay_hicon` must be `0` or a valid `HICON`.
     pub unsafe fn set_taskbar_overlay_icon(
         hwnd: isize,
         overlay_hicon: isize,

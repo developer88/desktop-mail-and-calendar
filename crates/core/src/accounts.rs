@@ -332,10 +332,8 @@ pub fn download_avatar_to_cache(
 
     if status.success() {
         if let Ok(meta) = std::fs::metadata(&tmp) {
-            if meta.len() > 64 {
-                if std::fs::rename(&tmp, &dest).is_ok() {
-                    return Some(dest);
-                }
+            if meta.len() > 64 && std::fs::rename(&tmp, &dest).is_ok() {
+                return Some(dest);
             }
         }
     }

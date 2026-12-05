@@ -122,12 +122,12 @@ pub fn query_dwm_colorization_color() -> Option<AccentColor> {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryA};
 
     unsafe {
-        let dwmapi = LoadLibraryA(b"dwmapi.dll\0".as_ptr());
+        let dwmapi = LoadLibraryA(c"dwmapi.dll".as_ptr().cast::<u8>());
         if dwmapi.is_null() {
             return None;
         }
 
-        let proc = GetProcAddress(dwmapi, b"DwmGetColorizationColor\0".as_ptr());
+        let proc = GetProcAddress(dwmapi, c"DwmGetColorizationColor".as_ptr().cast::<u8>());
         let result = if let Some(func) = proc {
             type DwmGetColorizationColorFn = unsafe extern "system" fn(*mut u32, *mut i32) -> i32;
             let func: DwmGetColorizationColorFn = std::mem::transmute(func);
@@ -236,6 +236,9 @@ impl WindowBackdrop {
 /// Applies Windows 11 Mica, MicaAlt, or Acrylic backdrop to a window handle (HWND).
 /// Supports modern Windows 11 (build 22621+ DWMWA_SYSTEMBACKDROP_TYPE)
 /// with fallback to Windows 11 21H2 (build 22000 DWMWA_MICA_EFFECT).
+///
+/// # Safety
+/// `hwnd` must be either `0` or a valid Win32 `HWND` for a live window owned by the current process.
 #[cfg(windows)]
 pub unsafe fn apply_window_backdrop_win32(hwnd: isize, backdrop: WindowBackdrop) -> bool {
     use windows_sys::Win32::Foundation::FreeLibrary;
@@ -245,12 +248,12 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, backdrop: WindowBackdrop)
         return false;
     }
 
-    let dwmapi = LoadLibraryA(b"dwmapi.dll\0".as_ptr());
+    let dwmapi = LoadLibraryA(c"dwmapi.dll".as_ptr().cast::<u8>());
     if dwmapi.is_null() {
         return false;
     }
 
-    let proc = GetProcAddress(dwmapi, b"DwmSetWindowAttribute\0".as_ptr());
+    let proc = GetProcAddress(dwmapi, c"DwmSetWindowAttribute".as_ptr().cast::<u8>());
     let success = if let Some(func) = proc {
         type DwmSetWindowAttributeFn = unsafe extern "system" fn(
             hwnd: isize,
@@ -296,6 +299,9 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, backdrop: WindowBackdrop)
 
 /// Applies native Windows 11 hardware-antialiased rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`)
 /// and neutral hairline border (`DWMWA_BORDER_COLOR`) to a frameless dialog window.
+///
+/// # Safety
+/// `hwnd` must be either `0` or a valid Win32 `HWND` for a live window owned by the current process.
 #[cfg(target_os = "windows")]
 pub unsafe fn apply_window_rounded_corners_win32(hwnd: isize) -> bool {
     if hwnd == 0 {
@@ -312,12 +318,12 @@ pub unsafe fn apply_window_rounded_corners_win32(hwnd: isize) -> bool {
         fn FreeLibrary(h_lib_module: *mut std::ffi::c_void) -> i32;
     }
 
-    let dwmapi = LoadLibraryA(b"dwmapi.dll\0".as_ptr());
+    let dwmapi = LoadLibraryA(c"dwmapi.dll".as_ptr().cast::<u8>());
     if dwmapi.is_null() {
         return false;
     }
 
-    let proc = GetProcAddress(dwmapi, b"DwmSetWindowAttribute\0".as_ptr());
+    let proc = GetProcAddress(dwmapi, c"DwmSetWindowAttribute".as_ptr().cast::<u8>());
     let success = if let Some(func) = proc {
         type DwmSetWindowAttributeFn = unsafe extern "system" fn(
             hwnd: isize,
@@ -356,11 +362,15 @@ pub unsafe fn apply_window_rounded_corners_win32(hwnd: isize) -> bool {
     success
 }
 
+/// # Safety
+/// No-op on non-Windows targets; `hwnd` is unused.
 #[cfg(not(target_os = "windows"))]
 pub unsafe fn apply_window_rounded_corners_win32(_hwnd: isize) -> bool {
     false
 }
 
+/// # Safety
+/// No-op on non-Windows targets; `hwnd` is only checked for `0`.
 #[cfg(not(windows))]
 pub unsafe fn apply_window_backdrop_win32(hwnd: isize, _backdrop: WindowBackdrop) -> bool {
     if hwnd == 0 {
@@ -371,6 +381,9 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, _backdrop: WindowBackdrop
 
 /// Enables or disables a Win32 window (`EnableWindow`) to implement native modal locking
 /// on the owner window while a child dialog is visible.
+///
+/// # Safety
+/// `hwnd` must be either `0` or a valid Win32 `HWND` for a live window.
 #[cfg(target_os = "windows")]
 pub unsafe fn set_window_enabled_win32(hwnd: isize, enabled: bool) -> bool {
     if hwnd == 0 {
@@ -383,6 +396,8 @@ pub unsafe fn set_window_enabled_win32(hwnd: isize, enabled: bool) -> bool {
     true
 }
 
+/// # Safety
+/// No-op on non-Windows targets; `hwnd` is unused.
 #[cfg(not(target_os = "windows"))]
 pub unsafe fn set_window_enabled_win32(_hwnd: isize, _enabled: bool) -> bool {
     false
@@ -619,7 +634,7 @@ mod tests {
 
         assert_eq!(WindowBackdrop::MicaAlt.as_str_name(), "mica_alt");
         unsafe {
-            assert!(apply_window_backdrop_win32(0, WindowBackdrop::MicaAlt) == false);
+            assert!(!apply_window_backdrop_win32(0, WindowBackdrop::MicaAlt));
         }
     }
 
