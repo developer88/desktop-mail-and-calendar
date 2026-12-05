@@ -649,13 +649,25 @@ for (let i = 0; i < scenarios.length; i++) {
             btn.click();
             var after = btn.getBoundingClientRect();
             var cs = getComputedStyle(btn);
+            var outlineStyle = cs.outlineStyle;
+            var outlineWidth = cs.outlineWidth;
+            var textAfter = btn.textContent;
+            var navItems = Array.from(document.querySelectorAll('.desktop-settings-nav-item'));
+            var maxNavH = 0;
+            navItems.forEach(function(item) {
+              item.click();
+              var h = item.getBoundingClientRect().height;
+              if (h > maxNavH) maxNavH = h;
+            });
             document.documentElement.setAttribute('data-notif-check', JSON.stringify({
               beforeW: Math.round(before.width),
               beforeH: Math.round(before.height),
               afterW: Math.round(after.width),
               afterH: Math.round(after.height),
-              outline: cs.outlineStyle,
-              textAfter: btn.textContent
+              outline: outlineStyle,
+              outlineW: outlineWidth,
+              textAfter: textAfter,
+              maxNavH: Math.round(maxNavH)
             }));
           }, 100);
         });
@@ -672,8 +684,9 @@ for (let i = 0; i < scenarios.length; i++) {
   const check = JSON.parse(match[1].replace(/&quot;/g, '"'));
   assert.strictEqual(check.beforeW, check.afterW, `Test notification button width must not jump (${check.beforeW} -> ${check.afterW})`);
   assert.strictEqual(check.beforeH, check.afterH, `Test notification button height must not jump (${check.beforeH} -> ${check.afterH})`);
-  assert.strictEqual(check.outline, 'none', 'Test notification button must not show focus outline');
+  assert(check.outline === 'none' || check.outlineW === '0px', `Test notification button must not show focus outline (got style=${check.outline}, width=${check.outlineW})`);
   assert.strictEqual(check.textAfter, 'Notification sent');
+  assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
 
   // Verify floating menu content height fits snugly inside 264px
   const menuGeomPath = path.join(harnessDir, 'menu-geometry-check.html');

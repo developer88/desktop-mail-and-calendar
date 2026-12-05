@@ -357,11 +357,11 @@ html.desktop-calendar-app body {
 }
 
 #desktop-settings-dialog {
-  background: #f8fafd !important;
-  color: #1f1f1f !important;
+  background: #f9f9f9 !important;
+  color: #1a1a1a !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  border-radius: 24px !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18) !important;
   width: 700px !important;
   max-width: 92vw !important;
   height: 695px !important;
@@ -381,9 +381,9 @@ html.desktop-calendar-app body {
 
 @media (prefers-color-scheme: dark) {
   #desktop-settings-dialog {
-    background: #1e1f20 !important;
-    color: #e3e3e3 !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: #202020 !important;
+    color: #f3f3f3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6) !important;
   }
 }
@@ -459,50 +459,64 @@ html.desktop-calendar-app body {
 }
 
 .desktop-settings-nav {
-  width: 220px !important;
-  background: #f0f4f9 !important;
+  width: 218px !important;
+  flex-shrink: 0 !important;
+  background: #f3f3f3 !important;
   border-right: 1px solid rgba(0, 0, 0, 0.06) !important;
-  padding: 16px 12px !important;
+  padding: 12px 8px !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 6px !important;
+  gap: 2px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-nav {
-    background: #18191b !important;
+    background: #1c1c1c !important;
     border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
   }
 }
 
 .desktop-settings-nav-item {
+  position: relative !important;
   display: flex !important;
   align-items: center !important;
-  gap: 12px !important;
-  padding: 10px 16px !important;
-  border-radius: 24px !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
+  gap: 10px !important;
+  padding: 8px 12px !important;
+  border-radius: 5px !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  white-space: nowrap !important;
   cursor: pointer !important;
-  color: #444746 !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
+  color: #3f3f46 !important;
+  transition: background-color 0.12s ease, color 0.12s ease !important;
 }
 
 .desktop-settings-nav-item svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: 16px !important;
+  height: 16px !important;
   flex-shrink: 0 !important;
 }
 
 .desktop-settings-nav-item:hover {
-  background: rgba(0, 0, 0, 0.05) !important;
-  color: #1f1f1f !important;
+  background: rgba(0, 0, 0, 0.04) !important;
+  color: #1a1a1a !important;
 }
 
 .desktop-settings-nav-item.active {
-  background: var(--win11-wrapper-accent-subtle, #d3e3fd) !important;
-  color: var(--win11-wrapper-accent, #041e49) !important;
+  background: var(--win11-wrapper-accent-subtle, rgba(0, 120, 212, 0.08)) !important;
+  color: var(--win11-wrapper-accent, #0078d4) !important;
   font-weight: 600 !important;
+}
+
+.desktop-settings-nav-item.active::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 8px !important;
+  bottom: 8px !important;
+  width: 3px !important;
+  border-radius: 999px !important;
+  background: var(--win11-wrapper-accent, #0078d4) !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -552,21 +566,21 @@ html.desktop-calendar-app body {
 
 .desktop-settings-card {
   background: #ffffff !important;
-  border: 1px solid #e0e2ec !important;
-  border-radius: 16px !important;
-  padding: 16px 20px !important;
-  margin-bottom: 12px !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 6px !important;
+  padding: 14px 16px !important;
+  margin-bottom: 6px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
-  transition: border-color 0.15s ease !important;
+  box-shadow: none !important;
+  transition: border-color 0.12s ease !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-card {
-    background: #282a2c !important;
-    border: 1px solid #444746 !important;
+    background: #2b2b2b !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
     box-shadow: none !important;
   }
 }
@@ -620,62 +634,62 @@ html.desktop-calendar-app body {
   }
 }
 
-/* Material 3 Toggle Switch */
+/* Windows 11 Fluent Toggle Switch (40x20) */
 .desktop-toggle-switch {
-  width: 50px !important;
-  height: 30px !important;
-  background: #e1e3e1 !important;
-  border: 2px solid #747775 !important;
-  border-radius: 15px !important;
+  width: 40px !important;
+  height: 20px !important;
+  background: transparent !important;
+  border: 1.5px solid #606060 !important;
+  border-radius: 999px !important;
   cursor: pointer !important;
   position: relative !important;
-  transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1), border-color 0.2s cubic-bezier(0.2, 0, 0, 1) !important;
+  transition: background-color 0.16s cubic-bezier(0.2, 0, 0, 1), border-color 0.16s cubic-bezier(0.2, 0, 0, 1) !important;
   flex-shrink: 0 !important;
   box-sizing: border-box !important;
 }
 
 .desktop-toggle-switch.on {
-  background: var(--win11-wrapper-accent, #0b57d0) !important;
-  border-color: var(--win11-wrapper-accent, #0b57d0) !important;
+  background: var(--win11-wrapper-accent, #0078d4) !important;
+  border-color: var(--win11-wrapper-accent, #0078d4) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-toggle-switch {
-    background: #363638 !important;
-    border-color: #8e918f !important;
+    background: transparent !important;
+    border-color: #9e9e9e !important;
   }
   .desktop-toggle-switch.on {
-    background: var(--win11-wrapper-accent, #a8c7fa) !important;
-    border-color: var(--win11-wrapper-accent, #a8c7fa) !important;
+    background: var(--win11-wrapper-accent, #60cdff) !important;
+    border-color: var(--win11-wrapper-accent, #60cdff) !important;
   }
 }
 
 .desktop-toggle-knob {
-  width: 16px !important;
-  height: 16px !important;
-  background: #747775 !important;
+  width: 12px !important;
+  height: 12px !important;
+  background: #606060 !important;
   border-radius: 50% !important;
   position: absolute !important;
-  top: 5px !important;
-  left: 5px !important;
-  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), width 0.2s, height 0.2s, background-color 0.2s !important;
+  top: 2.5px !important;
+  left: 3px !important;
+  transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s !important;
 }
 
 .desktop-toggle-switch.on .desktop-toggle-knob {
-  transform: translateX(20px) !important;
+  transform: translateX(19px) !important;
   background: #ffffff !important;
-  width: 22px !important;
-  height: 22px !important;
-  top: 2px !important;
-  left: 2px !important;
+  width: 12px !important;
+  height: 12px !important;
+  top: 2.5px !important;
+  left: 3px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-toggle-knob {
-    background: #8e918f !important;
+    background: #9e9e9e !important;
   }
   .desktop-toggle-switch.on .desktop-toggle-knob {
-    background: #041e49 !important;
+    background: #1a1a1a !important;
   }
 }
 
@@ -687,10 +701,11 @@ html.desktop-calendar-app body {
   height: 32px !important;
   line-height: 1 !important;
   font-family: inherit !important;
-  background: #f1f3f4 !important;
-  color: var(--win11-wrapper-accent, #1a73e8) !important;
-  border: 1px solid var(--win11-wrapper-accent-border, #dadce0) !important;
-  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: var(--win11-wrapper-accent, #0078d4) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.18) !important;
+  border-radius: 4px !important;
   padding: 0 14px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
@@ -829,15 +844,16 @@ html.desktop-calendar-app body {
 }
 
 .desktop-update-btn {
-  background: transparent !important;
-  border: 1px solid var(--win11-wrapper-accent, #747775) !important;
-  color: var(--win11-wrapper-accent, #0b57d0) !important;
-  border-radius: 20px !important;
-  padding: 8px 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.18) !important;
+  color: var(--win11-wrapper-accent, #0078d4) !important;
+  border-radius: 4px !important;
+  padding: 6px 14px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition: all 0.12s ease !important;
 }
 
 .desktop-update-btn:hover {
@@ -927,18 +943,19 @@ html.desktop-calendar-app body {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: var(--win11-wrapper-accent, #0b57d0) !important;
+  background: var(--win11-wrapper-accent, #0078d4) !important;
   color: var(--win11-wrapper-accent-text, #ffffff) !important;
-  border: none !important;
-  border-radius: 999px !important;
-  height: 36px !important;
-  padding: 0 24px !important;
-  font-size: 14px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.22) !important;
+  border-radius: 4px !important;
+  height: 32px !important;
+  padding: 0 22px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1 !important;
   -webkit-font-smoothing: subpixel-antialiased !important;
   cursor: pointer !important;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
 .desktop-settings-done-btn:hover {
