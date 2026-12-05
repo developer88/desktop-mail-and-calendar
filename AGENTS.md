@@ -80,4 +80,7 @@ This document specifies mandatory rules, design constraints, and operational gui
   8. E2E binary, installer & metadata verification tests (`node tests/e2e-binaries.test.js`).
   9. Calendar date dynamic icon & clean taskbar E2E tests (`node tests/calendar-date-e2e.test.js`).
 * **Never Report Completion Without Verification:** Always verify changes with command execution and test output.
-* **100% Feature Test & Screenshot Coverage:** Every user-facing feature, menu structure, dialog, and UI surface must be covered by automated unit/E2E tests and headless browser screenshot tests (`tests/screenshot-ui.test.js`) whenever possible.
+* **Mandatory Test Coverage for Every Single Change:** No change—whether a new feature, bug fix, UI adjustment, refactor, or installer/packaging update—may be shipped without corresponding automated test coverage:
+  * **Unit & Integration Tests:** Every code change must add or update unit tests (Rust `cargo test` and/or Node test suites under `tests/`) and integration tests (`tests/observers.test.js`, `tests/update-notification.test.js`, `tests/e2e-bundle.test.js`, `tests/e2e-binaries.test.js`, `tests/calendar-date-e2e.test.js`, etc.) covering the changed behavior, edge cases, and regressions.
+  * **Mandatory Screenshot Tests for UI & Visual Changes:** Every user-facing feature, menu structure, dialog, icon/badge, or UI surface change must be covered by headless browser screenshot tests (`tests/screenshot-ui.test.js`) and inspected/verified against rendered output.
+  * **No Untested Changes:** A task is incomplete if the modified or added behavior is not exercised by passing automated tests (unit, integration/E2E, and screenshot tests as applicable).

@@ -84,9 +84,9 @@ assert(shellCss.includes('.desktop-caption-update-pill.mail-theme {\n  backgroun
 assert(coreThemeRs.includes('#desktop-custom-titlebar .desktop-caption-btn:not(.close):hover'), 'Caption buttons must have accent hover excluding close');
 assert(shellCss.includes('.desktop-caption-btn.close:hover {\n  background: #e81123 !important;'), 'Close button must strictly keep Windows 11 red (#e81123)');
 
-// 3. Settings modal tabs
-assert(coreThemeRs.includes('.desktop-settings-nav-item.active'), 'Active settings tab must be styled with accent color');
-assert(win11ThemeCss.includes('.desktop-settings-nav-item.active {\n  background: var(--win11-wrapper-accent-subtle,'), 'win11-theme.css must use --win11-wrapper-accent-subtle for active settings tab');
+// 3. Settings modal tabs (neutral active fill + accent left indicator bar)
+assert(coreThemeRs.includes('.desktop-settings-nav-item.active'), 'Active settings tab must be styled cleanly');
+assert(win11ThemeCss.includes('.desktop-settings-nav-item.active::before {\n') && win11ThemeCss.includes('background: var(--win11-wrapper-accent,'), 'win11-theme.css must use --win11-wrapper-accent for active settings tab indicator bar');
 
 // 4. About dialog buttons and highlights
 assert(coreThemeRs.includes('.desktop-settings-done-btn'), 'Done button must be styled with accent color');

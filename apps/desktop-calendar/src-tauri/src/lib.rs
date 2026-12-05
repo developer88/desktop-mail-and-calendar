@@ -528,6 +528,44 @@ fn spawn_account_webview<R: Runtime>(
     }
 }
 
+fn position_dialog_over_main<R: Runtime>(
+    app: &AppHandle<R>,
+    dlg: &tauri::WebviewWindow<R>,
+    w: f64,
+    h: f64,
+) {
+    if let Some(main_win) = app.get_window("main") {
+        if !main_win.is_minimized().unwrap_or(false) {
+            if let (Ok(main_pos), Ok(main_size)) =
+                (main_win.outer_position(), main_win.outer_size())
+            {
+                let scale = main_win.scale_factor().unwrap_or(1.0);
+                let dlg_w = (w * scale).round() as i32;
+                let dlg_h = (h * scale).round() as i32;
+                let x = main_pos.x + (main_size.width as i32 - dlg_w) / 2;
+                let y = main_pos.y + (main_size.height as i32 - dlg_h) / 2;
+                let _ = dlg.set_position(tauri::PhysicalPosition::new(x, y));
+                return;
+            }
+        }
+    }
+    let _ = dlg.center();
+}
+
+fn set_main_modal_locked<R: Runtime>(app: &AppHandle<R>, locked: bool) {
+    #[cfg(target_os = "windows")]
+    if let Some(main_win) = app.get_window("main") {
+        if let Ok(hwnd) = main_win.hwnd() {
+            unsafe {
+                desktop_google_core::set_window_enabled_win32(hwnd.0 as isize, !locked);
+            }
+        }
+        if !locked {
+            let _ = main_win.set_focus();
+        }
+    }
+}
+
 fn open_dialog_window_impl<R: Runtime>(
     app: &AppHandle<R>,
     mode: &str,
@@ -536,8 +574,8 @@ fn open_dialog_window_impl<R: Runtime>(
 ) {
     let (w, h, title) = match mode {
         "welcome" => (500.0, 470.0, "Welcome to Desktop Calendar"),
-        "about" => (680.0, 520.0, "About Desktop Calendar"),
-        _ => (680.0, 520.0, "Settings"),
+        "about" => (740.0, 540.0, "About Desktop Calendar"),
+        _ => (740.0, 540.0, "Settings"),
     };
 
     if let Some(existing) = app.get_webview_window("dialog") {
@@ -550,7 +588,8 @@ fn open_dialog_window_impl<R: Runtime>(
         let _ = existing.eval(&js);
         broadcast_accounts_state(app);
         if show_immediately {
-            let _ = existing.center();
+            position_dialog_over_main(app, &existing, w, h);
+            set_main_modal_locked(app, true);
             let _ = existing.show();
             let _ = existing.set_focus();
         }
@@ -585,12 +624,23 @@ fn open_dialog_window_impl<R: Runtime>(
                     desktop_google_core::apply_window_rounded_corners_win32(hwnd_obj.0 as isize);
                 }
             }
+            position_dialog_over_main(app, &dlg, w, h);
+            if show_immediately {
+                set_main_modal_locked(app, true);
+                let _ = dlg.set_focus();
+            }
             let dlg_hide = dlg.clone();
-            dlg.on_window_event(move |event| {
-                if let WindowEvent::CloseRequested { api, .. } = event {
+            let app_for_event = app.clone();
+            dlg.on_window_event(move |event| match event {
+                WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    set_main_modal_locked(&app_for_event, false);
                     let _ = dlg_hide.hide();
                 }
+                WindowEvent::Destroyed => {
+                    set_main_modal_locked(&app_for_event, false);
+                }
+                _ => {}
             });
         }
         Err(e) => {
@@ -824,8 +874,23 @@ mod commands {
 
     #[tauri::command]
     pub fn close_dialog<R: Runtime>(app: AppHandle<R>) {
+        set_main_modal_locked(&app, false);
         if let Some(d) = app.get_webview_window("dialog") {
             let _ = d.hide();
+        }
+    }
+
+    #[tauri::command]
+    pub fn resize_dialog<R: Runtime>(app: AppHandle<R>, mode: String) {
+        if let Some(d) = app.get_webview_window("dialog") {
+            let (w, h, title) = match mode.as_str() {
+                "welcome" => (500.0, 470.0, "Welcome to Desktop Calendar"),
+                "about" => (740.0, 540.0, "About Desktop Calendar"),
+                _ => (740.0, 540.0, "Settings"),
+            };
+            let _ = d.set_title(title);
+            let _ = d.set_size(tauri::LogicalSize::new(w, h));
+            position_dialog_over_main(&app, &d, w, h);
         }
     }
 
@@ -1156,6 +1221,7 @@ pub fn run() {
             commands::maximize_window,
             commands::close_window,
             commands::close_dialog,
+            commands::resize_dialog,
             commands::show_app_menu,
             commands::close_menu,
             commands::menu_action,

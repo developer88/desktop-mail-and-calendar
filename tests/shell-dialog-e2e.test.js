@@ -111,7 +111,7 @@ console.log('\n[2/4] Verifying Shell WebView on tauri.localhost...');
   assert.strictEqual(backBtn.querySelector('svg').getAttribute('shape-rendering'), 'geometricPrecision', 'SVG icons must use geometricPrecision for crisp Retina rendering');
   assert(shellCss.includes('-webkit-font-smoothing: antialiased'), 'shell.css must enable antialiased font smoothing');
   assert(win11ThemeCss.includes('text-rendering: optimizeLegibility'), 'win11-theme.css must enable optimizeLegibility');
-  assert(win11ThemeCss.includes('min-width: 172px'), 'win11-theme.css must lock .desktop-test-notif-btn min-width to prevent layout jump');
+  assert(win11ThemeCss.includes('min-width: 154px'), 'win11-theme.css must lock .desktop-test-notif-btn min-width to prevent layout jump');
   assert(shellCss.includes('#desktop-caption-back.visible'), 'shell.css must define visible state for contextual Back button');
   window.__desktop_set_back_visible(true);
   assert(backBtn.classList.contains('visible'), '__desktop_set_back_visible(true) must show Back button');
@@ -178,11 +178,24 @@ for (const mode of ['settings', 'about', 'welcome']) {
     }
     if (mode === 'about') {
       assert(dialog.textContent.includes('Desktop Calendar'), 'About mode must display Desktop Calendar info');
+      const noticeLink = dialog.querySelector('.desktop-about-link-btn');
+      assert(noticeLink, 'About mode must render Review Welcome & Privacy Notice link');
+      const closeCallsBefore = invoked.filter((c) => c.cmd === 'close_dialog').length;
+      noticeLink.click();
+      const closeCallsAfter = invoked.filter((c) => c.cmd === 'close_dialog').length;
+      assert.strictEqual(closeCallsAfter, closeCallsBefore, 'Clicking Review Welcome & Privacy Notice in standalone dialog must NOT hide/close the dialog window');
+      const splash = document.getElementById('desktop-splash-overlay');
+      assert(splash, 'Clicking Review Welcome & Privacy Notice must open the Welcome & Privacy Notice splash inside the dialog window');
+      assert(invoked.some((c) => c.cmd === 'resize_dialog' && c.args && c.args.mode === 'welcome'), 'Clicking Review Welcome & Privacy Notice must resize dialog to welcome dimensions');
+      const gotItBtn = splash.querySelector('.desktop-splash-btn');
+      assert(gotItBtn && gotItBtn.textContent === 'Got It', 'Revisited Welcome splash must show Got It button');
+      gotItBtn.click();
+    } else {
+      const closeBtn = dialog.querySelector('.desktop-settings-close-btn');
+      assert(closeBtn, 'Settings/About dialog must have Close button');
+      closeBtn.click();
+      assert(invoked.some((c) => c.cmd === 'close_dialog'), 'Close button must invoke close_dialog');
     }
-    const doneBtn = dialog.querySelector('.desktop-settings-done-btn');
-    assert(doneBtn, 'Settings/About dialog must have Done button');
-    doneBtn.click();
-    assert(invoked.some((c) => c.cmd === 'close_dialog'), 'Done button must invoke close_dialog');
   }
 }
 

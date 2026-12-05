@@ -350,15 +350,15 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   privSwitches[0].click();
   assert.strictEqual(window.localStorage.getItem('desktop_pref_perm_mic'), 'true');
 
-  // Switch to About Desktop Mail tab (verifies zero innerHTML & 512x512 SVG logo)
+  // Switch to About tab (verifies zero innerHTML & 512x512 SVG logo in sidebar)
   navTabs[3].click();
-  const aboutTitle = settingsOverlay.querySelector('.desktop-about-title');
-  assert(aboutTitle, 'About tab title must render without CSP error');
-  assert.strictEqual(aboutTitle.textContent, 'About Desktop Mail');
+  const aboutTitle = settingsOverlay.querySelector('.desktop-settings-brand-title');
+  assert(aboutTitle, 'Settings brand title must render without CSP error');
+  assert.strictEqual(aboutTitle.textContent, 'Desktop Mail');
   const verNum = settingsOverlay.querySelector('.desktop-version-num');
   assert.strictEqual(verNum.textContent, pkgJson.version, `About tab must display Build Version ${pkgJson.version}`);
-  const aboutLogo = settingsOverlay.querySelector('.desktop-about-logo svg');
-  assert(aboutLogo, 'About tab SVG logo must exist');
+  const aboutLogo = settingsOverlay.querySelector('.desktop-settings-brand-icon svg');
+  assert(aboutLogo, 'Sidebar SVG logo must exist');
   assert.strictEqual(aboutLogo.getAttribute('viewBox'), '0 0 512 512');
 
   const coffeeLink = settingsOverlay.querySelector('.desktop-about-coffee-row a');
@@ -370,9 +370,9 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   assert.strictEqual(coffeeImg.getAttribute('src'), 'https://storage.ko-fi.com/cdn/kofi4.png?v=6');
   assert.strictEqual(coffeeImg.getAttribute('alt'), 'Buy Me a Coffee at ko-fi.com');
 
-  // Close settings via Done button
-  settingsOverlay.querySelector('.desktop-settings-done-btn').click();
-  assert(!document.getElementById('desktop-settings-overlay'), 'Settings modal must close when clicking Done');
+  // Close settings via Win11 Close button
+  settingsOverlay.querySelector('.desktop-settings-close-btn').click();
+  assert(!document.getElementById('desktop-settings-overlay'), 'Settings modal must close when clicking Close');
 
   // 1f. Verify Unread Badge Observer extracted "42" from "Inbox (42)" and invoked Tauri IPC with 512x512 RGBA + 64x64 overlay
   const badgeCall = ipcCalls.find((c) => c.cmd === 'update_unread_badge' && c.args.count === 42);
@@ -500,10 +500,10 @@ console.log('\n[2/5] Testing Desktop Calendar full E2E lifecycle...');
   document.querySelectorAll('.desktop-submenu .desktop-menu-item')[0].click();
   const settingsOverlay = document.getElementById('desktop-settings-overlay');
   const navTabs = settingsOverlay.querySelectorAll('.desktop-settings-nav-item');
-  navTabs[3].click(); // About Desktop Calendar
-  const aboutTitle = settingsOverlay.querySelector('.desktop-about-title');
-  assert.strictEqual(aboutTitle.textContent, 'About Desktop Calendar');
-  const calLogo = settingsOverlay.querySelector('.desktop-about-logo svg');
+  navTabs[3].click(); // About
+  const aboutTitle = settingsOverlay.querySelector('.desktop-settings-brand-title');
+  assert.strictEqual(aboutTitle.textContent, 'Desktop Calendar');
+  const calLogo = settingsOverlay.querySelector('.desktop-settings-brand-icon svg');
   assert.strictEqual(calLogo.getAttribute('viewBox'), '0 0 512 512');
 
   const calCoffeeLink = settingsOverlay.querySelector('.desktop-about-coffee-row a');

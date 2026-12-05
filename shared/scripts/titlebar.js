@@ -1055,44 +1055,70 @@
     const dialog = document.createElement('div');
     dialog.id = 'desktop-settings-dialog';
 
-    // Header
-    const header = document.createElement('div');
-    header.className = 'desktop-settings-header';
-    header.setAttribute('data-tauri-drag-region', 'deep');
-
-    const titleGroup = document.createElement('div');
-    titleGroup.className = 'desktop-settings-title-group';
-    titleGroup.appendChild(createSvgIcon('gear'));
-    const titleText = document.createElement('span');
-    titleText.textContent = 'Settings';
-    titleGroup.appendChild(titleText);
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'desktop-settings-close-btn';
-    closeBtn.title = 'Close';
-    closeBtn.appendChild(createSvgIcon('close'));
-    closeBtn.addEventListener('click', closeSettingsDialog);
-
-    header.appendChild(titleGroup);
-    header.appendChild(closeBtn);
-
-    // Body
+    // Body (full-height Windows 11 Mica NavigationView + layered content pane)
     const body = document.createElement('div');
     body.className = 'desktop-settings-body';
 
     // Sidebar navigation
     const nav = document.createElement('div');
     nav.className = 'desktop-settings-nav';
+    nav.setAttribute('data-tauri-drag-region', 'deep');
+
+    const brand = document.createElement('div');
+    brand.className = 'desktop-settings-brand';
+    brand.setAttribute('data-tauri-drag-region', 'deep');
+
+    const brandIcon = document.createElement('div');
+    brandIcon.className = 'desktop-settings-brand-icon';
+    brandIcon.appendChild(createSvgIcon(isCalendar ? 'calendar-logo' : 'mail-logo'));
+
+    const brandText = document.createElement('div');
+    brandText.className = 'desktop-settings-brand-text';
+    const brandTitle = document.createElement('div');
+    brandTitle.className = 'desktop-settings-brand-title';
+    brandTitle.textContent = isCalendar ? 'Desktop Calendar' : 'Desktop Mail';
+    const brandSub = document.createElement('div');
+    brandSub.className = 'desktop-settings-brand-sub';
+    brandSub.textContent = 'Settings';
+    brandText.appendChild(brandTitle);
+    brandText.appendChild(brandSub);
+
+    brand.appendChild(brandIcon);
+    brand.appendChild(brandText);
+    nav.appendChild(brand);
 
     const tabs = [
       { id: 'general', label: 'General', icon: 'gear' },
       { id: 'accounts', label: 'Accounts', icon: 'users' },
       { id: 'privacy', label: 'Privacy & permissions', icon: 'shield' },
-      { id: 'about', label: isCalendar ? 'About Desktop Calendar' : 'About Desktop Mail', icon: 'info' }
+      { id: 'about', label: 'About', icon: 'info' }
     ];
+
+    const mainPane = document.createElement('div');
+    mainPane.className = 'desktop-settings-main';
+
+    const topbar = document.createElement('div');
+    topbar.className = 'desktop-settings-topbar';
+    topbar.setAttribute('data-tauri-drag-region', 'deep');
+
+    const pageTitle = document.createElement('div');
+    pageTitle.className = 'desktop-settings-page-title';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'desktop-settings-close-btn';
+    closeBtn.title = 'Close';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.appendChild(createSvgIcon('close'));
+    closeBtn.addEventListener('click', closeSettingsDialog);
+
+    topbar.appendChild(pageTitle);
+    topbar.appendChild(closeBtn);
 
     const contentArea = document.createElement('div');
     contentArea.className = 'desktop-settings-content';
+
+    mainPane.appendChild(topbar);
+    mainPane.appendChild(contentArea);
 
     const startTab = (initialTab === 'about' || initialTab === 'privacy' || initialTab === 'accounts') ? initialTab : 'general';
     let currentTab = startTab;
@@ -1191,21 +1217,22 @@
       contentArea.scrollTop = 0;
       contentArea.scrollLeft = 0;
       contentArea.className = 'desktop-settings-content' + (tabId === 'about' ? ' about-view' : '');
+      const activeTabObj = tabs.find((t) => t.id === tabId);
+      pageTitle.textContent = activeTabObj ? activeTabObj.label : 'Settings';
       while (contentArea.firstChild) {
         contentArea.removeChild(contentArea.firstChild);
       }
 
       if (tabId === 'general') {
-        const secTitle = document.createElement('div');
-        secTitle.className = 'desktop-settings-section-title';
-        secTitle.textContent = 'General';
-
         const secDesc = document.createElement('div');
         secDesc.className = 'desktop-settings-section-desc';
         secDesc.textContent = 'Application preferences and system integration.';
-
-        contentArea.appendChild(secTitle);
         contentArea.appendChild(secDesc);
+
+        const notifGroupLabel = document.createElement('div');
+        notifGroupLabel.className = 'desktop-settings-group-label';
+        notifGroupLabel.textContent = isCalendar ? 'Notifications' : 'Notifications & Taskbar';
+        contentArea.appendChild(notifGroupLabel);
 
         // 1. Desktop Notifications (enabled by default)
         const notifCardData = renderToggleCard(
@@ -1229,9 +1256,9 @@
           }
         );
 
-        // Test Notification Action Button inside Desktop Notifications card
-        const testWrap = document.createElement('div');
-        testWrap.style.marginTop = '10px';
+        // Test Notification Action Button inline on the right next to the toggle switch
+        const controlsRow = document.createElement('div');
+        controlsRow.className = 'desktop-card-controls';
         const testBtn = document.createElement('button');
         testBtn.className = 'desktop-test-notif-btn';
         testBtn.textContent = 'Send test notification';
@@ -1250,8 +1277,9 @@
             testBtn.textContent = 'Send test notification';
           }, 3000);
         });
-        testWrap.appendChild(testBtn);
-        notifCardData.textWrap.appendChild(testWrap);
+        notifCardData.card.replaceChild(controlsRow, notifCardData.switchEl);
+        controlsRow.appendChild(testBtn);
+        controlsRow.appendChild(notifCardData.switchEl);
 
         // 1b. Taskbar Unread Badge Pill (Desktop Mail only, enabled by default)
         if (!isCalendar) {
@@ -1269,6 +1297,11 @@
             }
           );
         }
+
+        const sysGroupLabel = document.createElement('div');
+        sysGroupLabel.className = 'desktop-settings-group-label';
+        sysGroupLabel.textContent = 'System Integration';
+        contentArea.appendChild(sysGroupLabel);
 
         // 2. Open at login (off by default)
         renderToggleCard(
@@ -1427,17 +1460,12 @@
         renderAccountsList();
         fetchInitialAccountsState();
       } else if (tabId === 'privacy') {
-        const secTitle = document.createElement('div');
-        secTitle.className = 'desktop-settings-section-title';
-        secTitle.textContent = 'App Permissions';
-
         const secDesc = document.createElement('div');
         secDesc.className = 'desktop-settings-section-desc';
         secDesc.textContent = isCalendar
           ? 'Control what device hardware and capabilities Calendar can access.'
           : 'Control what device hardware and capabilities Mail can access.';
 
-        contentArea.appendChild(secTitle);
         contentArea.appendChild(secDesc);
 
         // Permissions needed for calls and media (all off by default)
@@ -1492,37 +1520,9 @@
         resetWrap.appendChild(resetBtn);
         contentArea.appendChild(resetWrap);
       } else if (tabId === 'about') {
-        // About Header
-        const aboutHead = document.createElement('div');
-        aboutHead.className = 'desktop-about-header';
-
-        const logoWrap = document.createElement('div');
-        logoWrap.className = 'desktop-about-logo';
-        const logoSvg = createSvgIcon(isCalendar ? 'calendar-logo' : 'mail-logo');
-        logoSvg.setAttribute('width', '48');
-        logoSvg.setAttribute('height', '48');
-        logoWrap.appendChild(logoSvg);
-
-        const aboutTitles = document.createElement('div');
-        const mainTitle = document.createElement('div');
-        mainTitle.className = 'desktop-about-title';
-        mainTitle.textContent = isCalendar ? 'About Desktop Calendar' : 'About Desktop Mail';
-
-        const subTitle = document.createElement('div');
-        subTitle.className = 'desktop-about-sub';
-        subTitle.textContent = isCalendar
-          ? 'Unofficial desktop wrapper for Calendar.'
-          : 'Unofficial desktop wrapper for Mail.';
-
-        aboutTitles.appendChild(mainTitle);
-        aboutTitles.appendChild(subTitle);
-        aboutHead.appendChild(logoWrap);
-        aboutHead.appendChild(aboutTitles);
-        contentArea.appendChild(aboutHead);
-
         // Version & Check for Updates row
         const verRow = document.createElement('div');
-        verRow.className = 'desktop-version-row';
+        verRow.className = 'desktop-settings-card desktop-version-row';
 
         const verLeft = document.createElement('div');
         verLeft.className = 'desktop-version-label';
@@ -1586,7 +1586,24 @@
         verRow.appendChild(updateBtn);
         contentArea.appendChild(verRow);
 
-        // Buy Me a Coffee / Support
+        // Buy Me a Coffee / Support Card
+        const supportCard = document.createElement('div');
+        supportCard.className = 'desktop-settings-card';
+
+        const supportInfo = document.createElement('div');
+        supportInfo.className = 'desktop-card-info';
+        const supportText = document.createElement('div');
+        supportText.className = 'desktop-card-text';
+        const supportTitle = document.createElement('div');
+        supportTitle.className = 'desktop-card-title';
+        supportTitle.textContent = 'Support Development';
+        const supportSub = document.createElement('div');
+        supportSub.className = 'desktop-card-sub';
+        supportSub.textContent = 'Free and open source. Contributions help keep updates coming.';
+        supportText.appendChild(supportTitle);
+        supportText.appendChild(supportSub);
+        supportInfo.appendChild(supportText);
+
         const coffeeRow = document.createElement('div');
         coffeeRow.className = 'desktop-about-coffee-row';
 
@@ -1597,9 +1614,9 @@
         coffeeLink.title = 'Buy Me a Coffee at ko-fi.com';
 
         const coffeeImg = document.createElement('img');
-        coffeeImg.height = 36;
+        coffeeImg.height = 32;
         coffeeImg.style.border = '0px';
-        coffeeImg.style.height = '36px';
+        coffeeImg.style.height = '32px';
         coffeeImg.style.display = 'block';
         coffeeImg.src = 'https://storage.ko-fi.com/cdn/kofi4.png?v=6';
         coffeeImg.setAttribute('border', '0');
@@ -1619,7 +1636,9 @@
           }
         });
 
-        contentArea.appendChild(coffeeRow);
+        supportCard.appendChild(supportInfo);
+        supportCard.appendChild(coffeeRow);
+        contentArea.appendChild(supportCard);
 
         // Disclaimer Box
         const discBox = document.createElement('div');
@@ -1648,6 +1667,12 @@
         noticeLink.className = 'desktop-about-link-btn';
         noticeLink.textContent = 'Review Welcome & Privacy Notice';
         noticeLink.addEventListener('click', () => {
+          if (window.__DESKTOP_DIALOG_MODE__) {
+            if (window.__desktop_open_dialog_mode) {
+              window.__desktop_open_dialog_mode('welcome', true);
+            }
+            return;
+          }
           closeSettingsDialog();
           showWelcomeSplash(true);
         });
@@ -1684,25 +1709,12 @@
     });
 
     body.appendChild(nav);
-    body.appendChild(contentArea);
+    body.appendChild(mainPane);
 
     // Initial render
     renderContent(startTab);
 
-    // Footer
-    const footer = document.createElement('div');
-    footer.className = 'desktop-settings-footer';
-
-    const doneBtn = document.createElement('button');
-    doneBtn.className = 'desktop-settings-done-btn';
-    doneBtn.textContent = 'Done';
-    doneBtn.addEventListener('click', closeSettingsDialog);
-
-    footer.appendChild(doneBtn);
-
-    dialog.appendChild(header);
     dialog.appendChild(body);
-    dialog.appendChild(footer);
     overlay.appendChild(dialog);
 
     overlay.addEventListener('click', (e) => {
@@ -1714,13 +1726,16 @@
     (document.body || document.documentElement).appendChild(overlay);
   }
 
-  window.__desktop_open_dialog_mode = function(mode) {
+  window.__desktop_open_dialog_mode = function(mode, isRevisit) {
     window.__DESKTOP_DIALOG_MODE__ = mode;
     if (mode === 'welcome') {
       const existingSettings = document.getElementById('desktop-settings-overlay');
       if (existingSettings) existingSettings.remove();
+      if (window.__TAURI__ && window.__TAURI__.core) {
+        window.__TAURI__.core.invoke('resize_dialog', { mode: 'welcome' }).catch(() => {});
+      }
       if (!document.getElementById('desktop-splash-overlay')) {
-        showWelcomeSplash(false);
+        showWelcomeSplash(Boolean(isRevisit));
       }
       return;
     }
@@ -2385,7 +2400,7 @@
       const b = color.b !== undefined ? color.b : 212;
       styleEl.textContent = ':root, :root:root, html { --win11-accent: ' + color.hex + ' !important; --win11-wrapper-accent: ' + color.hex + ' !important; --win11-wrapper-accent-rgb: ' + r + ', ' + g + ', ' + b + ' !important; --win11-wrapper-accent-subtle: rgba(' + r + ', ' + g + ', ' + b + ', 0.12) !important; --win11-wrapper-accent-subtle-dark: rgba(' + r + ', ' + g + ', ' + b + ', 0.24) !important; }\n' +
         '.desktop-toggle-switch.on, #desktop-settings-dialog .desktop-toggle-switch.on { background: ' + color.hex + ' !important; border-color: ' + color.hex + ' !important; }\n' +
-        '#desktop-settings-dialog .desktop-settings-nav-item.active { background: rgba(' + r + ', ' + g + ', ' + b + ', 0.12) !important; color: ' + color.hex + ' !important; }\n' +
+        '#desktop-settings-dialog .desktop-settings-nav-item.active::before { background: ' + color.hex + ' !important; }\n' +
         '#desktop-settings-dialog .desktop-settings-done-btn { background: ' + color.hex + ' !important; }';
       styleEl.disabled = false;
     }

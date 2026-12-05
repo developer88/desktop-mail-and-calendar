@@ -29,5 +29,5 @@ pub use protocol::{
 };
 pub use theme::{
     apply_window_backdrop_win32, apply_window_rounded_corners_win32, generate_accent_css,
-    get_windows_accent_color, AccentColor, WindowBackdrop,
+    get_windows_accent_color, set_window_enabled_win32, AccentColor, WindowBackdrop,
 };

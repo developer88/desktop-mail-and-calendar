@@ -534,6 +534,84 @@ const scenarios = [
       </body>
       </html>
     `
+  },
+  {
+    name: '19-dialog-settings-accounts',
+    title: 'Child Dialog Window - Settings (Accounts Tab)',
+    generateHarness: () => `
+      <!DOCTYPE html>
+      <html class="desktop-dialog-window">
+      <head>
+        <meta charset="utf-8">
+        <title>Accounts</title>
+        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
+        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+      </head>
+      <body>
+        <script>
+          window.APP_KIND = 'mail';
+          window.APP_VERSION = '${appVersion}';
+          window.__DESKTOP_DIALOG_MODE__ = 'settings';
+          window.__DESKTOP_FIRST_RUN__ = false;
+          window.__TAURI__ = {
+            core: {
+              invoke: function(cmd) {
+                if (cmd === 'get_accounts_state') {
+                  return Promise.resolve({
+                    active_account_id: 'acc-1',
+                    accounts: [
+                      { id: 'acc-1', label: 'Personal', email: 'andrey@example.com', display_name: 'Andrey', unread_count: 4 },
+                      { id: 'acc-2', label: 'Work', email: 'work@company.com', display_name: 'Andrey Work', unread_count: 0 }
+                    ]
+                  });
+                }
+                return Promise.resolve(null);
+              }
+            }
+          };
+        </script>
+        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        <script>
+          window.addEventListener('DOMContentLoaded', function() {
+            if (window.__desktop_open_dialog_mode) {
+              window.__desktop_open_dialog_mode('accounts');
+            }
+          });
+        </script>
+      </body>
+      </html>
+    `
+  },
+  {
+    name: '20-dialog-settings-privacy',
+    title: 'Child Dialog Window - Settings (Privacy & permissions Tab)',
+    generateHarness: () => `
+      <!DOCTYPE html>
+      <html class="desktop-dialog-window">
+      <head>
+        <meta charset="utf-8">
+        <title>Privacy &amp; permissions</title>
+        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
+        <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+      </head>
+      <body>
+        <script>
+          window.APP_KIND = 'mail';
+          window.APP_VERSION = '${appVersion}';
+          window.__DESKTOP_DIALOG_MODE__ = 'settings';
+          window.__DESKTOP_FIRST_RUN__ = false;
+        </script>
+        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        <script>
+          window.addEventListener('DOMContentLoaded', function() {
+            if (window.__desktop_open_dialog_mode) {
+              window.__desktop_open_dialog_mode('privacy');
+            }
+          });
+        </script>
+      </body>
+      </html>
+    `
   }
 ];
 
@@ -644,6 +722,8 @@ for (let i = 0; i < scenarios.length; i++) {
         window.addEventListener('load', function() {
           setTimeout(function() {
             var btn = document.querySelector('.desktop-test-notif-btn');
+            var cardTitle = document.querySelector('.desktop-card-title');
+            var cardTitleH = cardTitle ? cardTitle.getBoundingClientRect().height : 0;
             var before = btn.getBoundingClientRect();
             btn.focus();
             btn.click();
@@ -667,7 +747,8 @@ for (let i = 0; i < scenarios.length; i++) {
               outline: outlineStyle,
               outlineW: outlineWidth,
               textAfter: textAfter,
-              maxNavH: Math.round(maxNavH)
+              maxNavH: Math.round(maxNavH),
+              cardTitleH: Math.round(cardTitleH)
             }));
           }, 100);
         });
@@ -676,7 +757,7 @@ for (let i = 0; i < scenarios.length; i++) {
     </html>`
   );
   const domOut = execSync(
-    `"${browserPath}" --headless=new --virtual-time-budget=1500 --dump-dom --window-size=680,520 "${toFileUrl(geomPath)}"`,
+    `"${browserPath}" --headless=new --virtual-time-budget=1500 --dump-dom --window-size=740,540 "${toFileUrl(geomPath)}"`,
     { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
   );
   const match = domOut.match(/data-notif-check="([^"]+)"/);
@@ -687,6 +768,7 @@ for (let i = 0; i < scenarios.length; i++) {
   assert(check.outline === 'none' || check.outlineW === '0px', `Test notification button must not show focus outline (got style=${check.outline}, width=${check.outlineW})`);
   assert.strictEqual(check.textAfter, 'Notification sent');
   assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
+  assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x540 (got ${check.cardTitleH}px)`);
 
   // Verify floating menu content height fits snugly inside 264px
   const menuGeomPath = path.join(harnessDir, 'menu-geometry-check.html');

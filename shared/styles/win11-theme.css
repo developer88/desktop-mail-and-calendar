@@ -357,7 +357,7 @@ html.desktop-calendar-app body {
 }
 
 #desktop-settings-dialog {
-  background: #f9f9f9 !important;
+  background: #f3f3f3 !important;
   color: #1a1a1a !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 8px !important;
@@ -388,70 +388,6 @@ html.desktop-calendar-app body {
   }
 }
 
-.desktop-settings-header {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 18px 24px 14px 24px !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  .desktop-settings-header {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-  }
-}
-
-.desktop-settings-title-group {
-  display: flex !important;
-  align-items: center !important;
-  gap: 12px !important;
-  font-size: 20px !important;
-  font-weight: 500 !important;
-  color: inherit !important;
-}
-
-.desktop-settings-title-group svg {
-  width: 22px !important;
-  height: 22px !important;
-  color: #0b57d0 !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  .desktop-settings-title-group svg {
-    color: #a8c7fa !important;
-  }
-}
-
-.desktop-settings-close-btn {
-  background: transparent !important;
-  border: none !important;
-  color: #444746 !important;
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 50% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  cursor: pointer !important;
-  transition: background-color 0.15s ease !important;
-}
-
-.desktop-settings-close-btn:hover {
-  background: rgba(0, 0, 0, 0.08) !important;
-  color: #1f1f1f !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  .desktop-settings-close-btn {
-    color: #c4c7c5 !important;
-  }
-  .desktop-settings-close-btn:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
-    color: #ffffff !important;
-  }
-}
-
 .desktop-settings-body {
   display: flex !important;
   flex: 1 !important;
@@ -459,11 +395,10 @@ html.desktop-calendar-app body {
 }
 
 .desktop-settings-nav {
-  width: 218px !important;
+  width: 204px !important;
   flex-shrink: 0 !important;
   background: #f3f3f3 !important;
-  border-right: 1px solid rgba(0, 0, 0, 0.06) !important;
-  padding: 12px 8px !important;
+  padding: 12px 8px 14px !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 2px !important;
@@ -471,8 +406,129 @@ html.desktop-calendar-app body {
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-nav {
-    background: #1c1c1c !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    background: #202020 !important;
+  }
+}
+
+.desktop-settings-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 6px 10px 16px !important;
+}
+
+.desktop-settings-brand-icon {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.desktop-settings-brand-icon svg {
+  width: 24px !important;
+  height: 24px !important;
+  display: block !important;
+}
+
+.desktop-settings-brand-text {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+.desktop-settings-brand-title {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  color: inherit !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.desktop-settings-brand-sub {
+  font-size: 11px !important;
+  color: #5d5d5d !important;
+  line-height: 1.25 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-settings-brand-sub {
+    color: #a0a0a0 !important;
+  }
+}
+
+.desktop-settings-main {
+  flex: 1 !important;
+  min-width: 0 !important;
+  background: #f9f9f9 !important;
+  border-top-left-radius: 8px !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-left: 1px solid rgba(0, 0, 0, 0.06) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-settings-main {
+    background: #272727 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+}
+
+.desktop-settings-topbar {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  padding: 0 0 0 24px !important;
+  min-height: 54px !important;
+  flex-shrink: 0 !important;
+}
+
+.desktop-settings-page-title {
+  font-family: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 26px !important;
+  font-weight: 600 !important;
+  padding-top: 16px !important;
+  letter-spacing: -0.01em !important;
+  color: inherit !important;
+  line-height: 1.2 !important;
+}
+
+.desktop-settings-close-btn {
+  background: transparent !important;
+  border: none !important;
+  color: #1a1a1a !important;
+  width: 46px !important;
+  height: 32px !important;
+  border-radius: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: background-color 0.1s ease, color 0.1s ease !important;
+}
+
+.desktop-settings-close-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.desktop-settings-close-btn:hover {
+  background: #c42b1c !important;
+  color: #ffffff !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-settings-close-btn {
+    color: #f3f3f3 !important;
+  }
+  .desktop-settings-close-btn:hover {
+    background: #c42b1c !important;
+    color: #ffffff !important;
   }
 }
 
@@ -498,13 +554,13 @@ html.desktop-calendar-app body {
 }
 
 .desktop-settings-nav-item:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
   color: #1a1a1a !important;
 }
 
 .desktop-settings-nav-item.active {
-  background: var(--win11-wrapper-accent-subtle, rgba(0, 120, 212, 0.08)) !important;
-  color: var(--win11-wrapper-accent, #0078d4) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
+  color: #1a1a1a !important;
   font-weight: 600 !important;
 }
 
@@ -516,26 +572,26 @@ html.desktop-calendar-app body {
   bottom: 8px !important;
   width: 3px !important;
   border-radius: 999px !important;
-  background: var(--win11-wrapper-accent, #0078d4) !important;
+  background: var(--win11-wrapper-accent, #0067c0) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-nav-item {
-    color: #c4c7c5 !important;
+    color: #c2c2c2 !important;
   }
   .desktop-settings-nav-item:hover {
-    background: rgba(255, 255, 255, 0.06) !important;
-    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.055) !important;
+    color: #f5f5f5 !important;
   }
   .desktop-settings-nav-item.active {
-    background: var(--win11-wrapper-accent-subtle-dark, #004a77) !important;
-    color: var(--win11-wrapper-accent-light, #c2e7ff) !important;
+    background: rgba(255, 255, 255, 0.055) !important;
+    color: #f5f5f5 !important;
   }
 }
 
 .desktop-settings-content {
   flex: 1 !important;
-  padding: 20px 28px !important;
+  padding: 2px 24px 22px !important;
   overflow-y: auto !important;
   display: flex !important;
   flex-direction: column !important;
@@ -554,27 +610,51 @@ html.desktop-calendar-app body {
 
 .desktop-settings-section-desc {
   font-size: 13px !important;
-  color: #444746 !important;
-  margin-bottom: 20px !important;
+  color: #5d5d5d !important;
+  margin-bottom: 14px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-section-desc {
-    color: #c4c7c5 !important;
+    color: #c2c2c2 !important;
+  }
+}
+
+.desktop-settings-group-label {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #5d5d5d !important;
+  margin: 14px 0 6px 2px !important;
+}
+
+.desktop-settings-section-desc + .desktop-settings-group-label {
+  margin-top: 2px !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-settings-group-label {
+    color: #b0b0b0 !important;
   }
 }
 
 .desktop-settings-card {
   background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid rgba(0, 0, 0, 0.075) !important;
   border-radius: 6px !important;
   padding: 14px 16px !important;
-  margin-bottom: 6px !important;
+  margin-bottom: 4px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   box-shadow: none !important;
   transition: border-color 0.12s ease !important;
+}
+
+.desktop-card-controls {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex-shrink: 0 !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -617,7 +697,7 @@ html.desktop-calendar-app body {
 }
 
 .desktop-card-title {
-  font-size: 15px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
   color: inherit !important;
 }
@@ -702,9 +782,9 @@ html.desktop-calendar-app body {
   line-height: 1 !important;
   font-family: inherit !important;
   background: #ffffff !important;
-  color: var(--win11-wrapper-accent, #0078d4) !important;
-  border: 1px solid rgba(0, 0, 0, 0.09) !important;
-  border-bottom-color: rgba(0, 0, 0, 0.18) !important;
+  color: #1a1a1a !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.24) !important;
   border-radius: 4px !important;
   padding: 0 14px !important;
   font-size: 13px !important;
@@ -712,30 +792,33 @@ html.desktop-calendar-app body {
   cursor: pointer !important;
   white-space: nowrap !important;
   outline: none !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+  transition: background-color 0.1s ease, border-color 0.1s ease !important;
 }
 
 .desktop-test-notif-btn {
-  min-width: 172px !important;
+  min-width: 154px !important;
+  padding: 0 12px !important;
 }
 
 .desktop-settings-action-btn:hover,
 .desktop-test-notif-btn:hover {
-  background: var(--win11-wrapper-accent-subtle, #e8f0fe) !important;
-  border-color: var(--win11-wrapper-accent, #1a73e8) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
+  border-color: rgba(0, 0, 0, 0.16) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.26) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-settings-action-btn,
   .desktop-test-notif-btn {
-    background: #3c4043 !important;
-    color: var(--win11-wrapper-accent-light, #8ab4f8) !important;
-    border-color: var(--win11-wrapper-accent-border, #5f6368) !important;
+    background: #2d2d2d !important;
+    color: #f5f5f5 !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.24) !important;
   }
   .desktop-settings-action-btn:hover,
   .desktop-test-notif-btn:hover {
-    background: var(--win11-wrapper-accent-subtle-dark, #444746) !important;
-    border-color: var(--win11-wrapper-accent-light, #8ab4f8) !important;
+    background: rgba(255, 255, 255, 0.085) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
   }
 }
 
@@ -747,15 +830,20 @@ html.desktop-calendar-app body {
 }
 
 .desktop-reset-btn {
-  background: transparent !important;
-  border: 1px solid #b3261e !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(179, 38, 30, 0.45) !important;
+  border-bottom-color: rgba(179, 38, 30, 0.65) !important;
   color: #b3261e !important;
-  border-radius: 20px !important;
-  padding: 8px 18px !important;
+  border-radius: 4px !important;
+  padding: 0 14px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  transition: background-color 0.15s ease !important;
+  transition: background-color 0.12s ease !important;
 }
 
 .desktop-reset-btn:hover {
@@ -764,11 +852,12 @@ html.desktop-calendar-app body {
 
 @media (prefers-color-scheme: dark) {
   .desktop-reset-btn {
-    border-color: #f2b8b5 !important;
+    background: #2d2d2d !important;
+    border-color: rgba(242, 184, 181, 0.4) !important;
     color: #f2b8b5 !important;
   }
   .desktop-reset-btn:hover {
-    background: rgba(242, 184, 181, 0.1) !important;
+    background: rgba(242, 184, 181, 0.12) !important;
   }
 }
 
@@ -815,14 +904,13 @@ html.desktop-calendar-app body {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 6px 0 12px 0 !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
-  margin-bottom: 14px !important;
+  padding: 14px 16px !important;
+  margin-bottom: 4px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-version-row {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.07) !important;
   }
 }
 
@@ -844,48 +932,61 @@ html.desktop-calendar-app body {
 }
 
 .desktop-update-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
   background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.09) !important;
-  border-bottom-color: rgba(0, 0, 0, 0.18) !important;
-  color: var(--win11-wrapper-accent, #0078d4) !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.24) !important;
+  color: #1a1a1a !important;
   border-radius: 4px !important;
-  padding: 6px 14px !important;
+  padding: 0 14px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  transition: all 0.12s ease !important;
+  transition: background-color 0.1s ease, border-color 0.1s ease !important;
 }
 
 .desktop-update-btn:hover {
-  background: var(--win11-wrapper-accent-subtle, rgba(11, 87, 208, 0.08)) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
+  border-color: rgba(0, 0, 0, 0.16) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.26) !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-update-btn {
-    border-color: var(--win11-wrapper-accent, #8e918f) !important;
-    color: var(--win11-wrapper-accent-light, #a8c7fa) !important;
+    background: #2d2d2d !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.24) !important;
+    color: #f5f5f5 !important;
   }
   .desktop-update-btn:hover {
-    background: var(--win11-wrapper-accent-subtle-dark, rgba(168, 199, 250, 0.1)) !important;
+    background: rgba(255, 255, 255, 0.085) !important;
   }
+}
+
+.desktop-settings-card.desktop-version-row {
+  margin-top: 0 !important;
+  margin-bottom: 4px !important;
 }
 
 .desktop-about-coffee-row {
   display: flex !important;
   align-items: center !important;
-  margin-bottom: 14px !important;
+  margin-bottom: 0 !important;
+  flex-shrink: 0 !important;
 }
 
 .desktop-about-coffee-row a {
   display: inline-block !important;
   line-height: 0 !important;
-  border-radius: 8px !important;
-  transition: transform 0.15s ease, opacity 0.15s ease !important;
+  border-radius: 6px !important;
+  transition: opacity 0.12s ease !important;
 }
 
 .desktop-about-coffee-row a:hover {
-  transform: translateY(-1px) !important;
-  opacity: 0.9 !important;
+  opacity: 0.92 !important;
 }
 
 .desktop-about-coffee-row a:active {
@@ -893,27 +994,31 @@ html.desktop-calendar-app body {
 }
 
 .desktop-disclaimer-box {
-  background: #f0f4f9 !important;
-  border: 1px solid #e0e2ec !important;
-  border-radius: 16px !important;
-  padding: 12px 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.075) !important;
+  border-radius: 6px !important;
+  padding: 16px 18px !important;
+  margin-top: 0 !important;
   font-size: 12.5px !important;
-  line-height: 1.45 !important;
-  color: #444746 !important;
+  line-height: 1.5 !important;
+  color: #5d5d5d !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-disclaimer-box {
-    background: #282a2c !important;
-    border: 1px solid #444746 !important;
-    color: #c4c7c5 !important;
+    background: #2b2b2b !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    color: #c2c2c2 !important;
   }
 }
 
 .desktop-disclaimer-title {
   font-weight: 600 !important;
-  margin-bottom: 6px !important;
-  color: #1f1f1f !important;
+  margin-bottom: 2px !important;
+  color: #1a1a1a !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -999,16 +1104,16 @@ html.desktop-calendar-app body {
 }
 
 #desktop-splash-dialog {
-  background: #ffffff !important;
-  color: #1e293b !important;
+  background: #f9f9f9 !important;
+  color: #1a1a1a !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  border-radius: 24px !important;
+  border-radius: 8px !important;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22) !important;
   width: 500px !important;
   max-width: 95vw !important;
   max-height: 90vh !important;
-  padding: 28px 28px 24px 28px !important;
-  font-family: "Google Sans", "Segoe UI Variable Text", "Segoe UI", -apple-system, sans-serif !important;
+  padding: 24px 24px 20px 24px !important;
+  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, sans-serif !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
@@ -1020,21 +1125,21 @@ html.desktop-calendar-app body {
 
 @media (prefers-color-scheme: dark) {
   #desktop-splash-dialog {
-    background: #1e1f20 !important;
-    color: #e3e3e3 !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: #202020 !important;
+    color: #f3f3f3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
   }
 }
 
 .desktop-splash-badge {
-  width: 56px !important;
-  height: 56px !important;
-  border-radius: 16px !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 8px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  margin-bottom: 12px !important;
+  margin-bottom: 10px !important;
 }
 
 .desktop-splash-badge.mail-theme {
@@ -1096,20 +1201,20 @@ html.desktop-calendar-app body {
 .desktop-splash-cards {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
+  gap: 4px !important;
   width: 100% !important;
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 16px !important;
-  padding: 12px 14px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
   box-sizing: border-box !important;
-  margin-bottom: 20px !important;
+  margin-bottom: 16px !important;
 }
 
 @media (prefers-color-scheme: dark) {
   .desktop-splash-cards {
-    background: #28292a !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: transparent !important;
+    border: none !important;
   }
 }
 
@@ -1117,13 +1222,24 @@ html.desktop-calendar-app body {
   display: flex !important;
   align-items: flex-start !important;
   gap: 10px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.075) !important;
+  border-radius: 6px !important;
+  padding: 10px 14px !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-splash-card-row {
+    background: #2b2b2b !important;
+    border-color: rgba(255, 255, 255, 0.07) !important;
+  }
 }
 
 .desktop-splash-card-icon {
   width: 28px !important;
   height: 28px !important;
-  border-radius: 8px !important;
-  background: #ffffff !important;
+  border-radius: 4px !important;
+  background: #f3f3f3 !important;
   border: 1px solid rgba(0, 0, 0, 0.06) !important;
   display: flex !important;
   align-items: center !important;
@@ -1178,18 +1294,22 @@ html.desktop-calendar-app body {
 }
 
 .desktop-splash-btn {
-  width: 100% !important;
-  height: 40px !important;
-  border-radius: 20px !important;
-  border: none !important;
+  width: auto !important;
+  min-width: 140px !important;
+  height: 32px !important;
+  padding: 0 20px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.25) !important;
   font-family: inherit !important;
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: background-color 0.15s ease, transform 0.1s ease !important;
+  align-self: flex-end !important;
+  transition: background-color 0.12s ease !important;
   box-sizing: border-box !important;
   color: #ffffff !important;
 }
@@ -1215,15 +1335,17 @@ html.desktop-calendar-app body {
 .desktop-about-link-btn {
   background: transparent !important;
   border: none !important;
-  color: #0b57d0 !important;
+  color: var(--win11-wrapper-accent, #0067c0) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  padding: 6px 0 0 0 !important;
+  padding: 4px 0 0 0 !important;
   margin: 0 !important;
   text-decoration: underline !important;
   text-underline-offset: 2px !important;
   display: inline-block !important;
+  align-self: flex-start !important;
+  text-align: left !important;
   transition: color 0.15s ease !important;
 }
 

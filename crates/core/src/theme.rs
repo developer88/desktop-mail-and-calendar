@@ -369,6 +369,25 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, _backdrop: WindowBackdrop
     true
 }
 
+/// Enables or disables a Win32 window (`EnableWindow`) to implement native modal locking
+/// on the owner window while a child dialog is visible.
+#[cfg(target_os = "windows")]
+pub unsafe fn set_window_enabled_win32(hwnd: isize, enabled: bool) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow(
+        hwnd as windows_sys::Win32::Foundation::HWND,
+        if enabled { 1 } else { 0 },
+    );
+    true
+}
+
+#[cfg(not(target_os = "windows"))]
+pub unsafe fn set_window_enabled_win32(_hwnd: isize, _enabled: bool) -> bool {
+    false
+}
+
 /// Generates scoped CSS rules strictly and exclusively for wrapper UI elements.
 ///
 /// Under NO circumstances are Google web elements, banner icons, or internal DOM modified.
@@ -424,24 +443,29 @@ pub fn generate_accent_css(accent: &AccentColor) -> String {
   color: var(--win11-wrapper-accent-light, {light_hex}) !important;
 }}
 
-/* 3. Settings Modal Tabs */
+/* 3. Settings Modal Tabs (Windows 11 Settings NavigationView: neutral surface + 3px accent bar) */
 .desktop-settings-nav-item.active,
 #desktop-settings-dialog .desktop-settings-nav-item.active {{
-  background: var(--win11-wrapper-accent-subtle, {subtle_light}) !important;
-  color: var(--win11-wrapper-accent, {hex}) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
+  color: #1a1a1a !important;
   font-weight: 600 !important;
+}}
+
+.desktop-settings-nav-item.active::before,
+#desktop-settings-dialog .desktop-settings-nav-item.active::before {{
+  background: var(--win11-wrapper-accent, {hex}) !important;
 }}
 
 @media (prefers-color-scheme: dark) {{
   .desktop-settings-nav-item.active,
   #desktop-settings-dialog .desktop-settings-nav-item.active {{
-    background: var(--win11-wrapper-accent-subtle-dark, {subtle_dark}) !important;
-    color: var(--win11-wrapper-accent-light, {light_hex}) !important;
+    background: rgba(255, 255, 255, 0.055) !important;
+    color: #f5f5f5 !important;
   }}
 }}
 
 .desktop-settings-nav-item:hover:not(.active) {{
-  background: var(--win11-wrapper-accent-subtle, {subtle_light}) !important;
+  background: rgba(0, 0, 0, 0.038) !important;
 }}
 
 /* 4. About Dialog & Settings Modal Buttons and Highlights */
@@ -469,16 +493,7 @@ pub fn generate_accent_css(accent: &AccentColor) -> String {
 .desktop-test-notif-btn,
 #desktop-settings-dialog .desktop-settings-action-btn,
 #desktop-settings-dialog .desktop-test-notif-btn {{
-  color: var(--win11-wrapper-accent, {hex}) !important;
-  border-color: var(--win11-wrapper-accent-border, {border_color}) !important;
-}}
-
-.desktop-settings-action-btn:hover,
-.desktop-test-notif-btn:hover,
-#desktop-settings-dialog .desktop-settings-action-btn:hover,
-#desktop-settings-dialog .desktop-test-notif-btn:hover {{
-  background: var(--win11-wrapper-accent-subtle, {subtle_light}) !important;
-  border-color: var(--win11-wrapper-accent, {hex}) !important;
+  color: #1a1a1a !important;
 }}
 
 .desktop-toggle-switch.on,
@@ -605,6 +620,14 @@ mod tests {
         assert_eq!(WindowBackdrop::MicaAlt.as_str_name(), "mica_alt");
         unsafe {
             assert!(apply_window_backdrop_win32(0, WindowBackdrop::MicaAlt) == false);
+        }
+    }
+
+    #[test]
+    fn test_set_window_enabled_win32_null_hwnd() {
+        unsafe {
+            assert!(!set_window_enabled_win32(0, false));
+            assert!(!set_window_enabled_win32(0, true));
         }
     }
 }
