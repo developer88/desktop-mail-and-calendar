@@ -24,6 +24,19 @@ const TITLEBAR_LOGICAL_HEIGHT: f64 = 32.0;
 const APP_ID: &str = "com.andrey.desktop-calendar";
 
 struct AppAccounts(Mutex<AccountsState>);
+struct AppHotkey(Mutex<Option<desktop_apps_core::hotkey::GlobalHotkeyManager>>);
+
+fn bring_calendar_to_foreground<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(w) = app.get_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+    let label = active_webview_label(app);
+    if let Some(wv) = app.get_webview(&label) {
+        let _ = wv.set_focus();
+    }
+}
 
 static CONTENT_ZOOM_BITS: AtomicU64 = AtomicU64::new(0x3ff0_0000_0000_0000); // 1.0f64
 
@@ -914,6 +927,72 @@ mod commands {
     }
 
     #[tauri::command]
+    pub fn get_global_hotkey_status<R: Runtime>(
+        app: AppHandle<R>,
+    ) -> desktop_apps_core::hotkey::HotkeyStatus {
+        let hk_state = app.state::<AppHotkey>();
+        let guard = hk_state.0.lock().unwrap();
+        if let Some(ref mgr) = *guard {
+            return mgr.status();
+        }
+        let acc_state = app.state::<AppAccounts>();
+        let acc_guard = acc_state.0.lock().unwrap();
+        let cfg = acc_guard.effective_global_hotkey(AppKind::Calendar);
+        desktop_apps_core::hotkey::HotkeyStatus {
+            enabled: cfg.enabled,
+            shortcut: cfg.shortcut,
+            registered: false,
+            error: None,
+        }
+    }
+
+    #[tauri::command]
+    pub fn set_global_hotkey<R: Runtime>(
+        app: AppHandle<R>,
+        enabled: bool,
+        shortcut: String,
+    ) -> Result<desktop_apps_core::hotkey::HotkeyStatus, String> {
+        let canonical_shortcut = if shortcut.trim().is_empty() {
+            desktop_apps_core::hotkey::default_shortcut_for_app(AppKind::Calendar).to_string()
+        } else if enabled {
+            desktop_apps_core::hotkey::parse_hotkey(&shortcut)?.canonical
+        } else {
+            desktop_apps_core::hotkey::normalize_hotkey(&shortcut)
+                .unwrap_or_else(|_| shortcut.trim().to_string())
+        };
+
+        {
+            let acc_state = app.state::<AppAccounts>();
+            let mut acc_guard = acc_state.0.lock().unwrap();
+            acc_guard.global_hotkey_enabled = enabled;
+            acc_guard.global_hotkey_shortcut = Some(canonical_shortcut.clone());
+            let _ = acc_guard.save(APP_ID);
+        }
+
+        let cfg = desktop_apps_core::hotkey::HotkeyConfig {
+            enabled,
+            shortcut: canonical_shortcut.clone(),
+        };
+        let status = {
+            let hk_state = app.state::<AppHotkey>();
+            let guard = hk_state.0.lock().unwrap();
+            if let Some(ref mgr) = *guard {
+                mgr.update_config(cfg)
+            } else {
+                desktop_apps_core::hotkey::HotkeyStatus {
+                    enabled,
+                    shortcut: canonical_shortcut,
+                    registered: false,
+                    error: None,
+                }
+            }
+        };
+
+        broadcast_accounts_state(&app);
+        Ok(status)
+    }
+
+    #[tauri::command]
     pub fn handle_calendar_url<R: Runtime>(
         app: AppHandle<R>,
         url_or_path: String,
@@ -1199,6 +1278,7 @@ pub fn run() {
             }
         }))
         .manage(AppAccounts(Mutex::new(initial_accounts)))
+        .manage(AppHotkey(Mutex::new(None)))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
@@ -1229,7 +1309,9 @@ pub fn run() {
             commands::open_default_apps,
             commands::register_app_protocols,
             commands::set_autostart_on,
-            commands::set_autostart_off
+            commands::set_autostart_off,
+            commands::get_global_hotkey_status,
+            commands::set_global_hotkey
         ])
         .on_menu_event(|app, event| {
             let active_label = active_webview_label(app);
@@ -1384,6 +1466,24 @@ pub fn run() {
                     );
                 }
             }
+
+            // Register global hotkey (Win+Alt+C by default)
+            let initial_hotkey = {
+                let state = app.state::<AppAccounts>();
+                let guard = state.0.lock().unwrap();
+                guard.effective_global_hotkey(AppKind::Calendar)
+            };
+            let app_for_hotkey = app.handle().clone();
+            let hotkey_mgr = desktop_apps_core::hotkey::GlobalHotkeyManager::start(
+                initial_hotkey,
+                std::sync::Arc::new(move || {
+                    let app_inner = app_for_hotkey.clone();
+                    let _ = app_for_hotkey.run_on_main_thread(move || {
+                        bring_calendar_to_foreground(&app_inner);
+                    });
+                }),
+            );
+            *app.state::<AppHotkey>().0.lock().unwrap() = Some(hotkey_mgr);
 
             // Spawn child webviews on a worker thread to avoid WebView2 synchronous deadlock on Windows
             let app_setup = app.handle().clone();

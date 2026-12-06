@@ -325,10 +325,10 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   const settingsOverlay = document.getElementById('desktop-settings-overlay');
   assert(settingsOverlay, 'Settings modal must open via __desktop_ui.openSettings()');
 
-  // Check General tab toggles (Notifications, Taskbar Unread Badge, Open at login)
+  // Check General tab toggles (Notifications, Taskbar Unread Badge, Global Keyboard Shortcut, Open at login)
   const switches = settingsOverlay.querySelectorAll('.desktop-toggle-switch');
-  assert.strictEqual(switches.length, 3, 'Mail General tab must have 3 toggle switches (Notifications, Taskbar Unread Badge, Login)');
-  switches[2].click(); // Open at login -> on
+  assert.strictEqual(switches.length, 4, 'Mail General tab must have 4 toggle switches (Notifications, Taskbar Unread Badge, Global Keyboard Shortcut, Login)');
+  switches[3].click(); // Open at login -> on
   assert.strictEqual(window.localStorage.getItem('desktop_pref_open_at_login'), 'true');
   assert(titleHistory.includes('__desktop_cmd__:autostart:on'), 'Enabling Open at login must trigger __desktop_cmd__:autostart:on');
 

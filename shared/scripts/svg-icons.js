@@ -10,7 +10,9 @@
   const _curHost = (window.location.hostname || '').toLowerCase();
   const isCalendar = (typeof APP_KIND !== 'undefined')
     ? (APP_KIND === 'calendar')
-    : (_curHost.includes('calendar.google.com') || window.location.href.includes('calendar'));
+    : (typeof window.__DESKTOP_APP_KIND__ !== 'undefined'
+      ? window.__DESKTOP_APP_KIND__ === 'calendar'
+      : (_curHost === 'calendar.google.com' || _curHost.endsWith('.calendar.google.com')));
 
   const KOFI_BADGE_DATA_URI = 'data:image/svg+xml;utf8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="144" height="32" viewBox="0 0 144 32">' +
@@ -271,6 +273,25 @@
       circle.setAttribute('fill', 'currentColor');
       svg.appendChild(path);
       svg.appendChild(circle);
+    } else if (type === 'keyboard') {
+      const rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', '1.5');
+      rect.setAttribute('y', '3.5');
+      rect.setAttribute('width', '13');
+      rect.setAttribute('height', '9');
+      rect.setAttribute('rx', '1.5');
+      rect.setAttribute('fill', 'none');
+      rect.setAttribute('stroke', 'currentColor');
+      rect.setAttribute('stroke-width', '1.3');
+
+      const keysPath = document.createElementNS(svgNS, 'path');
+      keysPath.setAttribute('d', 'M 4,6.5 L 5,6.5 M 7,6.5 L 9,6.5 M 11,6.5 L 12,6.5 M 4,9.5 L 12,9.5');
+      keysPath.setAttribute('stroke', 'currentColor');
+      keysPath.setAttribute('stroke-width', '1.4');
+      keysPath.setAttribute('stroke-linecap', 'round');
+
+      svg.appendChild(rect);
+      svg.appendChild(keysPath);
     } else if (type === 'bug') {
       const path = document.createElementNS(svgNS, 'path');
       path.setAttribute('d', 'M 5,6 L 3,4 M 11,6 L 13,4 M 5,10 L 3,12 M 11,10 L 13,12 M 2,8 L 4,8 M 12,8 L 14,8 M 8,4 C 6.3,4 5,5.3 5,7 L 5,10 C 5,11.7 6.3,13 8,13 C 9.7,13 11,11.7 11,10 L 11,7 C 11,5.3 9.7,4 8,4 Z');
@@ -662,7 +683,9 @@
     active_account_id: 'default',
     accounts: [{ id: 'default', email: null, name: null, avatar_url: null, unread_count: 0 }],
     notifications_enabled: true,
-    show_unread_badge: true
+    show_unread_badge: true,
+    global_hotkey_enabled: true,
+    global_hotkey_shortcut: null
   };
   let activeAccountsRerender = null;
 
@@ -677,9 +700,13 @@
 
   function sanitizeAccountName(rawName) {
     if (!rawName) return '';
-    return String(rawName)
-      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00A0]/g, ' ')
-      .replace(/,?\s*Google\s+(membership|One|Workspace)\b.*/i, '')
+    let cleaned = String(rawName)
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00A0]/g, ' ');
+    const badgeIdx = cleaned.search(/,?\s*Google\s+(membership|One|Workspace)\b/i);
+    if (badgeIdx >= 0) {
+      cleaned = cleaned.slice(0, badgeIdx);
+    }
+    return cleaned
       .replace(/[,\s]+$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -742,6 +769,12 @@
     }
     if (typeof newState.show_unread_badge === 'boolean') {
       setPref('show_unread_badge', newState.show_unread_badge);
+    }
+    if (typeof newState.global_hotkey_enabled === 'boolean') {
+      setPref('global_hotkey_enabled', newState.global_hotkey_enabled);
+    }
+    if (typeof newState.global_hotkey_shortcut === 'string' && newState.global_hotkey_shortcut.trim()) {
+      setPref('global_hotkey_shortcut', newState.global_hotkey_shortcut.trim());
     }
     NS.renderTitlebarAccountStack();
     if (typeof activeAccountsRerender === 'function') {

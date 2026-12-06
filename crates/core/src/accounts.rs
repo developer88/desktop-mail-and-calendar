@@ -54,6 +54,10 @@ pub struct AccountsState {
     pub notifications_enabled: bool,
     #[serde(default = "default_true")]
     pub show_unread_badge: bool,
+    #[serde(default = "default_true")]
+    pub global_hotkey_enabled: bool,
+    #[serde(default)]
+    pub global_hotkey_shortcut: Option<String>,
 }
 
 impl Default for AccountsState {
@@ -69,6 +73,22 @@ impl AccountsState {
             accounts: vec![AccountInfo::default_account()],
             notifications_enabled: true,
             show_unread_badge: true,
+            global_hotkey_enabled: true,
+            global_hotkey_shortcut: None,
+        }
+    }
+
+    pub fn effective_global_hotkey(&self, kind: crate::AppKind) -> crate::hotkey::HotkeyConfig {
+        let shortcut = self
+            .global_hotkey_shortcut
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| crate::hotkey::default_shortcut_for_app(kind))
+            .to_string();
+        crate::hotkey::HotkeyConfig {
+            enabled: self.global_hotkey_enabled,
+            shortcut,
         }
     }
 

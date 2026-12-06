@@ -277,6 +277,210 @@
           );
         }
 
+        const hotkeyGroupLabel = document.createElement('div');
+        hotkeyGroupLabel.className = 'desktop-settings-group-label';
+        hotkeyGroupLabel.textContent = 'Keyboard Shortcuts';
+        contentArea.appendChild(hotkeyGroupLabel);
+
+        const defaultShortcut = isCalendar ? 'Win+Alt+C' : 'Win+Alt+M';
+        const curAccountsForHotkey = NS.getAccountsState ? NS.getAccountsState() : null;
+        const initialShortcut = (curAccountsForHotkey && typeof curAccountsForHotkey.global_hotkey_shortcut === 'string' && curAccountsForHotkey.global_hotkey_shortcut.trim())
+          ? curAccountsForHotkey.global_hotkey_shortcut.trim()
+          : getPref('global_hotkey_shortcut', defaultShortcut);
+
+        const hotkeyCardData = renderToggleCard(
+          contentArea,
+          'keyboard',
+          'Global Keyboard Shortcut',
+          isCalendar
+            ? 'Bring Desktop Calendar to the foreground from anywhere.'
+            : 'Focus Desktop Mail and open compose from anywhere.',
+          'global_hotkey_enabled',
+          true,
+          (enabled) => {
+            applyHotkeyChange(Boolean(enabled), hotkeyInput.value);
+          }
+        );
+
+        const hotkeyStatusEl = document.createElement('div');
+        hotkeyStatusEl.className = 'desktop-hotkey-status';
+        hotkeyCardData.textWrap.appendChild(hotkeyStatusEl);
+
+        const hotkeyControls = document.createElement('div');
+        hotkeyControls.className = 'desktop-card-controls';
+
+        const hotkeyInput = document.createElement('input');
+        hotkeyInput.type = 'text';
+        hotkeyInput.className = 'desktop-hotkey-input';
+        hotkeyInput.value = initialShortcut;
+        hotkeyInput.setAttribute('aria-label', 'Global keyboard shortcut');
+        hotkeyInput.title = 'Press a key combination or type a shortcut (e.g. Win+Alt+M) and press Enter';
+
+        const hotkeyResetBtn = document.createElement('button');
+        hotkeyResetBtn.type = 'button';
+        hotkeyResetBtn.className = 'desktop-hotkey-reset-btn';
+        hotkeyResetBtn.textContent = 'Reset';
+        hotkeyResetBtn.title = 'Reset to ' + defaultShortcut;
+
+        let lastCommittedShortcut = initialShortcut;
+
+        function syncHotkeyResetVisibility(val) {
+          if (val && val.trim() === defaultShortcut) {
+            hotkeyResetBtn.classList.remove('visible');
+          } else {
+            hotkeyResetBtn.classList.add('visible');
+          }
+        }
+        syncHotkeyResetVisibility(initialShortcut);
+
+        function setHotkeyError(msg) {
+          if (msg) {
+            hotkeyStatusEl.textContent = msg;
+            hotkeyStatusEl.classList.add('error');
+          } else {
+            hotkeyStatusEl.textContent = '';
+            hotkeyStatusEl.classList.remove('error');
+          }
+        }
+
+        function formatKeyEventToShortcut(e) {
+          const mods = [];
+          if (e.metaKey) mods.push('Win');
+          if (e.ctrlKey) mods.push('Ctrl');
+          if (e.altKey) mods.push('Alt');
+          if (e.shiftKey) mods.push('Shift');
+          if (mods.length === 0) return null;
+
+          const rawKey = e.key || '';
+          const modKeys = ['Control', 'Alt', 'Shift', 'Meta', 'OS'];
+          if (modKeys.indexOf(rawKey) !== -1) return null;
+
+          let keyLabel = '';
+          if (/^[a-zA-Z0-9]$/.test(rawKey)) {
+            keyLabel = rawKey.toUpperCase();
+          } else if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(rawKey)) {
+            keyLabel = rawKey.toUpperCase();
+          } else if (rawKey === ' ') {
+            keyLabel = 'Space';
+          } else if (rawKey === 'ArrowUp') {
+            keyLabel = 'Up';
+          } else if (rawKey === 'ArrowDown') {
+            keyLabel = 'Down';
+          } else if (rawKey === 'ArrowLeft') {
+            keyLabel = 'Left';
+          } else if (rawKey === 'ArrowRight') {
+            keyLabel = 'Right';
+          } else if (['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown'].indexOf(rawKey) !== -1) {
+            keyLabel = rawKey;
+          } else if (e.code && /^Key([A-Z])$/.test(e.code)) {
+            keyLabel = e.code.slice(3);
+          } else if (e.code && /^Digit([0-9])$/.test(e.code)) {
+            keyLabel = e.code.slice(5);
+          } else {
+            return null;
+          }
+
+          return mods.concat([keyLabel]).join('+');
+        }
+
+        function applyHotkeyChange(enabled, rawShortcut) {
+          const shortcutStr = (rawShortcut || '').trim() || defaultShortcut;
+          setPref('global_hotkey_enabled', Boolean(enabled));
+          setPref('global_hotkey_shortcut', shortcutStr);
+          syncHotkeyResetVisibility(shortcutStr);
+          setHotkeyError('');
+
+          if (window.__TAURI__ && window.__TAURI__.core) {
+            window.__TAURI__.core
+              .invoke('set_global_hotkey', { enabled: Boolean(enabled), shortcut: shortcutStr })
+              .then((status) => {
+                if (status && status.shortcut) {
+                  lastCommittedShortcut = status.shortcut;
+                  hotkeyInput.value = status.shortcut;
+                  setPref('global_hotkey_shortcut', status.shortcut);
+                  syncHotkeyResetVisibility(status.shortcut);
+                }
+                if (status && status.error) {
+                  setHotkeyError(status.error);
+                } else {
+                  setHotkeyError('');
+                }
+              })
+              .catch((err) => {
+                setHotkeyError(typeof err === 'string' ? err : 'Invalid shortcut combination.');
+                hotkeyInput.value = lastCommittedShortcut;
+                syncHotkeyResetVisibility(lastCommittedShortcut);
+              });
+          } else {
+            lastCommittedShortcut = shortcutStr;
+          }
+        }
+
+        hotkeyInput.addEventListener('focus', () => {
+          hotkeyInput.select();
+        });
+
+        hotkeyInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            hotkeyInput.value = lastCommittedShortcut;
+            hotkeyInput.blur();
+            return;
+          }
+          if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            const isEnabled = hotkeyCardData.switchEl.classList.contains('on');
+            applyHotkeyChange(isEnabled, hotkeyInput.value);
+            hotkeyInput.blur();
+            return;
+          }
+          const captured = formatKeyEventToShortcut(e);
+          if (captured) {
+            e.preventDefault();
+            e.stopPropagation();
+            hotkeyInput.value = captured;
+            const isEnabled = hotkeyCardData.switchEl.classList.contains('on');
+            applyHotkeyChange(isEnabled, captured);
+            hotkeyInput.blur();
+          }
+        });
+
+        hotkeyInput.addEventListener('blur', () => {
+          const val = hotkeyInput.value.trim();
+          if (!val) {
+            hotkeyInput.value = lastCommittedShortcut;
+            syncHotkeyResetVisibility(lastCommittedShortcut);
+          } else if (val !== lastCommittedShortcut) {
+            const isEnabled = hotkeyCardData.switchEl.classList.contains('on');
+            applyHotkeyChange(isEnabled, val);
+          }
+        });
+
+        hotkeyResetBtn.addEventListener('click', () => {
+          hotkeyInput.value = defaultShortcut;
+          const isEnabled = hotkeyCardData.switchEl.classList.contains('on');
+          applyHotkeyChange(isEnabled, defaultShortcut);
+        });
+
+        hotkeyCardData.card.replaceChild(hotkeyControls, hotkeyCardData.switchEl);
+        hotkeyControls.appendChild(hotkeyInput);
+        hotkeyControls.appendChild(hotkeyResetBtn);
+        hotkeyControls.appendChild(hotkeyCardData.switchEl);
+
+        if (window.__TAURI__ && window.__TAURI__.core) {
+          window.__TAURI__.core.invoke('get_global_hotkey_status').then((status) => {
+            if (!status) return;
+            if (typeof status.shortcut === 'string' && status.shortcut) {
+              lastCommittedShortcut = status.shortcut;
+              hotkeyInput.value = status.shortcut;
+              syncHotkeyResetVisibility(status.shortcut);
+            }
+            if (status.error) {
+              setHotkeyError(status.error);
+            }
+          }).catch(() => {});
+        }
+
         const sysGroupLabel = document.createElement('div');
         sysGroupLabel.className = 'desktop-settings-group-label';
         sysGroupLabel.textContent = 'System Integration';

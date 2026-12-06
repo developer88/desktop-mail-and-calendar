@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod aumid;
 pub mod config;
+pub mod hotkey;
 pub mod icon;
 pub mod jumplist;
 pub mod navigation;

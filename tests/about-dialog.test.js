@@ -43,8 +43,15 @@ runAboutTest('Desktop Mail', false);
 runAboutTest('Desktop Calendar', true);
 
 // Test Buy Me a Coffee link configuration (local asset, no external CDN)
-assert(settingsCode.includes('https://ko-fi.com/O5K12AQJGT'), 'settings-dialog.js must contain the Ko-fi link');
-assert(!settingsCode.includes('storage.ko-fi.com'), 'settings-dialog.js must NOT load Ko-fi badge from external CDN');
+const httpsUrls = (settingsCode.match(/https:\/\/[^\s'"`]+/g) || []).map((raw) => new URL(raw));
+assert(
+  httpsUrls.some((u) => u.hostname === 'ko-fi.com' && u.pathname === '/O5K12AQJGT'),
+  'settings-dialog.js must contain the Ko-fi link'
+);
+assert(
+  !httpsUrls.some((u) => u.hostname === 'storage.ko-fi.com'),
+  'settings-dialog.js must NOT load Ko-fi badge from external CDN'
+);
 assert(code.includes('KOFI_BADGE_DATA_URI'), 'svg-icons.js must bundle local KOFI_BADGE_DATA_URI');
 assert(settingsCode.includes('KOFI_BADGE_DATA_URI'), 'settings-dialog.js must use local KOFI_BADGE_DATA_URI');
 assert(settingsCode.includes('Buy Me a Coffee at ko-fi.com'), 'settings-dialog.js must contain the alt text for Ko-fi badge');
