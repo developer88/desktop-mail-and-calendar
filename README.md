@@ -10,7 +10,7 @@
 
 Native-feeling, standalone Windows 11 desktop applications for **Gmail** and **Google Calendar** powered by **Tauri 2.0** and **Microsoft Edge WebView2**.
 
-Engineered to provide a focused, lightweight desktop window for email and calendar management on Windows 11 without running a full Chromium browser or cluttering your daily tabs.
+Engineered to provide a focused, lightweight desktop window for email and calendar management on Windows 11 without running a full web browser or cluttering your daily tabs.
 
 ---
 
