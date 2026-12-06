@@ -49,6 +49,7 @@ node tests/notification-bridge.test.js
 node tests/notification-e2e-simulation.test.js
 node tests/ipc-bus.test.js
 node tests/update-notification.test.js
+node tests/global-hotkeys.test.js
 
 # Step 4: Check Windows WebView2 Targets
 echo ""

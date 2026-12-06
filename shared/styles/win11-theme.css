@@ -822,6 +822,85 @@ html.desktop-calendar-app body {
   }
 }
 
+.desktop-hotkey-input {
+  width: 112px !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(0, 0, 0, 0.16) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.28) !important;
+  background: #ffffff !important;
+  color: #1a1a1a !important;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  outline: none !important;
+  transition: border-color 0.12s ease, background-color 0.12s ease !important;
+}
+
+.desktop-hotkey-input:focus {
+  border-color: var(--desktop-accent, #0067c0) !important;
+  box-shadow: 0 0 0 1px var(--desktop-accent, #0067c0) !important;
+}
+
+.desktop-hotkey-reset-btn {
+  display: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  background: transparent !important;
+  color: #4b5563 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  outline: none !important;
+}
+
+.desktop-hotkey-reset-btn.visible {
+  display: inline-flex !important;
+}
+
+.desktop-hotkey-reset-btn:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+  color: #1a1a1a !important;
+}
+
+.desktop-hotkey-status {
+  display: none !important;
+  margin-top: 4px !important;
+  font-size: 11.5px !important;
+  line-height: 1.3 !important;
+}
+
+.desktop-hotkey-status.error {
+  display: block !important;
+  color: #c42b1c !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desktop-hotkey-input {
+    background: #2d2d2d !important;
+    color: #f5f5f5 !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.28) !important;
+  }
+  .desktop-hotkey-reset-btn {
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #d1d5db !important;
+  }
+  .desktop-hotkey-reset-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+  }
+  .desktop-hotkey-status.error {
+    color: #ff99a4 !important;
+  }
+}
+
 /* Privacy Section Reset Button */
 .desktop-privacy-reset-wrap {
   margin-top: 14px !important;
