@@ -66,7 +66,7 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 * **Smart External Link Routing:** Keeps first-party Mail/Calendar navigation and auth flows in-app while routing external links, Google redirectors (`google.com/url?q=...`), `meet.google.com`, `docs/sheets/slides/drive.google.com`, `g.co`, `goo.gl`, `maps`, and cross-service links to your default Windows browser.
 * **Protocol & File Associations:** Supports `mailto:` (Desktop Mail) and `webcal://`, `webcals://`, and `.ics` files (Desktop Calendar), with full Windows Settings &rarr; Default Apps registration (`RegisteredApplications`, `Capabilities`, `FriendlyAppName`).
 * **High-DPI NSIS Setup Installers & 4-Tab Settings Dialog:** Setup installers with High-DPI branding bitmaps (`984×1884`), complete PE `VERSIONINFO` metadata, and a pre-warmed 4-tab Settings dialog (**General**, **Accounts**, **Privacy & permissions**, **About**) built with strict DOM APIs (`createElementNS`) for 100% Google Trusted Types CSP compliance.
-* **Background Auto-Updater with SHA-256 Verification:** Automatically checks GitHub Releases in the background, downloads and verifies the official setup installer against `SHA256SUMS.txt` and PE headers, surfaces the titlebar **Update** pill once ready, and launches the verified installer on click so users review and accept the terms before upgrading.
+* **Background Auto-Updater with SHA-256 Verification:** Automatically checks GitHub Releases in the background, downloads and verifies the official setup installer against `SHA256SUMS.txt` and PE headers, surfaces the titlebar **Update** pill once ready, and applies the update silently (`/S /RELAUNCH`) on click before relaunching the updated app.
 
 ---
 

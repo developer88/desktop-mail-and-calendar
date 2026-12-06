@@ -474,8 +474,8 @@ where
     })
 }
 
-/// Validates that `installer_path` is a verified `.exe` inside `staging_dir` and launches it interactively
-/// (preserving the NSIS legal disclaimer & license acceptance page).
+/// Validates that `installer_path` is a verified `.exe` inside `staging_dir` and launches it silently
+/// with `/S /RELAUNCH` so updates apply invisibly and relaunch the updated application.
 pub fn launch_staged_installer_in_dir(
     installer_path: &Path,
     staging_dir: &Path,
@@ -498,6 +498,7 @@ pub fn launch_staged_installer_in_dir(
     }
 
     std::process::Command::new(&canon_installer)
+        .args(["/S", "/RELAUNCH"])
         .spawn()
         .map_err(|e| format!("Failed to launch installer: {}", e))?;
     Ok(())
