@@ -19,3 +19,27 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+================================================================================
+Legal Notice, Non-Affiliation Disclaimer & Privacy Terms (Installer Agreement)
+================================================================================
+
+1. INDEPENDENT THIRD-PARTY WRAPPER
+This software is an independent, open-source desktop application created solely
+to provide a focused, native-feeling desktop window experience for Google
+Workspace services on Windows 11.
+
+2. NO AFFILIATION WITH GOOGLE
+This software has NO affiliation, connection, sponsorship, or endorsement with
+Google LLC, Alphabet Inc., or any of their affiliates.
+"Google", "Gmail", "Google Calendar", and all related trademarks, logos, and
+web interfaces are the exclusive intellectual property of Google LLC.
+
+3. PRIVACY & ZERO DATA ACCESS
+- The application contains strictly ZERO telemetry, analytics, or background
+  tracking.
+- The software does NOT read, inspect, intercept, alter, or transmit your
+  emails, calendar events, contacts, or passwords to any developer or
+  third-party server.
+- All session credentials and data reside exclusively between your local
+  Microsoft Edge WebView2 runtime and Google's official servers.

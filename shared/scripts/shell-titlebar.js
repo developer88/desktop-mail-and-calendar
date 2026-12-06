@@ -335,13 +335,19 @@
     const activeUpdateInfo = NS.getActiveUpdateInfo ? NS.getActiveUpdateInfo() : null;
     if (activeUpdateInfo) {
       updatePill.style.display = 'inline-flex';
-      updatePill.title = 'Update available (v' + activeUpdateInfo.version + ')';
+      updatePill.title = activeUpdateInfo.readyToInstall
+        ? ('Restart to update (v' + activeUpdateInfo.version + ')')
+        : ('Update available (v' + activeUpdateInfo.version + ')');
     }
 
     updatePill.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
       const info = NS.getActiveUpdateInfo ? NS.getActiveUpdateInfo() : null;
+      if (info && info.readyToInstall && NS.triggerRestartToUpdate) {
+        NS.triggerRestartToUpdate();
+        return;
+      }
       if (info && info.url) {
         window.open(info.url, '_blank');
       }

@@ -66,6 +66,7 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 * **Smart External Link Routing:** Keeps first-party Mail/Calendar navigation and auth flows in-app while routing external links, Google redirectors (`google.com/url?q=...`), `meet.google.com`, `docs/sheets/slides/drive.google.com`, `g.co`, `goo.gl`, `maps`, and cross-service links to your default Windows browser.
 * **Protocol & File Associations:** Supports `mailto:` (Desktop Mail) and `webcal://`, `webcals://`, and `.ics` files (Desktop Calendar), with full Windows Settings &rarr; Default Apps registration (`RegisteredApplications`, `Capabilities`, `FriendlyAppName`).
 * **High-DPI NSIS Setup Installers & 4-Tab Settings Dialog:** Setup installers with High-DPI branding bitmaps (`984×1884`), complete PE `VERSIONINFO` metadata, and a pre-warmed 4-tab Settings dialog (**General**, **Accounts**, **Privacy & permissions**, **About**) built with strict DOM APIs (`createElementNS`) for 100% Google Trusted Types CSP compliance.
+* **Background Auto-Updater with SHA-256 Verification:** Automatically checks GitHub Releases in the background, downloads and verifies the official setup installer against `SHA256SUMS.txt` and PE headers, surfaces the titlebar **Update** pill once ready, and launches the verified installer on click so users review and accept the terms before upgrading.
 
 ---
 
@@ -212,21 +213,37 @@ The compiled portable executables and setup installers are staged in `dist/`:
 
 ---
 
-## ⚖️ Legal Notice, User-Agent & Authentication Architecture
+## ⚖️ Legal Notice, Non-Affiliation Disclaimer & Privacy Terms
 
-Desktop Mail and Desktop Calendar are independent open-source projects created solely to provide focused desktop window experiences for Gmail and Google Calendar.
+The following terms are presented in the setup installers ([`shared/installer/disclaimer.txt`](shared/installer/disclaimer.txt)) and apply to all distributions of Desktop Mail and Desktop Calendar:
 
-* **No Affiliation:** They have **no affiliation, association, sponsorship, or endorsement with Google LLC or Alphabet Inc.** All Google trademarks, service marks, logos, interfaces, and intellectual property remain the exclusive property of Google LLC.
-* **Standard Windows 11 Edge User-Agent:** Both applications configure the WebView2 runtime with a standard Microsoft Edge on Windows 11 `User-Agent` string (`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`) so Google Workspace services deliver full desktop functionality without flagging the embedded WebView2 suffix.
-* **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints), the injection bundle's `isAuthFlow()` guard disables custom CSS decluttering, link interception, and DOM observers so sign-in pages operate undisturbed. Only the universal `shell.css` frameless window titlebar and first-run dialog remain active so you can drag, minimize, maximize, or close the window during sign-in.
+1. **Independent Third-Party Wrapper:** This software is an independent, open-source desktop application created solely to provide a focused, native-feeling desktop window experience for Google Workspace services on Windows 11.
+2. **No Affiliation with Google:** This software has **no affiliation, connection, sponsorship, or endorsement with Google LLC, Alphabet Inc., or any of their affiliates.** "Google", "Gmail", "Google Calendar", and all related trademarks, logos, service marks, web interfaces, and intellectual property are the exclusive property of Google LLC.
+3. **Privacy & Zero Data Access:**
+   * The application contains strictly **zero telemetry, analytics, or background tracking**.
+   * The software does **not** read, inspect, intercept, alter, or transmit your emails, calendar events, contacts, or passwords to any developer or third-party server.
+   * All session credentials and data reside exclusively between your local Microsoft Edge WebView2 runtime and Google's official servers.
+4. **Technical Architecture:**
+   * **Standard Windows 11 Edge User-Agent:** Both applications configure the WebView2 runtime with a standard Microsoft Edge on Windows 11 `User-Agent` string (`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`) so Google Workspace services deliver full desktop functionality without flagging the embedded WebView2 suffix.
+   * **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints), the injection bundle's `isAuthFlow()` guard disables custom link interception and DOM observers so sign-in pages operate undisturbed. Only the universal `shell.css` frameless window titlebar and first-run dialog remain active so you can drag, minimize, maximize, or close the window during sign-in.
 
 ---
 
-## 📄 License & Limitation of Liability
+## 📄 MIT License & Limitation of Liability
 
-This project is licensed under the [MIT License](LICENSE).
+Copyright (C) 2026 Andrey Eremin. This project is licensed under the [MIT License](LICENSE).
 
 ```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

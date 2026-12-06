@@ -95,6 +95,7 @@ mod windows_host {
 
     struct AppAccounts(Mutex<AccountsState>);
     struct AppHotkey(Mutex<Option<crate::hotkey::GlobalHotkeyManager>>);
+    struct AppUpdater(Mutex<crate::updater::UpdateState>);
 
     fn lock_hotkey(
         mutex: &Mutex<Option<crate::hotkey::GlobalHotkeyManager>>,
@@ -267,6 +268,92 @@ mod windows_host {
         if let Some(dialog) = app.get_webview_window("dialog") {
             let _ = dialog.eval(&js);
         }
+    }
+
+    fn broadcast_update_state<R: Runtime>(app: &AppHandle<R>) {
+        let json = {
+            let state = app.state::<AppUpdater>();
+            let guard = state
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            serde_json::to_string(&*guard).unwrap_or_default()
+        };
+        if json.is_empty() {
+            return;
+        }
+        let js = format!(
+            "window.__desktop_ui && window.__desktop_ui.setUpdateState && window.__desktop_ui.setUpdateState({});",
+            json
+        );
+        if let Some(shell) = app.get_webview("shell") {
+            let _ = shell.eval(&js);
+        }
+        if let Some(dialog) = app.get_webview_window("dialog") {
+            let _ = dialog.eval(&js);
+        }
+    }
+
+    fn run_background_update_check<R: Runtime>(app: AppHandle<R>) -> crate::updater::UpdateState {
+        {
+            let state = app.state::<AppUpdater>();
+            let guard = state
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if matches!(
+                guard.status,
+                crate::updater::UpdateStatus::Checking
+                    | crate::updater::UpdateStatus::Downloading
+                    | crate::updater::UpdateStatus::Ready
+            ) {
+                return guard.clone();
+            }
+        }
+
+        let (kind, app_id) = {
+            let host = app.state::<AppHostState>();
+            (host.config.kind, host.app_id().to_string())
+        };
+
+        let app_progress = app.clone();
+        let result = crate::updater::check_and_stage_update(
+            kind,
+            env!("CARGO_PKG_VERSION"),
+            &app_id,
+            move |progress| {
+                {
+                    let state = app_progress.state::<AppUpdater>();
+                    let mut guard = state
+                        .0
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    *guard = progress;
+                }
+                broadcast_update_state(&app_progress);
+            },
+        );
+
+        let final_state = match result {
+            Ok(st) => st,
+            Err(err) => {
+                let mut st = crate::updater::UpdateState::idle(env!("CARGO_PKG_VERSION"));
+                st.status = crate::updater::UpdateStatus::Error;
+                st.error = Some(err);
+                st
+            }
+        };
+
+        {
+            let state = app.state::<AppUpdater>();
+            let mut guard = state
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *guard = final_state.clone();
+        }
+        broadcast_update_state(&app);
+        final_state
     }
 
     fn set_shell_back_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
@@ -791,6 +878,7 @@ mod windows_host {
             );
             let _ = existing.eval(&js);
             broadcast_accounts_state(app);
+            broadcast_update_state(app);
             if show_immediately {
                 position_dialog_over_main(app, &existing, w, h);
                 set_main_modal_locked(app, true);
@@ -1377,6 +1465,51 @@ mod windows_host {
         }
 
         #[tauri::command]
+        pub fn get_update_state<R: Runtime>(app: AppHandle<R>) -> crate::updater::UpdateState {
+            let state = app.state::<AppUpdater>();
+            let guard = state
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard.clone()
+        }
+
+        #[tauri::command]
+        pub async fn check_for_updates<R: Runtime>(
+            app: AppHandle<R>,
+        ) -> Result<crate::updater::UpdateState, String> {
+            let app_clone = app.clone();
+            tauri::async_runtime::spawn_blocking(move || run_background_update_check(app_clone))
+                .await
+                .map_err(|e| format!("Update check task failed: {}", e))
+        }
+
+        #[tauri::command]
+        pub fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+            let installer_path = {
+                let state = app.state::<AppUpdater>();
+                let guard = state
+                    .0
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                if guard.status != crate::updater::UpdateStatus::Ready {
+                    return Err("No update is staged and ready to install".to_string());
+                }
+                guard
+                    .installer_path
+                    .clone()
+                    .ok_or_else(|| "Staged installer path is missing".to_string())?
+            };
+            let app_id = app.state::<AppHostState>().app_id();
+            crate::updater::launch_staged_installer(
+                app_id,
+                std::path::Path::new(&installer_path),
+            )?;
+            app.exit(0);
+            Ok(())
+        }
+
+        #[tauri::command]
         pub fn show_app_menu<R: Runtime>(app: AppHandle<R>, x: f64, y: f64) -> Result<(), String> {
             let Some(main_win) = app.get_window("main") else {
                 return Ok(());
@@ -1745,6 +1878,9 @@ mod windows_host {
             }))
             .manage(AppAccounts(Mutex::new(initial_accounts)))
             .manage(AppHotkey(Mutex::new(None)))
+            .manage(AppUpdater(Mutex::new(crate::updater::UpdateState::idle(
+                env!("CARGO_PKG_VERSION"),
+            ))))
             .manage(AppHostState::new(config.clone(), assets))
             .plugin(tauri_plugin_shell::init())
             .plugin(tauri_plugin_notification::init());
@@ -1782,7 +1918,10 @@ mod windows_host {
                 commands::set_autostart_on,
                 commands::set_autostart_off,
                 commands::get_global_hotkey_status,
-                commands::set_global_hotkey
+                commands::set_global_hotkey,
+                commands::get_update_state,
+                commands::check_for_updates,
+                commands::restart_to_update
             ]),
             AppKind::Calendar => builder.invoke_handler(tauri::generate_handler![
                 commands::open_external_url,
@@ -1814,7 +1953,10 @@ mod windows_host {
                 commands::set_autostart_on,
                 commands::set_autostart_off,
                 commands::get_global_hotkey_status,
-                commands::set_global_hotkey
+                commands::set_global_hotkey,
+                commands::get_update_state,
+                commands::check_for_updates,
+                commands::restart_to_update
             ]),
         };
 
@@ -2088,6 +2230,15 @@ mod windows_host {
                             let _ = ensure_menu_window_impl(&app_prewarm);
                         });
                     }
+
+                    let app_updater = app_setup.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(4));
+                        loop {
+                            let _ = run_background_update_check(app_updater.clone());
+                            std::thread::sleep(std::time::Duration::from_secs(4 * 60 * 60));
+                        }
+                    });
                 });
 
                 if kind == AppKind::Calendar {

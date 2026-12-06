@@ -10,6 +10,7 @@ pub mod protocol;
 pub mod scripts;
 pub mod theme;
 pub mod toast;
+pub mod updater;
 
 pub use aumid::{register_aumid, register_aumid_with_icons};
 pub use config::{AppKind, DesktopAppConfig};

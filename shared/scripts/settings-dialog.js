@@ -726,8 +726,17 @@
         updateBtn.textContent = 'Check for Updates';
 
         const curUpdateInfo = NS.getActiveUpdateInfo ? NS.getActiveUpdateInfo() : null;
+        const curUpdateState = NS.getActiveUpdateState ? NS.getActiveUpdateState() : null;
         let targetUpdateUrl = curUpdateInfo ? curUpdateInfo.url : null;
-        if (targetUpdateUrl && curUpdateInfo) {
+        if (curUpdateInfo && curUpdateInfo.readyToInstall) {
+          updateBtn.textContent = 'Restart to update (v' + curUpdateInfo.version + ')';
+          updateBtn.style.background = isCalendar ? '#16a34a' : '#ea580c';
+          updateBtn.style.color = '#ffffff';
+          updateBtn.style.borderColor = 'transparent';
+        } else if (curUpdateState && curUpdateState.status === 'downloading') {
+          updateBtn.disabled = true;
+          updateBtn.textContent = 'Downloading v' + (curUpdateState.availableVersion || '') + '...';
+        } else if (targetUpdateUrl && curUpdateInfo) {
           updateBtn.textContent = 'Download ' + curUpdateInfo.tag + ' ↗';
           updateBtn.style.background = isCalendar ? '#16a34a' : '#ea580c';
           updateBtn.style.color = '#ffffff';
@@ -735,6 +744,11 @@
         }
 
         updateBtn.addEventListener('click', () => {
+          const latestInfo = NS.getActiveUpdateInfo ? NS.getActiveUpdateInfo() : curUpdateInfo;
+          if (latestInfo && latestInfo.readyToInstall && NS.triggerRestartToUpdate) {
+            NS.triggerRestartToUpdate(updateBtn);
+            return;
+          }
           if (targetUpdateUrl) {
             window.open(targetUpdateUrl, '_blank');
             return;
@@ -742,6 +756,40 @@
 
           updateBtn.disabled = true;
           updateBtn.textContent = 'Checking for updates...';
+
+          if (typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core) {
+            window.__TAURI__.core.invoke('check_for_updates')
+              .then((st) => {
+                if (NS.setUpdateState) NS.setUpdateState(st);
+                if (st && st.status === 'ready') {
+                  updateBtn.disabled = false;
+                  updateBtn.textContent = 'Restart to update (v' + (st.availableVersion || '') + ')';
+                  updateBtn.style.background = isCalendar ? '#16a34a' : '#ea580c';
+                  updateBtn.style.color = '#ffffff';
+                  updateBtn.style.borderColor = 'transparent';
+                  return;
+                }
+                if (st && st.status === 'error' && st.releaseUrl) {
+                  targetUpdateUrl = st.releaseUrl;
+                  updateBtn.disabled = false;
+                  updateBtn.textContent = 'Download ' + (st.availableTag || '') + ' ↗';
+                  return;
+                }
+                updateBtn.textContent = 'You are on the latest version (v' + getAppVersion() + ')';
+                setTimeout(() => {
+                  updateBtn.disabled = false;
+                  updateBtn.textContent = 'Check for Updates';
+                }, 3500);
+              })
+              .catch(() => {
+                updateBtn.textContent = 'You are on the latest version (v' + getAppVersion() + ')';
+                setTimeout(() => {
+                  updateBtn.disabled = false;
+                  updateBtn.textContent = 'Check for Updates';
+                }, 3000);
+              });
+            return;
+          }
 
           checkForUpdates(false)
             .then((res) => {
