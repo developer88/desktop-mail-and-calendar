@@ -8,6 +8,7 @@ console.log('Running Dual-WebView Shell, Native Menu & Child Dialog E2E Tests...
 const root = path.resolve(__dirname, '..');
 const calLibRs = fs.readFileSync(path.join(root, 'apps/desktop-calendar/src-tauri/src/lib.rs'), 'utf8');
 const mailLibRs = fs.readFileSync(path.join(root, 'apps/desktop-mail/src-tauri/src/lib.rs'), 'utf8');
+const coreHostRs = fs.readFileSync(path.join(root, 'crates/core/src/host.rs'), 'utf8');
 const titlebarScript = [
   fs.readFileSync(path.join(root, 'shared/scripts/svg-icons.js'), 'utf8'),
   fs.readFileSync(path.join(root, 'shared/scripts/update-checker.js'), 'utf8'),
@@ -19,10 +20,12 @@ const shellCss = fs.readFileSync(path.join(root, 'shared/styles/shell.css'), 'ut
 const win11ThemeCss = fs.readFileSync(path.join(root, 'shared/styles/win11-theme.css'), 'utf8');
 
 // ============================================================================
-// 1. Verify Floating Menu Window & Mica Backdrop in Both Rust Apps
+// 1. Verify Floating Menu Window & Mica Backdrop in Shared Core Host
 // ============================================================================
 console.log('\n[1/4] Verifying floating menu window, off-thread dialog spawn, and Mica backdrop...');
-for (const [name, src] of [['Desktop Calendar', calLibRs], ['Desktop Mail', mailLibRs]]) {
+assert(calLibRs.includes('run_desktop_app'), 'Desktop Calendar must delegate to run_desktop_app');
+assert(mailLibRs.includes('run_desktop_app'), 'Desktop Mail must delegate to run_desktop_app');
+for (const [name, src] of [['Core Host', coreHostRs]]) {
   // Single Settings/About actions (no duplicates, no New Event/New Message)
   assert(!src.includes('app_settings_top'), `${name} must NOT duplicate Settings at top level`);
   assert(!src.includes('file_new_event'), `${name} must NOT have New Event menu item`);

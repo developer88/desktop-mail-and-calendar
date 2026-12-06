@@ -33,6 +33,7 @@ const coreThemeRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'th
 const coreScriptsRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'scripts.rs'), 'utf8');
 const calLibRs = fs.readFileSync(path.join(root, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
 const mailLibRs = fs.readFileSync(path.join(root, 'apps', 'desktop-mail', 'src-tauri', 'src', 'lib.rs'), 'utf8');
+const coreHostRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
 
 // =========================================================================
 // [1/5] Core Rust Personalization & Accent Color Module Verification
@@ -47,9 +48,10 @@ assert(coreThemeRs.includes('pub fn generate_accent_css'), 'Rust theme module mu
 assert(coreThemeRs.includes('pub const fn default_windows_accent'), 'Rust theme module must provide default Windows accent');
 assert(coreThemeRs.includes('pub struct AccentColor'), 'Rust theme module must define AccentColor struct');
 
-// Verify Tauri command exposed on both apps
-assert(calLibRs.includes('get_windows_accent_color'), 'Calendar app must expose get_windows_accent_color command');
-assert(mailLibRs.includes('get_windows_accent_color'), 'Mail app must expose get_windows_accent_color command');
+// Verify Tauri command exposed on both apps via shared core host
+assert(calLibRs.includes('run_desktop_app'), 'Calendar app must delegate to shared run_desktop_app');
+assert(mailLibRs.includes('run_desktop_app'), 'Mail app must delegate to shared run_desktop_app');
+assert(coreHostRs.includes('get_windows_accent_color'), 'Core host must expose get_windows_accent_color command');
 
 console.log('PASS: Core Rust DwmGetColorizationColor, registry fallback, and Tauri commands verified.');
 

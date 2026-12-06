@@ -18,6 +18,7 @@ const titlebarJs = [
 ].join('\n');
 const mailLibRs = fs.readFileSync(path.join(rootDir, 'apps/desktop-mail/src-tauri/src/lib.rs'), 'utf8');
 const calLibRs = fs.readFileSync(path.join(rootDir, 'apps/desktop-calendar/src-tauri/src/lib.rs'), 'utf8');
+const coreHostRs = fs.readFileSync(path.join(rootDir, 'crates/core/src/host.rs'), 'utf8');
 
 function setupDialogDom(isCalendar) {
   const dom = new JSDOM(
@@ -86,16 +87,14 @@ function setupDialogDom(isCalendar) {
 async function runTests() {
   console.log('Testing Global Keyboard Hotkeys UI & Rust wiring...');
 
-  // 1. Verify Rust apps wire up GlobalHotkeyManager and commands
-  assert(mailLibRs.includes('GlobalHotkeyManager::start'), 'desktop-mail must start GlobalHotkeyManager');
-  assert(mailLibRs.includes('bring_mail_to_foreground_and_compose'), 'desktop-mail must bring to foreground and focus compose');
-  assert(mailLibRs.includes('commands::get_global_hotkey_status'), 'desktop-mail must register get_global_hotkey_status');
-  assert(mailLibRs.includes('commands::set_global_hotkey'), 'desktop-mail must register set_global_hotkey');
-
-  assert(calLibRs.includes('GlobalHotkeyManager::start'), 'desktop-calendar must start GlobalHotkeyManager');
-  assert(calLibRs.includes('bring_calendar_to_foreground'), 'desktop-calendar must bring to foreground');
-  assert(calLibRs.includes('commands::get_global_hotkey_status'), 'desktop-calendar must register get_global_hotkey_status');
-  assert(calLibRs.includes('commands::set_global_hotkey'), 'desktop-calendar must register set_global_hotkey');
+  // 1. Verify Rust apps delegate to core host and core host wires up GlobalHotkeyManager and commands
+  assert(mailLibRs.includes('run_desktop_app'), 'desktop-mail must delegate to run_desktop_app');
+  assert(calLibRs.includes('run_desktop_app'), 'desktop-calendar must delegate to run_desktop_app');
+  assert(coreHostRs.includes('GlobalHotkeyManager::start'), 'core host must start GlobalHotkeyManager');
+  assert(coreHostRs.includes('bring_mail_to_foreground_and_compose'), 'core host must bring mail to foreground and focus compose');
+  assert(coreHostRs.includes('bring_calendar_to_foreground'), 'core host must bring calendar to foreground');
+  assert(coreHostRs.includes('commands::get_global_hotkey_status'), 'core host must register get_global_hotkey_status');
+  assert(coreHostRs.includes('commands::set_global_hotkey'), 'core host must register set_global_hotkey');
 
   // 2. Test Desktop Mail Settings UI
   {

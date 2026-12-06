@@ -62,22 +62,24 @@ assert(coreLibRs.includes('get_mail_jumplist_tasks'), 'crates/core/src/lib.rs mu
 assert(coreLibRs.includes('get_calendar_jumplist_tasks'), 'crates/core/src/lib.rs must export get_calendar_jumplist_tasks');
 console.log('✓ Crate core exports verified');
 
-// 3. Verify Desktop Mail app wiring
+// 3. Verify Desktop Mail & Calendar thin entrypoints and shared core host wiring
+const coreHostRs = fs.readFileSync(path.join(repoRoot, 'crates', 'core', 'src', 'host.rs'), 'utf8');
 const mailLibRs = fs.readFileSync(path.join(repoRoot, 'apps', 'desktop-mail', 'src-tauri', 'src', 'lib.rs'), 'utf8');
-assert(mailLibRs.includes('register_mail_jumplist'), 'Desktop Mail must declare register_mail_jumplist command');
-assert(mailLibRs.includes('register_jump_list'), 'Desktop Mail must call register_jump_list on startup');
-assert(mailLibRs.includes('get_mail_jumplist_tasks'), 'Desktop Mail must register mail jumplist tasks');
-assert(mailLibRs.includes('resolve_launch_target_from_args'), 'Desktop Mail must use resolve_launch_target_from_args');
-console.log('✓ Desktop Mail startup jump list registration and CLI routing verified');
+assert(mailLibRs.includes('DesktopAppConfig::for_mail'), 'Desktop Mail must use DesktopAppConfig::for_mail');
+assert(mailLibRs.includes('run_desktop_app'), 'Desktop Mail must delegate to run_desktop_app');
 
-// 4. Verify Desktop Calendar app wiring
 const calLibRs = fs.readFileSync(path.join(repoRoot, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
-assert(calLibRs.includes('register_calendar_jumplist'), 'Desktop Calendar must declare register_calendar_jumplist command');
-assert(calLibRs.includes('register_jump_list'), 'Desktop Calendar must call register_jump_list on startup');
-assert(calLibRs.includes('set_window_relaunch_properties'), 'Desktop Calendar must set window AUMID & relaunch properties for Jump List attachment');
-assert(calLibRs.includes('get_calendar_jumplist_tasks'), 'Desktop Calendar must register calendar jumplist tasks');
-assert(calLibRs.includes('resolve_launch_target_from_args'), 'Desktop Calendar must use resolve_launch_target_from_args');
-console.log('✓ Desktop Calendar startup jump list registration and CLI routing verified');
+assert(calLibRs.includes('DesktopAppConfig::for_calendar'), 'Desktop Calendar must use DesktopAppConfig::for_calendar');
+assert(calLibRs.includes('run_desktop_app'), 'Desktop Calendar must delegate to run_desktop_app');
+
+assert(coreHostRs.includes('register_mail_jumplist'), 'Core host must declare register_mail_jumplist command');
+assert(coreHostRs.includes('register_calendar_jumplist'), 'Core host must declare register_calendar_jumplist command');
+assert(coreHostRs.includes('register_jump_list'), 'Core host must call register_jump_list on startup');
+assert(coreHostRs.includes('set_window_relaunch_properties'), 'Core host must set window AUMID & relaunch properties for Jump List attachment');
+assert(coreHostRs.includes('get_mail_jumplist_tasks'), 'Core host must register mail jumplist tasks');
+assert(coreHostRs.includes('get_calendar_jumplist_tasks'), 'Core host must register calendar jumplist tasks');
+assert(coreHostRs.includes('resolve_launch_target_from_args'), 'Core host must use resolve_launch_target_from_args');
+console.log('✓ Desktop Mail & Calendar startup jump list registration and CLI routing verified');
 
 // 5. Verify protocol resolution matches Jump List tasks
 const protocolRs = fs.readFileSync(path.join(repoRoot, 'crates', 'core', 'src', 'protocol.rs'), 'utf8');

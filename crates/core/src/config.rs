@@ -47,6 +47,34 @@ impl DesktopAppConfig {
             user_agent: None,
         }
     }
+
+    pub fn app_id(&self) -> &'static str {
+        match self.kind {
+            AppKind::Mail => "com.andrey.desktop-mail",
+            AppKind::Calendar => "com.andrey.desktop-calendar",
+        }
+    }
+
+    pub fn autostart_reg_value(&self) -> &'static str {
+        match self.kind {
+            AppKind::Mail => "DesktopMail",
+            AppKind::Calendar => "DesktopCalendar",
+        }
+    }
+
+    pub fn open_label(&self) -> &'static str {
+        match self.kind {
+            AppKind::Mail => "Open Mail",
+            AppKind::Calendar => "Open Calendar",
+        }
+    }
+
+    pub fn toast_fallback_channel(&self) -> &'static str {
+        match self.kind {
+            AppKind::Mail => "Inbox",
+            AppKind::Calendar => "Calendar",
+        }
+    }
 }
 
 pub fn get_first_run_marker_path(app_id: &str) -> std::path::PathBuf {
@@ -85,6 +113,10 @@ mod tests {
         assert_eq!(cfg.height, 800.0);
         assert_eq!(cfg.min_width, 800.0);
         assert_eq!(cfg.min_height, 600.0);
+        assert_eq!(cfg.app_id(), "com.andrey.desktop-mail");
+        assert_eq!(cfg.autostart_reg_value(), "DesktopMail");
+        assert_eq!(cfg.open_label(), "Open Mail");
+        assert_eq!(cfg.toast_fallback_channel(), "Inbox");
     }
 
     #[test]
@@ -97,6 +129,10 @@ mod tests {
         assert_eq!(cfg.height, 920.0);
         assert_eq!(cfg.min_width, 800.0);
         assert_eq!(cfg.min_height, 600.0);
+        assert_eq!(cfg.app_id(), "com.andrey.desktop-calendar");
+        assert_eq!(cfg.autostart_reg_value(), "DesktopCalendar");
+        assert_eq!(cfg.open_label(), "Open Calendar");
+        assert_eq!(cfg.toast_fallback_channel(), "Calendar");
     }
 
     #[test]
