@@ -28,10 +28,18 @@ for (const app of ['desktop-mail', 'desktop-calendar']) {
     `${app} default.json must not expose shell:allow-open or shell:default to frontend IPC`
   );
 
+  const expectedRemoteHost = app === 'desktop-mail' ? 'mail.google.com' : 'calendar.google.com';
   const remoteCap = JSON.parse(readText(`apps/${app}/src-tauri/capabilities/remote-content.json`));
   assert(remoteCap.remote && Array.isArray(remoteCap.remote.urls), `${app} remote-content.json must declare remote.urls`);
+  assert(remoteCap.remote.urls.length > 0, `${app} remote-content.json must list at least one remote URL`);
   for (const u of remoteCap.remote.urls) {
-    assert(!u.includes('accounts.google.com'), `${app} remote-content.json must not include accounts.google.com`);
+    const parsed = new URL(u.replace(/\*+$/, ''));
+    assert.strictEqual(parsed.protocol, 'https:', `${app} remote-content.json URL must use https: ${u}`);
+    assert.strictEqual(
+      parsed.hostname,
+      expectedRemoteHost,
+      `${app} remote-content.json must only allow ${expectedRemoteHost}, got ${parsed.hostname}`
+    );
   }
   assert.deepStrictEqual(
     remoteCap.permissions,
