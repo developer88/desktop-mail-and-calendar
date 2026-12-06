@@ -116,6 +116,23 @@ pub fn get_external_browser_target(raw_url: &str) -> String {
     raw_url.to_string()
 }
 
+/// Validates that an external URL uses strictly the `http` or `https` scheme and has a valid host.
+pub fn validate_external_url(raw_url: &str) -> Result<Url, String> {
+    let parsed = Url::parse(raw_url.trim()).map_err(|e| format!("Invalid external URL: {}", e))?;
+    match parsed.scheme() {
+        "http" | "https" => {
+            if parsed.host_str().is_none() {
+                return Err("External URL must include a valid host".to_string());
+            }
+            Ok(parsed)
+        }
+        scheme => Err(format!(
+            "Blocked external URL with disallowed scheme '{}'; only http and https are allowed",
+            scheme
+        )),
+    }
+}
+
 fn is_auth_host_or_path(host: &str, path: &str) -> bool {
     host == "accounts.google.com"
         || host.starts_with("accounts.google.")
@@ -766,6 +783,31 @@ mod tests {
             assert!(
                 should_open_in_external_browser(url, AppKind::Calendar),
                 "Expected {url} to open in external browser"
+            );
+        }
+    }
+
+    #[test]
+    fn test_validate_external_url_scheme_allowlist() {
+        assert!(validate_external_url("https://example.com/path?a=1").is_ok());
+        assert!(validate_external_url("  http://localhost:8080/test  ").is_ok());
+
+        for bad in [
+            "",
+            "   ",
+            "file:///C:/Windows/System32/calc.exe",
+            "ms-msdt:/id PCWDiagnostic /skip force",
+            "ms-settings:defaultapps",
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "\\\\evil-server\\share\\payload.exe",
+            "//evil-server/share",
+            "cmd:calc",
+            "https://",
+        ] {
+            assert!(
+                validate_external_url(bad).is_err(),
+                "Expected external URL to be rejected: {bad}"
             );
         }
     }

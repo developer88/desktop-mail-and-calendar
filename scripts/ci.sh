@@ -44,6 +44,7 @@ node tests/about-dialog.test.js
 node tests/icon-assets.test.js
 node tests/observers.test.js
 node tests/legal-guardrails.test.js
+node tests/security-hardening.test.js
 node tests/notification-bridge.test.js
 node tests/notification-e2e-simulation.test.js
 node tests/update-notification.test.js

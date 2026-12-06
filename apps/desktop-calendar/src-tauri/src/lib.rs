@@ -346,17 +346,10 @@ fn spawn_account_webview<R: Runtime>(
                             desktop_apps_core::scripts::NotificationPayload,
                         >(&json_str)
                         {
-                            let meeting_url = payload
-                                .meeting_url
-                                .or_else(|| {
-                                    payload
-                                        .body
-                                        .as_deref()
-                                        .and_then(desktop_apps_core::toast::extract_meeting_url)
-                                })
-                                .or_else(|| {
-                                    desktop_apps_core::toast::extract_meeting_url(&payload.title)
-                                });
+                            let meeting_url =
+                                desktop_apps_core::toast::resolve_notification_meeting_url(
+                                    &payload,
+                                );
                             show_native_toast(
                                 &app_cmd,
                                 &payload.title,
@@ -708,7 +701,8 @@ mod commands {
 
     #[tauri::command]
     pub fn open_external_url<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
-        shell_open(&app, &url)
+        let parsed = desktop_apps_core::validate_external_url(&url)?;
+        shell_open(&app, parsed.as_str())
     }
 
     #[tauri::command]
@@ -932,8 +926,9 @@ mod commands {
             }
             let label = active_webview_label(&app);
             if let Some(wv) = app.get_webview(&label) {
-                let script = format!("window.location.href = '{}';", target_url);
-                let _ = wv.eval(&script);
+                if let Ok(parsed) = target_url.parse() {
+                    let _ = wv.navigate(parsed);
+                }
             }
         }
         Ok(())
@@ -1130,7 +1125,9 @@ fn show_native_toast<R: Runtime>(
         if let Err(e) =
             desktop_apps_core::toast::show_windows_toast(&opts, move |action| match action {
                 desktop_apps_core::toast::ToastAction::JoinMeeting(url) => {
-                    let _ = shell_open(&action_app, &url);
+                    if let Ok(parsed) = desktop_apps_core::validate_external_url(&url) {
+                        let _ = shell_open(&action_app, parsed.as_str());
+                    }
                 }
                 desktop_apps_core::toast::ToastAction::OpenApp(target_acc) => {
                     if let Some(w) = action_app.get_window("main") {
