@@ -18,7 +18,7 @@ pub use jumplist::{
 pub use navigation::{
     classify_url, extract_redirect_target, get_external_browser_target, is_google_host,
     is_overlay_subview_url, is_standalone_subview_url, should_open_in_external_browser,
-    UrlCategory,
+    validate_external_url, UrlCategory,
 };
 pub use protocol::{
     calendar_import_export_url, parse_ics_content, parse_mailto_url,

@@ -1,3 +1,17 @@
+/// Validates RGBA buffer dimensions (`1..=1024` per side) using checked arithmetic
+/// to prevent integer overflow. Returns `Some((pixel_count, byte_size))` on success.
+pub fn validate_rgba_dimensions(rgba_len: usize, width: u32, height: u32) -> Option<(usize, u32)> {
+    if !(1..=1024).contains(&width) || !(1..=1024).contains(&height) {
+        return None;
+    }
+    let pixel_count = width.checked_mul(height)?;
+    let byte_size = pixel_count.checked_mul(4)?;
+    if rgba_len != byte_size as usize {
+        return None;
+    }
+    Some((pixel_count as usize, byte_size))
+}
+
 #[cfg(target_os = "windows")]
 pub mod windows {
     use std::ffi::c_void;
@@ -318,9 +332,11 @@ pub mod windows {
     /// # Safety
     /// Calls Win32 GDI/User32 APIs to allocate a DIB section and icon; caller owns the returned `HICON` handle.
     pub unsafe fn create_hicon_from_rgba(rgba: &[u8], width: u32, height: u32) -> isize {
-        if rgba.len() != (width * height * 4) as usize {
+        let Some((pixel_count, byte_size)) =
+            super::validate_rgba_dimensions(rgba.len(), width, height)
+        else {
             return 0;
-        }
+        };
 
         let bi = BITMAPV5HEADER {
             bV5Size: std::mem::size_of::<BITMAPV5HEADER>() as u32,
@@ -329,7 +345,7 @@ pub mod windows {
             bV5Planes: 1,
             bV5BitCount: 32,
             bV5Compression: BI_BITFIELDS,
-            bV5SizeImage: width * height * 4,
+            bV5SizeImage: byte_size,
             bV5XPelsPerMeter: 0,
             bV5YPelsPerMeter: 0,
             bV5ClrUsed: 0,
@@ -361,7 +377,6 @@ pub mod windows {
         );
 
         if !bits.is_null() && !hbm_color.is_null() {
-            let pixel_count = (width * height) as usize;
             let dest = std::slice::from_raw_parts_mut(bits, pixel_count * 4);
             for i in 0..pixel_count {
                 let src_idx = i * 4;
@@ -1495,5 +1510,36 @@ pub mod windows {
             });
             handle.join().unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod dimension_tests {
+    use super::validate_rgba_dimensions;
+
+    #[test]
+    fn test_validate_rgba_dimensions_bounds_and_overflow() {
+        assert_eq!(validate_rgba_dimensions(4, 1, 1), Some((1, 4)));
+        assert_eq!(
+            validate_rgba_dimensions(32 * 32 * 4, 32, 32),
+            Some((1024, 4096))
+        );
+        assert_eq!(
+            validate_rgba_dimensions(1024 * 1024 * 4, 1024, 1024),
+            Some((1024 * 1024, 1024 * 1024 * 4))
+        );
+
+        // Zero and out-of-range dimensions must be rejected
+        assert_eq!(validate_rgba_dimensions(0, 0, 32), None);
+        assert_eq!(validate_rgba_dimensions(0, 32, 0), None);
+        assert_eq!(validate_rgba_dimensions(1025 * 4, 1025, 1), None);
+        assert_eq!(validate_rgba_dimensions(1025 * 4, 1, 1025), None);
+
+        // Overflowing dimensions (previously wrapped around in u32 multiplication)
+        assert_eq!(validate_rgba_dimensions(0, 65536, 65536), None);
+        assert_eq!(validate_rgba_dimensions(0, u32::MAX, 4), None);
+
+        // Mismatched buffer length
+        assert_eq!(validate_rgba_dimensions(16, 4, 4), None);
     }
 }

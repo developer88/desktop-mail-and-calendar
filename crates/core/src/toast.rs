@@ -88,6 +88,19 @@ pub fn extract_meeting_url(text: &str) -> Option<String> {
     None
 }
 
+/// Resolves a validated video conference URL from a notification payload, checking
+/// `payload.meeting_url`, `payload.body`, and `payload.title` through `extract_meeting_url`.
+pub fn resolve_notification_meeting_url(
+    payload: &crate::scripts::NotificationPayload,
+) -> Option<String> {
+    payload
+        .meeting_url
+        .as_deref()
+        .and_then(extract_meeting_url)
+        .or_else(|| payload.body.as_deref().and_then(extract_meeting_url))
+        .or_else(|| extract_meeting_url(&payload.title))
+}
+
 /// Escapes special XML characters for safe embedding inside Toast XML payloads.
 pub fn escape_xml(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -219,7 +232,7 @@ pub fn build_toast_xml(opts: &ToastOptions<'_>) -> String {
         .unwrap_or_else(|| "open".to_string());
     let escaped_open_arg = escape_xml(&open_arg);
 
-    let actions_xml = if let Some(meeting_url) = opts.meeting_url.filter(|u| !u.trim().is_empty()) {
+    let actions_xml = if let Some(meeting_url) = opts.meeting_url.and_then(extract_meeting_url) {
         format!(
             "<actions>\
                 <action content=\"Join Video Call\" arguments=\"join:{meeting_url}\" activationType=\"foreground\"/>\
@@ -518,5 +531,48 @@ mod tests {
         assert!(xml.contains("<text placement=\"attribution\">Inbox · work@company.com</text>"));
         assert!(xml.contains("<toast launch=\"open:acct-2-123\" activationType=\"foreground\">"));
         assert!(xml.contains("arguments=\"open:acct-2-123\""));
+    }
+
+    #[test]
+    fn test_resolve_notification_meeting_url_rejects_unsafe_urls() {
+        let malicious = crate::scripts::NotificationPayload {
+            title: "Meeting".to_string(),
+            body: Some("No link here".to_string()),
+            icon: None,
+            tag: None,
+            silent: None,
+            meeting_url: Some("file:///C:/Windows/System32/calc.exe".to_string()),
+        };
+        assert_eq!(resolve_notification_meeting_url(&malicious), None);
+
+        let fallback = crate::scripts::NotificationPayload {
+            title: "Meeting".to_string(),
+            body: Some("Join at https://meet.google.com/abc-defg-hij".to_string()),
+            icon: None,
+            tag: None,
+            silent: None,
+            meeting_url: Some("ms-msdt:/id PCWDiagnostic".to_string()),
+        };
+        assert_eq!(
+            resolve_notification_meeting_url(&fallback).as_deref(),
+            Some("https://meet.google.com/abc-defg-hij")
+        );
+
+        let xml = build_toast_xml(&ToastOptions {
+            aumid: "com.andrey.desktop-calendar",
+            app_name: "Desktop Calendar",
+            title: "Meeting",
+            body: "Join",
+            icon_path: None,
+            icon_crop_circle: false,
+            attribution: None,
+            open_label: "Open Calendar",
+            tag: None,
+            silent: false,
+            meeting_url: Some("file:///C:/Windows/System32/calc.exe"),
+            account_id: None,
+        });
+        assert!(!xml.contains("Join Video Call"));
+        assert!(!xml.contains("file:///"));
     }
 }

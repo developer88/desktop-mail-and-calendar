@@ -285,33 +285,74 @@ pub fn format_toast_attribution(
     default_attr.to_string()
 }
 
+/// Validates that an avatar URL uses `https://` and points to an approved Google avatar host.
+pub fn is_allowed_avatar_url(avatar_url: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(avatar_url.trim()) else {
+        return false;
+    };
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return false;
+    }
+    if parsed.port().is_some_and(|p| p != 443) {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let host_lower = host.to_ascii_lowercase();
+    host_lower == "googleusercontent.com"
+        || host_lower.ends_with(".googleusercontent.com")
+        || host_lower == "ggpht.com"
+        || host_lower.ends_with(".ggpht.com")
+}
+
+/// Verifies that the leading bytes match a supported image format (PNG, JPEG, GIF, or WebP).
+pub fn has_valid_image_magic_bytes(bytes: &[u8]) -> bool {
+    let is_png = bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    let is_jpeg = bytes.starts_with(&[0xFF, 0xD8, 0xFF]);
+    let is_gif = bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a");
+    let is_webp = bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP";
+    is_png || is_jpeg || is_gif || is_webp
+}
+
 pub fn download_avatar_to_cache(
     app_id: &str,
     account_id: &str,
     avatar_url: &str,
 ) -> Option<PathBuf> {
-    if !avatar_url.starts_with("https://") && !avatar_url.starts_with("http://") {
+    if !is_allowed_avatar_url(avatar_url) {
         return None;
     }
+    let parsed_url = url::Url::parse(avatar_url.trim()).ok()?;
     let dest = avatar_cache_path(app_id, account_id);
     if let Some(parent) = dest.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
     let tmp = dest.with_extension("tmp");
 
+    let curl_args = [
+        "-sSL",
+        "--proto",
+        "=https",
+        "--max-redirs",
+        "3",
+        "--max-time",
+        "10",
+        "-o",
+        &tmp.to_string_lossy(),
+        "--",
+        parsed_url.as_str(),
+    ];
+
     #[cfg(target_os = "windows")]
     let status = {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         std::process::Command::new("curl.exe")
-            .args([
-                "-sSL",
-                "--max-time",
-                "10",
-                "-o",
-                &tmp.to_string_lossy(),
-                avatar_url,
-            ])
+            .args(curl_args)
             .creation_flags(CREATE_NO_WINDOW)
             .status()
             .ok()?
@@ -319,21 +360,24 @@ pub fn download_avatar_to_cache(
 
     #[cfg(not(target_os = "windows"))]
     let status = std::process::Command::new("curl")
-        .args([
-            "-sSL",
-            "--max-time",
-            "10",
-            "-o",
-            &tmp.to_string_lossy(),
-            avatar_url,
-        ])
+        .args(curl_args)
         .status()
         .ok()?;
 
     if status.success() {
         if let Ok(meta) = std::fs::metadata(&tmp) {
-            if meta.len() > 64 && std::fs::rename(&tmp, &dest).is_ok() {
-                return Some(dest);
+            if meta.len() > 64 {
+                let mut header = [0u8; 16];
+                let valid_image = std::fs::File::open(&tmp)
+                    .and_then(|mut f| {
+                        use std::io::Read;
+                        f.read(&mut header)
+                    })
+                    .map(|n| has_valid_image_magic_bytes(&header[..n]))
+                    .unwrap_or(false);
+                if valid_image && std::fs::rename(&tmp, &dest).is_ok() {
+                    return Some(dest);
+                }
             }
         }
     }
@@ -465,5 +509,53 @@ mod tests {
             format_toast_attribution("Calendar", Some(&acc), 3),
             "Calendar · work@company.com"
         );
+    }
+
+    #[test]
+    fn test_avatar_url_allowlist() {
+        assert!(is_allowed_avatar_url(
+            "https://lh3.googleusercontent.com/a/ACg8ocK123=s96-c"
+        ));
+        assert!(is_allowed_avatar_url(
+            "https://yt3.ggpht.com/ytc/avatar=s88-c"
+        ));
+        assert!(!is_allowed_avatar_url(
+            "http://lh3.googleusercontent.com/a/123"
+        ));
+        assert!(!is_allowed_avatar_url(
+            "https://evil-googleusercontent.com/a/123"
+        ));
+        assert!(!is_allowed_avatar_url(
+            "https://googleusercontent.com.evil.com/a/123"
+        ));
+        assert!(!is_allowed_avatar_url(
+            "https://user@lh3.googleusercontent.com/a/123"
+        ));
+        assert!(!is_allowed_avatar_url(
+            "https://lh3.googleusercontent.com:8443/a/123"
+        ));
+        assert!(!is_allowed_avatar_url("file:///etc/passwd"));
+        assert!(!is_allowed_avatar_url("https://example.com/avatar.png"));
+        assert!(download_avatar_to_cache(
+            "com.andrey.test",
+            "default",
+            "https://example.com/avatar.png"
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn test_image_magic_bytes_validation() {
+        assert!(has_valid_image_magic_bytes(&[
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00
+        ]));
+        assert!(has_valid_image_magic_bytes(&[0xFF, 0xD8, 0xFF, 0xE0]));
+        assert!(has_valid_image_magic_bytes(b"GIF89a\x01\x00"));
+        assert!(has_valid_image_magic_bytes(b"RIFF\x10\x00\x00\x00WEBP"));
+
+        assert!(!has_valid_image_magic_bytes(b"<html>not an image</html>"));
+        assert!(!has_valid_image_magic_bytes(b"MZ\x90\x00"));
+        assert!(!has_valid_image_magic_bytes(&[]));
+        assert!(!has_valid_image_magic_bytes(b"RIFF\x10\x00\x00\x00AVI "));
     }
 }
