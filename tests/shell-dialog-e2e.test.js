@@ -8,7 +8,13 @@ console.log('Running Dual-WebView Shell, Native Menu & Child Dialog E2E Tests...
 const root = path.resolve(__dirname, '..');
 const calLibRs = fs.readFileSync(path.join(root, 'apps/desktop-calendar/src-tauri/src/lib.rs'), 'utf8');
 const mailLibRs = fs.readFileSync(path.join(root, 'apps/desktop-mail/src-tauri/src/lib.rs'), 'utf8');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared/scripts/titlebar.js'), 'utf8');
+const titlebarScript = [
+  fs.readFileSync(path.join(root, 'shared/scripts/svg-icons.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/update-checker.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/welcome-splash.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/settings-dialog.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/shell-titlebar.js'), 'utf8')
+].join('\n');
 const shellCss = fs.readFileSync(path.join(root, 'shared/styles/shell.css'), 'utf8');
 const win11ThemeCss = fs.readFileSync(path.join(root, 'shared/styles/win11-theme.css'), 'utf8');
 

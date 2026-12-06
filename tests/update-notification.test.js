@@ -6,7 +6,10 @@ const { JSDOM } = require('jsdom');
 console.log('Running Update Notification & Background Release Checker Tests...');
 
 const root = path.resolve(__dirname, '..');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'titlebar.js'), 'utf8');
+const svgIconsScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'svg-icons.js'), 'utf8');
+const updateCheckerScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'update-checker.js'), 'utf8');
+const shellTitlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'shell-titlebar.js'), 'utf8');
+const titlebarScript = [svgIconsScript, updateCheckerScript, shellTitlebarScript].join('\n');
 const shellCss = fs.readFileSync(path.join(root, 'shared', 'styles', 'shell.css'), 'utf8');
 
 async function main() {
@@ -140,7 +143,41 @@ async function main() {
     console.log('PASS: Background release checker correctly queries GitHub and triggers sleek titlebar pill.');
   }
 
-  console.log('\nALL 4 UPDATE NOTIFICATION TESTS PASSED SUCCESSFULLY!');
+  // Test 5: Shell-Only Auto-Update Checker Guard
+  console.log('\n[5/5] Testing initAutoUpdateChecker Shell-Only Guard...');
+  {
+    const dialogDom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+      url: 'https://tauri.localhost/dialog.html',
+      runScripts: 'outside-only'
+    });
+    let dialogTimers = 0;
+    const origSetTimeout = dialogDom.window.setTimeout;
+    dialogDom.window.setTimeout = function(fn, delay) {
+      if (delay === 4000) dialogTimers++;
+      return origSetTimeout.call(dialogDom.window, fn, delay);
+    };
+    dialogDom.window.__DESKTOP_DIALOG_MODE__ = 'settings';
+    dialogDom.window.eval(svgIconsScript + '\n' + updateCheckerScript);
+    assert.strictEqual(dialogTimers, 0, 'initAutoUpdateChecker must NOT schedule 4s poll in dialog WebView');
+
+    const shellDom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+      url: 'https://tauri.localhost/shell.html',
+      runScripts: 'outside-only'
+    });
+    let shellTimers = 0;
+    const origShellTimeout = shellDom.window.setTimeout;
+    shellDom.window.setTimeout = function(fn, delay) {
+      if (delay === 4000) shellTimers++;
+      return 0;
+    };
+    shellDom.window.__DESKTOP_SHELL_ONLY__ = true;
+    shellDom.window.eval(svgIconsScript + '\n' + updateCheckerScript);
+    assert.strictEqual(shellTimers, 1, 'initAutoUpdateChecker MUST schedule 4s poll in shell WebView');
+    void origShellTimeout;
+    console.log('PASS: initAutoUpdateChecker only runs when __DESKTOP_SHELL_ONLY__ is true.');
+  }
+
+  console.log('\nALL 5 UPDATE NOTIFICATION TESTS PASSED SUCCESSFULLY!');
   delete window.Element.prototype.innerHTML;
   process.exit(0);
 }

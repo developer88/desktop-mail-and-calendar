@@ -423,7 +423,7 @@ fn spawn_account_webview<R: Runtime>(
                                 0
                             }
                         };
-                        apply_unread_count(&win_cmd, badge_count, None, None, None, None);
+                        apply_unread_count(&win_cmd, badge_count);
                     }
                 }
             } else {
@@ -460,7 +460,7 @@ fn spawn_account_webview<R: Runtime>(
                                     0
                                 }
                             };
-                            apply_unread_count(&win_cmd, badge_count, None, None, None, None);
+                            apply_unread_count(&win_cmd, badge_count);
                         }
                     }
                 }
@@ -834,14 +834,7 @@ mod commands {
                 let guard = state.0.lock().unwrap();
                 guard.show_unread_badge
             };
-            apply_unread_count(
-                &window,
-                if show_badge { total_unread } else { 0 },
-                None,
-                None,
-                None,
-                None,
-            );
+            apply_unread_count(&window, if show_badge { total_unread } else { 0 });
         }
 
         std::thread::spawn(move || {
@@ -887,14 +880,7 @@ mod commands {
         };
         broadcast_accounts_state(&app);
         if let Some(window) = app.get_window("main") {
-            apply_unread_count(
-                &window,
-                if enabled { total } else { 0 },
-                None,
-                None,
-                None,
-                None,
-            );
+            apply_unread_count(&window, if enabled { total } else { 0 });
         }
         Ok(())
     }
@@ -904,10 +890,6 @@ mod commands {
         app: AppHandle<R>,
         webview: tauri::Webview<R>,
         count: u32,
-        icon_rgba: Option<Vec<u8>>,
-        overlay_rgba: Option<Vec<u8>>,
-        width: Option<u32>,
-        height: Option<u32>,
     ) -> Result<(), String> {
         let acc_id = account_id_from_webview_label(webview.label())
             .unwrap_or("default")
@@ -924,13 +906,7 @@ mod commands {
         }
 
         if let Some(window) = app.get_window("main") {
-            if !show_badge {
-                apply_unread_count(&window, 0, None, None, None, None);
-            } else if total == count {
-                apply_unread_count(&window, total, icon_rgba, overlay_rgba, width, height);
-            } else {
-                apply_unread_count(&window, total, None, None, None, None);
-            }
+            apply_unread_count(&window, if show_badge { total } else { 0 });
         }
         Ok(())
     }
@@ -1265,14 +1241,7 @@ fn show_native_toast<R: Runtime>(
     }
 }
 
-fn apply_unread_count<R: Runtime>(
-    window: &tauri::Window<R>,
-    count: u32,
-    icon_rgba: Option<Vec<u8>>,
-    overlay_rgba: Option<Vec<u8>>,
-    width: Option<u32>,
-    height: Option<u32>,
-) {
+fn apply_unread_count<R: Runtime>(window: &tauri::Window<R>, count: u32) {
     let title = if count > 0 {
         format!("Desktop Mail ({})", count)
     } else {
@@ -1285,13 +1254,7 @@ fn apply_unread_count<R: Runtime>(
         let hwnd = hwnd_obj.0 as isize;
         unsafe {
             if count > 0 {
-                if let (Some(rgba), Some(w), Some(h)) = (icon_rgba, width, height) {
-                    let hicon =
-                        desktop_apps_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
-                    if hicon != 0 {
-                        desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
-                    }
-                } else if let Ok(img) =
+                if let Ok(img) =
                     tauri::image::Image::from_bytes(include_bytes!("../icons/512x512.png"))
                 {
                     let hicon = desktop_apps_core::icon::windows::render_mail_badged_hicon(
@@ -1303,29 +1266,12 @@ fn apply_unread_count<R: Runtime>(
                     }
                 }
 
-                if let Some(ol_rgba) = overlay_rgba {
-                    let ol_size = if ol_rgba.len() == (64 * 64 * 4) {
-                        64
-                    } else {
-                        32
-                    };
-                    let ol_hicon = desktop_apps_core::icon::windows::create_hicon_from_rgba(
-                        &ol_rgba, ol_size, ol_size,
+                let ol_hicon = desktop_apps_core::icon::windows::render_overlay_hicon(count);
+                if ol_hicon != 0 {
+                    let desc = format!("{} unread", count);
+                    desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
+                        hwnd, ol_hicon, &desc,
                     );
-                    if ol_hicon != 0 {
-                        let desc = format!("{} unread", count);
-                        desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
-                            hwnd, ol_hicon, &desc,
-                        );
-                    }
-                } else {
-                    let ol_hicon = desktop_apps_core::icon::windows::render_overlay_hicon(count);
-                    if ol_hicon != 0 {
-                        let desc = format!("{} unread", count);
-                        desktop_apps_core::icon::windows::set_taskbar_overlay_icon(
-                            hwnd, ol_hicon, &desc,
-                        );
-                    }
                 }
             } else {
                 desktop_apps_core::icon::windows::set_taskbar_overlay_icon(hwnd, 0, "");

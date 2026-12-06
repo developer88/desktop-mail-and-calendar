@@ -3,11 +3,12 @@ const path = require('path');
 const assert = require('assert');
 const { createMockDocument } = require('./mock-dom');
 
-console.log('Testing About dialog execution in titlebar.js under strict Trusted Types CSP...');
+console.log('Testing About dialog execution in svg-icons.js & settings-dialog.js under strict Trusted Types CSP...');
 
-const code = fs.readFileSync(path.join(__dirname, '../shared/scripts/titlebar.js'), 'utf8');
+const code = fs.readFileSync(path.join(__dirname, '../shared/scripts/svg-icons.js'), 'utf8');
+const settingsCode = fs.readFileSync(path.join(__dirname, '../shared/scripts/settings-dialog.js'), 'utf8');
 
-// Ensure no .innerHTML = is called on any SVG or DOM element inside titlebar.js
+// Ensure no .innerHTML = is called on any SVG or DOM element inside svg-icons.js or settings-dialog.js
 // By mocking document with our strict mock-dom that throws on innerHTML access
 function runAboutTest(appName, isCalendar) {
   console.log(`\nTesting ${appName}...`);
@@ -41,10 +42,12 @@ function runAboutTest(appName, isCalendar) {
 runAboutTest('Desktop Mail', false);
 runAboutTest('Desktop Calendar', true);
 
-// Test Buy Me a Coffee link configuration
-assert(code.includes('https://ko-fi.com/O5K12AQJGT'), 'titlebar.js must contain the Ko-fi link');
-assert(code.includes('https://storage.ko-fi.com/cdn/kofi4.png?v=6'), 'titlebar.js must contain the Ko-fi badge image URL');
-assert(code.includes('Buy Me a Coffee at ko-fi.com'), 'titlebar.js must contain the alt text for Ko-fi badge');
-console.log('PASS: Buy Me a Coffee link and badge configuration verified.');
+// Test Buy Me a Coffee link configuration (local asset, no external CDN)
+assert(settingsCode.includes('https://ko-fi.com/O5K12AQJGT'), 'settings-dialog.js must contain the Ko-fi link');
+assert(!settingsCode.includes('storage.ko-fi.com'), 'settings-dialog.js must NOT load Ko-fi badge from external CDN');
+assert(code.includes('KOFI_BADGE_DATA_URI'), 'svg-icons.js must bundle local KOFI_BADGE_DATA_URI');
+assert(settingsCode.includes('KOFI_BADGE_DATA_URI'), 'settings-dialog.js must use local KOFI_BADGE_DATA_URI');
+assert(settingsCode.includes('Buy Me a Coffee at ko-fi.com'), 'settings-dialog.js must contain the alt text for Ko-fi badge');
+console.log('PASS: Buy Me a Coffee link and local badge configuration verified.');
 
 console.log('\nALL ABOUT DIALOG TRUSTED TYPES TESTS PASSED!');

@@ -54,8 +54,10 @@ console.log(`\n[1/4] Verifying version synchronization (${expectedVersion}) acro
   assert.strictEqual(calTauriConf.version, expectedVersion, 'desktop-calendar/src-tauri/tauri.conf.json version mismatch');
   assert.strictEqual(calTauriConf.productName, 'Desktop Calendar');
 
-  const titlebarJs = fs.readFileSync(path.join(root, 'shared/scripts/titlebar.js'), 'utf8');
-  assert(titlebarJs.includes(`verNum.textContent = '${expectedVersion}'`), 'titlebar.js must display current version');
+  const updateCheckerJs = fs.readFileSync(path.join(root, 'shared/scripts/update-checker.js'), 'utf8');
+  assert(updateCheckerJs.includes(`const currentVer = '${expectedVersion}'`), 'update-checker.js must define current version');
+  const settingsDialogJs = fs.readFileSync(path.join(root, 'shared/scripts/settings-dialog.js'), 'utf8');
+  assert(settingsDialogJs.includes(`verNum.textContent = '${expectedVersion}'`), 'settings-dialog.js must display current version');
 
   console.log(`PASS: All workspace manifests synchronized to v${expectedVersion}.`);
 }

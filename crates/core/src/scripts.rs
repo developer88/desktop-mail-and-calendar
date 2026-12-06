@@ -12,7 +12,11 @@ pub const NOTIFICATION_BRIDGE_SCRIPT: &str =
 pub const ACCOUNT_OBSERVER_SCRIPT: &str =
     include_str!("../../../shared/scripts/account-observer.js");
 pub const CMD_BUS_SCRIPT: &str = include_str!("../../../shared/scripts/cmd-bus.js");
-pub const TITLEBAR_SCRIPT: &str = include_str!("../../../shared/scripts/titlebar.js");
+pub const SVG_ICONS_SCRIPT: &str = include_str!("../../../shared/scripts/svg-icons.js");
+pub const UPDATE_CHECKER_SCRIPT: &str = include_str!("../../../shared/scripts/update-checker.js");
+pub const SETTINGS_DIALOG_SCRIPT: &str = include_str!("../../../shared/scripts/settings-dialog.js");
+pub const WELCOME_SPLASH_SCRIPT: &str = include_str!("../../../shared/scripts/welcome-splash.js");
+pub const SHELL_TITLEBAR_SCRIPT: &str = include_str!("../../../shared/scripts/shell-titlebar.js");
 pub const MENU_SCRIPT: &str = include_str!("../../../shared/scripts/menu.js");
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
@@ -187,7 +191,9 @@ pub fn get_shell_bundle(app_kind: AppKind) -> String {
     }}
 
     {cmd_bus}
-    {titlebar}
+    {svg_icons}
+    {update_checker}
+    {shell_titlebar}
 }})();
 "#,
         app_kind_str = app_kind_str,
@@ -200,7 +206,9 @@ pub fn get_shell_bundle(app_kind: AppKind) -> String {
         accent = escaped_accent,
         shell = escaped_shell,
         cmd_bus = CMD_BUS_SCRIPT,
-        titlebar = TITLEBAR_SCRIPT,
+        svg_icons = SVG_ICONS_SCRIPT,
+        update_checker = UPDATE_CHECKER_SCRIPT,
+        shell_titlebar = SHELL_TITLEBAR_SCRIPT,
     )
 }
 
@@ -265,7 +273,10 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
     }}
 
     {cmd_bus}
-    {titlebar}
+    {svg_icons}
+    {update_checker}
+    {welcome_splash}
+    {settings_dialog}
 }})();
 "#,
         app_kind_str = app_kind_str,
@@ -281,7 +292,10 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
         shell = escaped_shell,
         theme = escaped_theme,
         cmd_bus = CMD_BUS_SCRIPT,
-        titlebar = TITLEBAR_SCRIPT,
+        svg_icons = SVG_ICONS_SCRIPT,
+        update_checker = UPDATE_CHECKER_SCRIPT,
+        welcome_splash = WELCOME_SPLASH_SCRIPT,
+        settings_dialog = SETTINGS_DIALOG_SCRIPT,
     )
 }
 
@@ -462,7 +476,11 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
 
     // Titlebar: Always provide native Windows 11 window controls (drag, minimize, maximize, close)
     {cmd_bus}
-    {titlebar}
+    {svg_icons}
+    {update_checker}
+    {welcome_splash}
+    {settings_dialog}
+    {shell_titlebar}
 
     // Interactive interceptors: only active within the main app
     if (!isAuthFlow()) {{
@@ -487,7 +505,11 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
         notif = NOTIFICATION_BRIDGE_SCRIPT,
         nav = NAVIGATION_INTERCEPTOR_SCRIPT,
         unread = unread_script,
-        titlebar = TITLEBAR_SCRIPT,
+        svg_icons = SVG_ICONS_SCRIPT,
+        update_checker = UPDATE_CHECKER_SCRIPT,
+        welcome_splash = WELCOME_SPLASH_SCRIPT,
+        settings_dialog = SETTINGS_DIALOG_SCRIPT,
+        shell_titlebar = SHELL_TITLEBAR_SCRIPT,
     )
 }
 
@@ -565,11 +587,44 @@ mod tests {
             assert!(shell.contains("__DESKTOP_SHELL_ONLY__ = true"));
             assert!(shell.contains("desktop-shell-theme"));
             assert!(shell.contains("__desktop_enqueue_cmd"));
+            assert!(shell.contains("__shellTitlebarLoaded"));
+            assert!(shell.contains("__updateCheckerLoaded"));
+            assert!(
+                !shell.contains("__settingsDialogLoaded"),
+                "Shell bundle must not include settings-dialog.js"
+            );
+            assert!(
+                !shell.contains("__welcomeSplashLoaded"),
+                "Shell bundle must not include welcome-splash.js"
+            );
+            assert!(
+                !shell.contains("toggleMenu"),
+                "Dead legacy toggleMenu must be removed"
+            );
+            assert!(
+                !shell.contains("createSubmenu"),
+                "Dead legacy createSubmenu must be removed"
+            );
 
             let dialog = get_dialog_bundle(kind, "settings", false);
             assert!(dialog.contains("__DESKTOP_DIALOG_MODE__ = \"settings\""));
             assert!(dialog.contains("desktop-theme"));
             assert!(dialog.contains("__desktop_enqueue_cmd"));
+            assert!(dialog.contains("__settingsDialogLoaded"));
+            assert!(dialog.contains("__welcomeSplashLoaded"));
+            assert!(dialog.contains("__updateCheckerLoaded"));
+            assert!(
+                !dialog.contains("__shellTitlebarLoaded"),
+                "Dialog bundle must not include shell-titlebar.js"
+            );
+            assert!(
+                !dialog.contains("__DESKTOP_SHELL_ONLY__ = true"),
+                "Dialog bundle must not set __DESKTOP_SHELL_ONLY__"
+            );
+            assert!(
+                !dialog.contains("storage.ko-fi.com"),
+                "Dialog bundle must not reference external Ko-fi CDN"
+            );
 
             let about_dialog = get_dialog_bundle(kind, "about", false);
             assert!(about_dialog.contains("__DESKTOP_DIALOG_MODE__ = \"about\""));

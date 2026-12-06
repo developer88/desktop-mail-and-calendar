@@ -9,33 +9,22 @@ const root = path.resolve(__dirname, '..');
 const unreadJs = fs.readFileSync(path.join(root, 'shared/scripts/unread-observer.js'), 'utf8');
 const calJs = fs.readFileSync(path.join(root, 'shared/scripts/calendar-date-observer.js'), 'utf8');
 
-// 1. Verify unread-observer BASE_ICON
-const mailMatch = unreadJs.match(/const BASE_ICON = 'data:image\/png;base64,([^']+)';/);
-assert(mailMatch, 'BASE_ICON must be defined in unread-observer.js');
-const mailBuf = Buffer.from(mailMatch[1], 'base64');
-assert.strictEqual(mailBuf.readUInt32BE(16), 512, 'Mail BASE_ICON width must be 512');
-assert.strictEqual(mailBuf.readUInt32BE(20), 512, 'Mail BASE_ICON height must be 512');
+// 1. Verify unread-observer delegates rendering to Rust (no embedded base64 or canvas IPC)
+assert(!unreadJs.includes('data:image/png;base64,'), 'unread-observer.js must NOT embed base64 PNGs');
+assert(!unreadJs.includes('getImageData'), 'unread-observer.js must NOT serialize ImageData over IPC');
+assert(unreadJs.includes("invoke('update_unread_badge'"), 'unread-observer.js must invoke update_unread_badge');
 
-// 2. Verify calendar-date-observer BASE_CALENDAR_ICON
-const calMatch = calJs.match(/const BASE_CALENDAR_ICON = 'data:image\/png;base64,([^']+)';/);
-assert(calMatch, 'BASE_CALENDAR_ICON must be defined in calendar-date-observer.js');
-const calBuf = Buffer.from(calMatch[1], 'base64');
-assert.strictEqual(calBuf.readUInt32BE(16), 512, 'Calendar BASE_CALENDAR_ICON width must be 512');
-assert.strictEqual(calBuf.readUInt32BE(20), 512, 'Calendar BASE_CALENDAR_ICON height must be 512');
+// 2. Verify calendar-date-observer delegates rendering to Rust (no embedded base64 or canvas IPC)
+assert(!calJs.includes('data:image/png;base64,'), 'calendar-date-observer.js must NOT embed base64 PNGs');
+assert(!calJs.includes('getImageData'), 'calendar-date-observer.js must NOT serialize ImageData over IPC');
+assert(calJs.includes("invoke('update_calendar_date_icon'"), 'calendar-date-observer.js must invoke update_calendar_date_icon');
 
-// 3. Verify text color is emerald green (#15803d) and NOT Google blue (#1a73e8)
-assert(calJs.includes('#15803d'), 'Calendar date observer must use emerald green #15803d');
-assert(!calJs.includes('#1a73e8'), 'Calendar date observer must NOT use Google Blue #1a73e8');
+// 3. Verify Rust core icon renderer uses emerald green (#15803d) and NOT Google blue (#1a73e8)
+const iconRs = fs.readFileSync(path.join(root, 'crates/core/src/icon.rs'), 'utf8');
+assert(iconRs.includes('#15803d'), 'Rust icon renderer must use emerald green #15803d');
+assert(!iconRs.includes('#1a73e8'), 'Rust icon renderer must NOT use Google Blue #1a73e8');
 
-// 4. Behavioral test: formatCountLabel (1-999, K, M) & extractUnreadCount in JSDOM
-const formatMatch = unreadJs.match(/function formatCountLabel\(count\)\s*\{[\s\S]*?\n  \}/);
-assert(formatMatch, 'formatCountLabel must exist in unread-observer.js');
-const formatCountLabel = new Function('count', `${formatMatch[0]}; return formatCountLabel(count);`);
-assert.strictEqual(formatCountLabel(1), '1');
-assert.strictEqual(formatCountLabel(999), '999');
-assert.strictEqual(formatCountLabel(1000), '1K');
-assert.strictEqual(formatCountLabel(25400), '25K');
-assert.strictEqual(formatCountLabel(1000000), '1M');
+// 4. Behavioral test: extractUnreadCount in JSDOM
 
 const extractMatch = unreadJs.match(/function extractUnreadCount\(\)\s*\{[\s\S]*?\n  \}/);
 assert(extractMatch, 'extractUnreadCount must exist in unread-observer.js');

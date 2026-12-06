@@ -20,7 +20,10 @@ const cmdBusScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'cmd-b
 const notifBridgeScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'notification-bridge.js'), 'utf8');
 const accountObserverScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'account-observer.js'), 'utf8');
 const unreadObserverScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'unread-observer.js'), 'utf8');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'titlebar.js'), 'utf8');
+const titlebarScript = [
+  fs.readFileSync(path.join(root, 'shared', 'scripts', 'svg-icons.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared', 'scripts', 'shell-titlebar.js'), 'utf8')
+].join('\n');
 
 function fromHex(hex) {
   const bytes = [];

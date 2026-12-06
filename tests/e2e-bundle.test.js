@@ -12,7 +12,13 @@ const win11ThemeCss = fs.readFileSync(path.join(root, 'shared/styles/win11-theme
 const navScript = fs.readFileSync(path.join(root, 'shared/scripts/navigation-interceptor.js'), 'utf8');
 const unreadScript = fs.readFileSync(path.join(root, 'shared/scripts/unread-observer.js'), 'utf8');
 const calDateScript = fs.readFileSync(path.join(root, 'shared/scripts/calendar-date-observer.js'), 'utf8');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared/scripts/titlebar.js'), 'utf8');
+const titlebarScript = [
+  fs.readFileSync(path.join(root, 'shared/scripts/svg-icons.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/update-checker.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/welcome-splash.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/settings-dialog.js'), 'utf8'),
+  fs.readFileSync(path.join(root, 'shared/scripts/shell-titlebar.js'), 'utf8')
+].join('\n');
 
 /**
  * Replicates crates/core/src/scripts.rs::get_injected_bundle(app_kind, is_first_run)
@@ -309,21 +315,15 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   maxBtn.click();
   assert(titleHistory.includes('__desktop_cmd__:maximize'), 'Clicking maximize must send __desktop_cmd__:maximize');
 
-  // 1e. Verify Hamburger Menu & Settings Modal (General -> Privacy -> About)
+  // 1e. Verify Hamburger Menu IPC & Settings Modal (General -> Privacy -> About)
   menuBtn.click();
-  const dropdown = document.getElementById('desktop-menu-dropdown');
-  assert(dropdown, 'Clicking menu button must open #desktop-menu-dropdown');
-  const menuItems = dropdown.querySelectorAll('.desktop-menu-item');
-  assert.strictEqual(menuItems.length, 4, 'Menu must have File, Edit, View, Window categories');
+  assert(ipcCalls.some((c) => c.cmd === 'show_app_menu'), 'Clicking menu button must invoke show_app_menu');
+  assert.strictEqual(document.getElementById('desktop-menu-dropdown'), null, 'Legacy single-webview #desktop-menu-dropdown must not exist');
 
-  // Click File -> Settings
-  menuItems[0].click();
-  const subItems = document.querySelectorAll('.desktop-submenu .desktop-menu-item');
-  assert(subItems.length >= 2, 'File submenu must have Settings and Exit');
-  subItems[0].click(); // Open Settings
+  window.__desktop_ui.openSettings();
 
   const settingsOverlay = document.getElementById('desktop-settings-overlay');
-  assert(settingsOverlay, 'Settings modal must open when clicking File -> Settings');
+  assert(settingsOverlay, 'Settings modal must open via __desktop_ui.openSettings()');
 
   // Check General tab toggles (Notifications, Taskbar Unread Badge, Open at login)
   const switches = settingsOverlay.querySelectorAll('.desktop-toggle-switch');
@@ -365,28 +365,24 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   assert.strictEqual(coffeeLink.getAttribute('target'), '_blank');
   const coffeeImg = coffeeLink.querySelector('img');
   assert(coffeeImg, 'Buy Me a Coffee link must contain image');
-  assert.strictEqual(coffeeImg.getAttribute('src'), 'https://storage.ko-fi.com/cdn/kofi4.png?v=6');
+  assert(coffeeImg.getAttribute('src').startsWith('data:image/svg+xml'), 'Ko-fi badge must use local SVG data URI');
   assert.strictEqual(coffeeImg.getAttribute('alt'), 'Buy Me a Coffee at ko-fi.com');
 
   // Close settings via Win11 Close button
   settingsOverlay.querySelector('.desktop-settings-close-btn').click();
   assert(!document.getElementById('desktop-settings-overlay'), 'Settings modal must close when clicking Close');
 
-  // 1f. Verify Unread Badge Observer extracted "42" from "Inbox (42)" and invoked Tauri IPC with 512x512 RGBA + 64x64 overlay
+  // 1f. Verify Unread Badge Observer extracted "42" from "Inbox (42)" and invoked lightweight Tauri IPC (Rust renders icon)
   const badgeCall = ipcCalls.find((c) => c.cmd === 'update_unread_badge' && c.args.count === 42);
   assert(badgeCall, 'Unread observer must invoke update_unread_badge with count=42');
-  assert.strictEqual(badgeCall.args.width, 512, 'Badged icon width must be 512');
-  assert.strictEqual(badgeCall.args.height, 512, 'Badged icon height must be 512');
-  assert.strictEqual(badgeCall.args.iconRgba.length, 512 * 512 * 4, 'iconRgba must be 512x512x4 bytes');
-  assert.strictEqual(badgeCall.args.overlayRgba.length, 64 * 64 * 4, 'overlayRgba must be 64x64x4 bytes');
-  assert(drawnTexts.some((t) => t.text === '42' && t.width === 512), 'Canvas must draw "42" on 512x512 icon');
+  assert.strictEqual(badgeCall.args.iconRgba, undefined, 'JS must not send iconRgba over IPC');
+  assert.strictEqual(badgeCall.args.overlayRgba, undefined, 'JS must not send overlayRgba over IPC');
 
-  // Test large unread count formatting (265K)
+  // Test large unread count extraction (265,432)
   document.title = 'Inbox (265,432) - user@gmail.com';
   window.dispatchEvent(new window.Event('focus'));
   const kBadgeCall = ipcCalls.find((c) => c.cmd === 'update_unread_badge' && c.args.count === 265432);
   assert(kBadgeCall, 'Unread observer must parse comma-formatted count 265,432');
-  assert(drawnTexts.some((t) => t.text === '265K' && t.width === 512), 'Canvas must format 265432 as "265K" matching Telegram style');
 
   // 1g. Verify Navigation Interceptor rewrites internal target="_blank" to "_self"
   //     EXCEPT standalone subview links (like Gmail "View entire message" view=lg)
@@ -473,18 +469,12 @@ console.log('\n[2/5] Testing Desktop Calendar full E2E lifecycle...');
   assert(calShellThemeEl && calShellThemeEl.textContent.includes('background: transparent !important'), 'Calendar titlebar in shell theme must be transparent');
   assert(calShellThemeEl.textContent.includes('backdrop-filter: none !important'), 'Calendar titlebar in shell theme must disable backdrop-filter blur');
 
-  // 2b. Verify live day-of-the-month icon rendering (512x512 in emerald green #15803d)
+  // 2b. Verify live day-of-the-month IPC reporting (Rust renders icon)
   const expectedDay = new Date().getDate();
   const calCall = ipcCalls.find((c) => c.cmd === 'update_calendar_date_icon');
   assert(calCall, 'Calendar date observer must invoke update_calendar_date_icon on startup');
   assert.strictEqual(calCall.args.day, expectedDay, `Calendar icon day must match current date (${expectedDay})`);
-  assert.strictEqual(calCall.args.width, 512, 'Calendar date icon width must be 512');
-  assert.strictEqual(calCall.args.height, 512, 'Calendar date icon height must be 512');
-  assert.strictEqual(calCall.args.iconRgba.length, 512 * 512 * 4, 'Calendar iconRgba must be 512x512x4 bytes');
-
-  const dayDraw = drawnTexts.find((t) => t.text === String(expectedDay) && t.width === 512);
-  assert(dayDraw, 'Canvas must render today\'s day number onto 512x512 calendar icon');
-  assert.strictEqual(dayDraw.fillStyle, '#15803d', 'Calendar date number must be rendered in emerald green #15803d');
+  assert.strictEqual(calCall.args.iconRgba, undefined, 'JS must not send Calendar iconRgba over IPC');
 
   // 2c. Verify Google Calendar DOM/toasts are NEVER auto-dismissed or hidden
   const errToast = document.getElementById('err-toast');
@@ -494,8 +484,8 @@ console.log('\n[2/5] Testing Desktop Calendar full E2E lifecycle...');
   // 2d. Verify About Desktop Calendar dialog renders cleanly
   const menuBtn = document.getElementById('desktop-caption-menu');
   menuBtn.click();
-  document.querySelectorAll('#desktop-menu-dropdown .desktop-menu-item')[0].click();
-  document.querySelectorAll('.desktop-submenu .desktop-menu-item')[0].click();
+  assert(ipcCalls.some((c) => c.cmd === 'show_app_menu'), 'Calendar menu button must invoke show_app_menu');
+  window.__desktop_ui.openSettings();
   const settingsOverlay = document.getElementById('desktop-settings-overlay');
   const navTabs = settingsOverlay.querySelectorAll('.desktop-settings-nav-item');
   navTabs[3].click(); // About
@@ -510,7 +500,7 @@ console.log('\n[2/5] Testing Desktop Calendar full E2E lifecycle...');
   assert.strictEqual(calCoffeeLink.getAttribute('target'), '_blank');
   const calCoffeeImg = calCoffeeLink.querySelector('img');
   assert(calCoffeeImg, 'Buy Me a Coffee link must contain image');
-  assert.strictEqual(calCoffeeImg.getAttribute('src'), 'https://storage.ko-fi.com/cdn/kofi4.png?v=6');
+  assert(calCoffeeImg.getAttribute('src').startsWith('data:image/svg+xml'), 'Calendar Ko-fi badge must use local SVG data URI');
   assert.strictEqual(calCoffeeImg.getAttribute('alt'), 'Buy Me a Coffee at ko-fi.com');
 
   // 2e. Verify Protocol & File Association registration in Settings

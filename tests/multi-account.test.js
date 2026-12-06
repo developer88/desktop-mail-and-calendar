@@ -6,12 +6,16 @@ const { JSDOM } = require('jsdom');
 console.log('Running Multi-Account UI & Observer Test Suite...\n');
 
 const root = path.resolve(__dirname, '..');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared/scripts/titlebar.js'), 'utf8');
+const svgIconsScript = fs.readFileSync(path.join(root, 'shared/scripts/svg-icons.js'), 'utf8');
+const updateCheckerScript = fs.readFileSync(path.join(root, 'shared/scripts/update-checker.js'), 'utf8');
+const settingsDialogScript = fs.readFileSync(path.join(root, 'shared/scripts/settings-dialog.js'), 'utf8');
+const shellTitlebarScript = fs.readFileSync(path.join(root, 'shared/scripts/shell-titlebar.js'), 'utf8');
+const titlebarScript = [svgIconsScript, updateCheckerScript, settingsDialogScript, shellTitlebarScript].join('\n');
 const accountObserverScript = fs.readFileSync(path.join(root, 'shared/scripts/account-observer.js'), 'utf8');
 const shellCss = fs.readFileSync(path.join(root, 'shared/styles/shell.css'), 'utf8');
 
 // 1. Trusted Types CSP check
-assert(!titlebarScript.includes('.innerHTML'), 'titlebar.js must never use .innerHTML');
+assert(!titlebarScript.includes('.innerHTML'), 'Split titlebar modules must never use .innerHTML');
 assert(!accountObserverScript.includes('.innerHTML'), 'account-observer.js must never use .innerHTML');
 assert(!accountObserverScript.includes('insertAdjacentHTML'), 'account-observer.js must never use insertAdjacentHTML');
 console.log('[1/4] PASS: Trusted Types CSP compliance verified.');

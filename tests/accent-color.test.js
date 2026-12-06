@@ -25,7 +25,10 @@ console.log('Running Windows 11 Personalization Accent Color Sync Test Suite...\
 const root = path.resolve(__dirname, '..');
 const shellCss = fs.readFileSync(path.join(root, 'shared', 'styles', 'shell.css'), 'utf8').replace(/\r\n/g, '\n');
 const win11ThemeCss = fs.readFileSync(path.join(root, 'shared', 'styles', 'win11-theme.css'), 'utf8').replace(/\r\n/g, '\n');
-const titlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'titlebar.js'), 'utf8');
+const svgIconsScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'svg-icons.js'), 'utf8');
+const settingsDialogScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'settings-dialog.js'), 'utf8');
+const shellTitlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'shell-titlebar.js'), 'utf8');
+const titlebarScript = [svgIconsScript, settingsDialogScript, shellTitlebarScript].join('\n');
 const coreThemeRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'theme.rs'), 'utf8');
 const coreScriptsRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'scripts.rs'), 'utf8');
 const calLibRs = fs.readFileSync(path.join(root, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
@@ -136,8 +139,8 @@ console.log('PASS: Settings toggle logic and SVG palette icon verified with zero
 // =========================================================================
 console.log('\n[5/5] Verifying dynamic runtime accent color switching API...');
 
-assert(titlebarScript.includes("getAccentColor: function()"), 'window.__desktop_ui must expose getAccentColor');
-assert(titlebarScript.includes("applyAccentColor: function(color)"), 'window.__desktop_ui must expose applyAccentColor');
+assert(titlebarScript.includes("window.__desktop_ui.getAccentColor = function()"), 'window.__desktop_ui must expose getAccentColor');
+assert(titlebarScript.includes("window.__desktop_ui.applyAccentColor = applyAccentColor"), 'window.__desktop_ui must expose applyAccentColor');
 assert(titlebarScript.includes("--win11-wrapper-accent:"), 'applyAccentColor must update CSS variable --win11-wrapper-accent');
 
 console.log('PASS: Dynamic runtime accent color switching API verified.');
