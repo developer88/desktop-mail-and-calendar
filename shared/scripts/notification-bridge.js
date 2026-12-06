@@ -30,41 +30,19 @@
     }
   }
 
-  // Queue to serialize rapid notifications and avoid document.title collisions
-  const dispatchQueue = [];
-  let isDispatching = false;
-
-  function processDispatchQueue() {
-    if (dispatchQueue.length === 0) {
-      isDispatching = false;
+  function sendDesktopCmd(cmd, holdMs) {
+    if (typeof window !== 'undefined' && typeof window.__desktop_enqueue_cmd === 'function') {
+      window.__desktop_enqueue_cmd(cmd, holdMs);
       return;
     }
-    isDispatching = true;
-    const item = dispatchQueue.shift();
-
-    try {
-      const jsonStr = JSON.stringify(item);
-      const encoder = new TextEncoder();
-      const bytes = encoder.encode(jsonStr);
-      let hex = '';
-      for (let i = 0; i < bytes.length; i++) {
-        hex += bytes[i].toString(16).padStart(2, '0');
+    const hadCmdPrefix = document.title.startsWith('__desktop_cmd__:');
+    const prevTitle = hadCmdPrefix ? null : document.title;
+    document.title = '__desktop_cmd__:' + cmd;
+    setTimeout(() => {
+      if (prevTitle !== null && document.title.startsWith('__desktop_cmd__:')) {
+        document.title = prevTitle;
       }
-
-      const prevTitle = document.title.startsWith('__desktop_cmd__:') ? '' : document.title;
-      document.title = '__desktop_cmd__:notify:' + hex;
-
-      // Give WebView2 adequate time (60ms) to deliver document.title change to host
-      setTimeout(() => {
-        if (prevTitle && document.title.startsWith('__desktop_cmd__:')) {
-          document.title = prevTitle;
-        }
-        setTimeout(processDispatchQueue, 20);
-      }, 60);
-    } catch (err) {
-      console.warn('[NotificationBridge] Failed to encode notification:', err);
-      setTimeout(processDispatchQueue, 40);
-    }
+    }, typeof holdMs === 'number' ? holdMs : 60);
   }
 
   // Regular expression to detect video conference URLs across major providers:
@@ -146,12 +124,20 @@
     if (!isNotificationsAllowed()) return;
     window.__desktop_last_notif_time = Date.now();
 
-    // Dispatch through the queue-managed document.title bridge so the Rust host
+    // Dispatch through the shared queue-managed document.title bridge so the Rust host
     // renders a styled Windows 11 ToastGeneric notification with appLogoOverride,
     // proper AUMID header icon, and click-to-focus activation.
-    dispatchQueue.push(payload);
-    if (!isDispatching) {
-      processDispatchQueue();
+    try {
+      const jsonStr = JSON.stringify(payload);
+      const encoder = new TextEncoder();
+      const bytes = encoder.encode(jsonStr);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      sendDesktopCmd('notify:' + hex, 60);
+    } catch (err) {
+      console.warn('[NotificationBridge] Failed to encode notification:', err);
     }
   }
 

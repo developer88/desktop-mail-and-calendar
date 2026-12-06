@@ -167,6 +167,10 @@
         return;
       }
     }
+    if (typeof window !== 'undefined' && typeof window.__desktop_enqueue_cmd === 'function') {
+      window.__desktop_enqueue_cmd(action, 40);
+      return;
+    }
     if (!document.title.startsWith('__desktop_cmd__:')) {
       lastNonCmdTitle = document.title;
     }
@@ -2130,6 +2134,14 @@
     }
   });
 
+  let titlebarMountInterval = null;
+  function stopTitlebarMountInterval() {
+    if (titlebarMountInterval !== null) {
+      clearInterval(titlebarMountInterval);
+      titlebarMountInterval = null;
+    }
+  }
+
   function createTitlebar() {
     if (window.__DESKTOP_DIALOG_MODE__) {
       if (!document.body) {
@@ -2146,6 +2158,9 @@
           openSettingsDialog('general');
         }
       }
+      if (document.getElementById('desktop-settings-overlay') || document.getElementById('desktop-splash-overlay')) {
+        stopTitlebarMountInterval();
+      }
       return;
     }
     if (!window.__DESKTOP_SHELL_ONLY__) {
@@ -2153,6 +2168,7 @@
     }
     if (document.getElementById('desktop-custom-titlebar')) {
       updateAdaptiveTheme();
+      stopTitlebarMountInterval();
       return;
     }
 
@@ -2268,6 +2284,7 @@
     const root = document.documentElement || document.body;
     if (root) {
       root.appendChild(titlebar);
+      stopTitlebarMountInterval();
     }
     updateAdaptiveTheme();
     renderTitlebarAccountStack();
@@ -2340,7 +2357,10 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', createTitlebar);
   }
-  setInterval(createTitlebar, 1500);
+  if (!document.getElementById('desktop-custom-titlebar') &&
+      !(window.__DESKTOP_DIALOG_MODE__ && (document.getElementById('desktop-settings-overlay') || document.getElementById('desktop-splash-overlay')))) {
+    titlebarMountInterval = setInterval(createTitlebar, 1500);
+  }
 
   // Initialize background update checker
   initAutoUpdateChecker();

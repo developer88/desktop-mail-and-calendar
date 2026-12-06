@@ -107,21 +107,83 @@
 
     try {
       const hex = toHex(sig);
-      const prevTitle = document.title.startsWith('__desktop_cmd__:') ? '' : document.title;
-      document.title = '__desktop_cmd__:profile:' + hex;
-      setTimeout(() => {
-        if (prevTitle && document.title.startsWith('__desktop_cmd__:')) {
-          document.title = prevTitle;
-        }
-      }, 40);
+      if (typeof window !== 'undefined' && typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('profile:' + hex, 40);
+      } else {
+        const prevTitle = document.title.startsWith('__desktop_cmd__:') ? '' : document.title;
+        document.title = '__desktop_cmd__:profile:' + hex;
+        setTimeout(() => {
+          if (prevTitle && document.title.startsWith('__desktop_cmd__:')) {
+            document.title = prevTitle;
+          }
+        }, 40);
+      }
     } catch (_) {}
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(reportIfChanged, 500));
-  } else {
+  let debounceTimer = null;
+  function scheduleReport() {
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+    }
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      reportIfChanged();
+    }, 300);
+  }
+
+  let headerObserver = null;
+  let observedTarget = null;
+  let titleObserver = null;
+
+  function attachObservers() {
+    try {
+      const headerEl = document.querySelector('header, [role="banner"]');
+      const nextTarget = headerEl || document.body;
+
+      if (nextTarget && nextTarget !== observedTarget) {
+        if (headerObserver) {
+          headerObserver.disconnect();
+        }
+        observedTarget = nextTarget;
+        headerObserver = new MutationObserver(() => {
+          // If we were temporarily observing document.body until header/banner appeared, narrow down now
+          if (observedTarget === document.body) {
+            const appeared = document.querySelector('header, [role="banner"]');
+            if (appeared) {
+              attachObservers();
+            }
+          }
+          scheduleReport();
+        });
+        headerObserver.observe(nextTarget, headerEl
+          ? { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'title', 'src', 'href'] }
+          : { childList: true, subtree: true });
+      }
+
+      const titleEl = document.querySelector('title');
+      if (titleEl && !titleObserver) {
+        titleObserver = new MutationObserver(() => {
+          if (!document.title.startsWith('__desktop_cmd__:')) {
+            scheduleReport();
+          }
+        });
+        titleObserver.observe(titleEl, { childList: true, characterData: true, subtree: true });
+      }
+    } catch (_) {}
+  }
+
+  function init() {
+    attachObservers();
     setTimeout(reportIfChanged, 500);
   }
 
-  setInterval(reportIfChanged, 3000);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.addEventListener('focus', scheduleReport);
+  document.addEventListener('visibilitychange', scheduleReport);
 })();
