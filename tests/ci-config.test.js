@@ -1,0 +1,61 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+
+console.log('Running Local CI Configuration & Test Coverage Verification...');
+
+// 1. Verify scripts/ci.sh uses LF line endings (no CRLF that breaks WSL bash)
+const ciShPath = path.join(ROOT, 'scripts', 'ci.sh');
+const ciSh = fs.readFileSync(ciShPath, 'utf8');
+assert.strictEqual(
+  ciSh.includes('\r\n'),
+  false,
+  'scripts/ci.sh must use LF line endings (no CRLF) for WSL bash compatibility'
+);
+
+// 2. Verify scripts/ci.sh includes required lint, audit, and test steps
+const requiredCiChecks = [
+  'cargo fmt --all -- --check',
+  'cargo clippy --package desktop-apps-core --all-targets -- -D warnings',
+  'cargo clippy --target x86_64-pc-windows-msvc --workspace --all-targets -- -D warnings',
+  'cargo audit',
+  'npm audit',
+  'cargo test --package desktop-apps-core',
+  'npm run test:ui',
+  'npm run test:e2e',
+];
+
+for (const check of requiredCiChecks) {
+  assert.ok(
+    ciSh.includes(check),
+    `scripts/ci.sh must include "${check}"`
+  );
+}
+console.log('PASS: scripts/ci.sh includes fmt, clippy, cargo audit, npm audit, and all test suites.');
+
+// 3. Verify package.json scripts exist and cover all tests/*.test.js files
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+assert.ok(pkg.scripts.fmt, 'package.json must define "fmt" script');
+assert.ok(pkg.scripts.clippy, 'package.json must define "clippy" script');
+assert.ok(pkg.scripts.lint, 'package.json must define "lint" script');
+assert.ok(pkg.scripts['audit:cargo'], 'package.json must define "audit:cargo" script');
+assert.ok(pkg.scripts['audit:npm'], 'package.json must define "audit:npm" script');
+assert.ok(pkg.scripts.audit, 'package.json must define "audit" script');
+
+const combinedTestScripts = `${pkg.scripts['test:ui']} ${pkg.scripts['test:e2e']}`;
+const testFiles = fs
+  .readdirSync(path.join(ROOT, 'tests'))
+  .filter((name) => name.endsWith('.test.js'))
+  .sort();
+
+assert.ok(testFiles.length > 0, 'Expected at least one *.test.js file in tests/');
+
+for (const file of testFiles) {
+  assert.ok(
+    combinedTestScripts.includes(`tests/${file}`),
+    `Test file tests/${file} is not registered in package.json test:ui or test:e2e`
+  );
+}
+console.log(`PASS: All ${testFiles.length} test suites in tests/ are wired into package.json and local CI.`);
