@@ -1,5 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=../../shared/scripts/titlebar.js");
+    println!("cargo:rerun-if-changed=../../shared/scripts/cmd-bus.js");
     println!("cargo:rerun-if-changed=../../shared/scripts/unread-observer.js");
     println!("cargo:rerun-if-changed=../../shared/scripts/calendar-date-observer.js");
     println!("cargo:rerun-if-changed=../../shared/scripts/navigation-interceptor.js");

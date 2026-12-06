@@ -182,14 +182,18 @@
 
     // Fast, CSP-proof title command trigger for Rust backend
     try {
-      const prevTitle = document.title;
-      if (!prevTitle.startsWith('__desktop_cmd__:')) {
-        document.title = '__desktop_cmd__:unread:' + count;
-        setTimeout(() => {
-          if (document.title.startsWith('__desktop_cmd__:')) {
-            document.title = prevTitle;
-          }
-        }, 40);
+      if (typeof window !== 'undefined' && typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('unread:' + count, 40);
+      } else {
+        const prevTitle = document.title;
+        if (!prevTitle.startsWith('__desktop_cmd__:')) {
+          document.title = '__desktop_cmd__:unread:' + count;
+          setTimeout(() => {
+            if (document.title.startsWith('__desktop_cmd__:')) {
+              document.title = prevTitle;
+            }
+          }, 40);
+        }
       }
     } catch (_) {}
 

@@ -11,6 +11,7 @@ pub const NOTIFICATION_BRIDGE_SCRIPT: &str =
     include_str!("../../../shared/scripts/notification-bridge.js");
 pub const ACCOUNT_OBSERVER_SCRIPT: &str =
     include_str!("../../../shared/scripts/account-observer.js");
+pub const CMD_BUS_SCRIPT: &str = include_str!("../../../shared/scripts/cmd-bus.js");
 pub const TITLEBAR_SCRIPT: &str = include_str!("../../../shared/scripts/titlebar.js");
 pub const MENU_SCRIPT: &str = include_str!("../../../shared/scripts/menu.js");
 
@@ -114,6 +115,7 @@ pub fn get_content_bundle(app_kind: AppKind) -> String {
     }}
 
     if (!isAuthFlow()) {{
+        {cmd_bus}
         {notif}
         {nav}
         {observer}
@@ -123,6 +125,7 @@ pub fn get_content_bundle(app_kind: AppKind) -> String {
 "#,
         app_kind_str = app_kind_str,
         primary_host = primary_host,
+        cmd_bus = CMD_BUS_SCRIPT,
         notif = NOTIFICATION_BRIDGE_SCRIPT,
         nav = NAVIGATION_INTERCEPTOR_SCRIPT,
         observer = observer_script,
@@ -183,6 +186,7 @@ pub fn get_shell_bundle(app_kind: AppKind) -> String {
         document.addEventListener('DOMContentLoaded', applyShellOnlyStyles);
     }}
 
+    {cmd_bus}
     {titlebar}
 }})();
 "#,
@@ -195,6 +199,7 @@ pub fn get_shell_bundle(app_kind: AppKind) -> String {
         accent_a = accent.a,
         accent = escaped_accent,
         shell = escaped_shell,
+        cmd_bus = CMD_BUS_SCRIPT,
         titlebar = TITLEBAR_SCRIPT,
     )
 }
@@ -259,6 +264,7 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
         document.addEventListener('DOMContentLoaded', applyDialogStyles);
     }}
 
+    {cmd_bus}
     {titlebar}
 }})();
 "#,
@@ -274,6 +280,7 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
         accent = escaped_accent,
         shell = escaped_shell,
         theme = escaped_theme,
+        cmd_bus = CMD_BUS_SCRIPT,
         titlebar = TITLEBAR_SCRIPT,
     )
 }
@@ -454,6 +461,7 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
     }}
 
     // Titlebar: Always provide native Windows 11 window controls (drag, minimize, maximize, close)
+    {cmd_bus}
     {titlebar}
 
     // Interactive interceptors: only active within the main app
@@ -475,6 +483,7 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
         accent = escaped_accent,
         shell = escaped_shell,
         theme = escaped_theme,
+        cmd_bus = CMD_BUS_SCRIPT,
         notif = NOTIFICATION_BRIDGE_SCRIPT,
         nav = NAVIGATION_INTERCEPTOR_SCRIPT,
         unread = unread_script,
@@ -547,14 +556,20 @@ mod tests {
                 content.contains("initNavigationInterceptor"),
                 "Content bundle must include navigation interceptor"
             );
+            assert!(
+                content.contains("__desktop_enqueue_cmd"),
+                "Content bundle must include shared command bus"
+            );
 
             let shell = get_shell_bundle(kind);
             assert!(shell.contains("__DESKTOP_SHELL_ONLY__ = true"));
             assert!(shell.contains("desktop-shell-theme"));
+            assert!(shell.contains("__desktop_enqueue_cmd"));
 
             let dialog = get_dialog_bundle(kind, "settings", false);
             assert!(dialog.contains("__DESKTOP_DIALOG_MODE__ = \"settings\""));
             assert!(dialog.contains("desktop-theme"));
+            assert!(dialog.contains("__desktop_enqueue_cmd"));
 
             let about_dialog = get_dialog_bundle(kind, "about", false);
             assert!(about_dialog.contains("__DESKTOP_DIALOG_MODE__ = \"about\""));
