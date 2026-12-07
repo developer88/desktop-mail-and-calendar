@@ -356,6 +356,14 @@ Section "Install"
   WriteRegDWORD HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "NoRepair" 1
 
   ${protocolRegistration}
+
+  ; Relaunch app automatically when invoked by the background auto-updater (/S /RELAUNCH)
+  \${GetParameters} \$R0
+  ClearErrors
+  \${GetOptions} \$R0 "/RELAUNCH" \$R1
+  \${IfNot} \${Errors}
+    Exec '"$INSTDIR\\${config.binaryName}"'
+  \${EndIf}
 SectionEnd
 
 Section "Uninstall"

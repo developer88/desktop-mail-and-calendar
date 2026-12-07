@@ -9,7 +9,8 @@ const root = path.resolve(__dirname, '..');
 const svgIconsScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'svg-icons.js'), 'utf8');
 const updateCheckerScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'update-checker.js'), 'utf8');
 const shellTitlebarScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'shell-titlebar.js'), 'utf8');
-const titlebarScript = [svgIconsScript, updateCheckerScript, shellTitlebarScript].join('\n');
+const settingsDialogScript = fs.readFileSync(path.join(root, 'shared', 'scripts', 'settings-dialog.js'), 'utf8');
+const titlebarScript = [svgIconsScript, updateCheckerScript, shellTitlebarScript, settingsDialogScript].join('\n');
 const shellCss = fs.readFileSync(path.join(root, 'shared', 'styles', 'shell.css'), 'utf8');
 
 async function main() {
@@ -144,7 +145,7 @@ async function main() {
   }
 
   // Test 5: Shell-Only Auto-Update Checker Guard
-  console.log('\n[5/5] Testing initAutoUpdateChecker Shell-Only Guard...');
+  console.log('\n[5/9] Testing initAutoUpdateChecker Shell-Only Guard...');
   {
     const dialogDom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
       url: 'https://tauri.localhost/dialog.html',
@@ -177,7 +178,114 @@ async function main() {
     console.log('PASS: initAutoUpdateChecker only runs when __DESKTOP_SHELL_ONLY__ is true.');
   }
 
-  console.log('\nALL 5 UPDATE NOTIFICATION TESTS PASSED SUCCESSFULLY!');
+  // Test 6: Tauri Auto-Updater Downloading State
+  console.log('\n[6/9] Testing Tauri Auto-Updater Downloading State...');
+  {
+    const invokedCalls = [];
+    window.__TAURI__ = {
+      core: {
+        invoke: function(cmd, args) {
+          invokedCalls.push({ cmd, args });
+          return Promise.resolve({});
+        }
+      }
+    };
+
+    window.__desktop_ui.setUpdateState({
+      status: 'downloading',
+      currentVersion: '0.6.0',
+      availableVersion: '0.9.1',
+      availableTag: 'v0.9.1',
+      releaseUrl: 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.9.1'
+    });
+
+    window.__desktop_ui.openSettings('about');
+    const banner = document.getElementById('desktop-settings-update-banner');
+    assert.strictEqual(banner, null, 'Update ready banner must NOT appear while still downloading');
+    const aboutBtn = document.querySelector('.desktop-update-btn');
+    assert(aboutBtn, 'About update button must exist');
+    assert.strictEqual(aboutBtn.disabled, true, 'About update button must be disabled while downloading');
+    assert(aboutBtn.textContent.includes('Downloading v0.9.1'), 'About button must show downloading progress');
+    window.__desktop_ui.closeSettings();
+    console.log('PASS: Downloading state shows progress and withholds Restart to update pill.');
+  }
+
+  // Test 7: Titlebar Update Pill & About Button Trigger Restart to Update
+  console.log('\n[7/9] Testing Titlebar Update Pill & About Button Restart to Update...');
+  {
+    const invokedCalls = [];
+    window.__TAURI__ = {
+      core: {
+        invoke: function(cmd, args) {
+          invokedCalls.push({ cmd, args });
+          return Promise.resolve({});
+        }
+      }
+    };
+
+    window.__desktop_ui.setUpdateState({
+      status: 'ready',
+      currentVersion: '0.6.0',
+      availableVersion: '0.9.1',
+      availableTag: 'v0.9.1',
+      releaseUrl: 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.9.1',
+      installerPath: 'C:/Users/test/AppData/Local/com.andrey.desktop-calendar/updates/desktop-calendar-setup-v0.9.1.exe'
+    });
+
+    const pill = document.getElementById('desktop-caption-update-pill');
+    assert.strictEqual(pill.style.display, 'inline-flex', 'Titlebar update pill must be visible when ready');
+    assert.strictEqual(pill.title, 'Restart to update (v0.9.1)', 'Pill title must indicate restart to update');
+    pill.click();
+    assert.strictEqual(
+      invokedCalls.filter(c => c.cmd === 'restart_to_update').length,
+      1,
+      'Clicking titlebar update pill in ready state must directly invoke restart_to_update'
+    );
+
+    window.__desktop_ui.openSettings('about');
+    const banner = document.getElementById('desktop-settings-update-banner');
+    assert.strictEqual(banner, null, 'No extra Settings banner should be added; the titlebar pill is the update badge');
+
+    const aboutBtn = document.querySelector('.desktop-update-btn');
+    assert(aboutBtn && aboutBtn.textContent === 'Restart to update (v0.9.1)', 'About button must say "Restart to update (v0.9.1)"');
+    aboutBtn.click();
+    assert.strictEqual(
+      invokedCalls.filter(c => c.cmd === 'restart_to_update').length,
+      2,
+      'Clicking About "Restart to update" button must invoke restart_to_update'
+    );
+
+    window.__desktop_ui.closeSettings();
+    console.log('PASS: Titlebar pill and About button both trigger restart_to_update cleanly.');
+  }
+
+  // Test 8: README.md & LICENSE Cover Installer Legal & Privacy Terms
+  console.log('\n[8/9] Testing README.md & LICENSE Coverage of Installer Disclaimer...');
+  {
+    const licenseText = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+    const readmeText = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+
+    for (const [label, text] of [['LICENSE', licenseText], ['README.md', readmeText]]) {
+      assert(text.includes('MIT'), `${label} must include MIT License`);
+      assert(text.toLowerCase().includes('no affiliation'), `${label} must state No Affiliation with Google`);
+      assert(text.toLowerCase().includes('zero telemetry'), `${label} must state Zero Telemetry`);
+      assert(text.includes('WITHOUT WARRANTY OF ANY KIND'), `${label} must include Limitation of Liability`);
+      assert(text.toLowerCase().includes('independent'), `${label} must state Independent Third-Party Wrapper`);
+    }
+    console.log('PASS: LICENSE and README.md both cover all installer legal, privacy, and liability terms.');
+  }
+
+  // Test 9: Silent Auto-Update (/S /RELAUNCH) Configuration
+  console.log('\n[9/9] Testing Silent Auto-Update (/S /RELAUNCH) Configuration...');
+  {
+    const updaterRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'updater.rs'), 'utf8');
+    const buildInstallersJs = fs.readFileSync(path.join(root, 'scripts', 'build-installers.js'), 'utf8');
+    assert(updaterRs.includes('"/S"') && updaterRs.includes('"/RELAUNCH"'), 'updater.rs must pass /S and /RELAUNCH to staged installer');
+    assert(buildInstallersJs.includes('/RELAUNCH') && buildInstallersJs.includes('GetOptions'), 'NSIS installer must handle /RELAUNCH to relaunch after silent update');
+    console.log('PASS: Silent update (/S /RELAUNCH) verified in both Rust updater and NSIS installer.');
+  }
+
+  console.log('\nALL 9 UPDATE NOTIFICATION & AUTO-UPDATER TESTS PASSED SUCCESSFULLY!');
   delete window.Element.prototype.innerHTML;
   process.exit(0);
 }
