@@ -51,19 +51,26 @@ console.log('PASS: Capabilities are tightly scoped and isolated from accounts.go
 
 // 2. No unescaped window.location.href eval interpolation & validated open_external_url
 console.log('[2/3] Verifying Rust IPC command hardening...');
+{
+  const hostRs = readText('crates/core/src/host.rs');
+  assert(
+    !hostRs.includes("window.location.href = '{}'"),
+    'core host.rs must not interpolate target_url into wv.eval()'
+  );
+  assert(
+    hostRs.includes('crate::validate_external_url(&url)'),
+    'open_external_url must validate URLs with validate_external_url'
+  );
+  assert(
+    hostRs.includes('crate::toast::resolve_notification_meeting_url'),
+    'notify handler must validate payload.meeting_url via resolve_notification_meeting_url'
+  );
+}
 for (const app of ['desktop-mail', 'desktop-calendar']) {
   const libRs = readText(`apps/${app}/src-tauri/src/lib.rs`);
   assert(
-    !libRs.includes("window.location.href = '{}'"),
-    `${app} lib.rs must not interpolate target_url into wv.eval()`
-  );
-  assert(
-    libRs.includes('desktop_apps_core::validate_external_url(&url)'),
-    `${app} open_external_url must validate URLs with validate_external_url`
-  );
-  assert(
-    libRs.includes('desktop_apps_core::toast::resolve_notification_meeting_url'),
-    `${app} notify handler must validate payload.meeting_url via resolve_notification_meeting_url`
+    libRs.includes('run_desktop_app'),
+    `${app} lib.rs must delegate to shared run_desktop_app`
   );
 }
 console.log('PASS: Rust IPC commands and eval sites are hardened.');

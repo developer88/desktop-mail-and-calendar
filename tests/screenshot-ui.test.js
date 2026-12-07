@@ -890,15 +890,15 @@ async function main() {
   const menuMatch = menuDomOut.match(/data-menu-h="(\d+)"/);
   assert(menuMatch, 'Headless browser must compute data-menu-h');
   const menuH = parseInt(menuMatch[1], 10);
-  // Extract inner_size(268.0, H) from desktop-mail and desktop-calendar to ensure exact pixel fit
-  for (const appName of ['desktop-mail', 'desktop-calendar']) {
-    const libSrc = fs.readFileSync(path.join(root, 'apps', appName, 'src-tauri', 'src', 'lib.rs'), 'utf8');
-    const sizeMatch = libSrc.match(/WebviewWindowBuilder::new\(app,\s*"menu"[\s\S]*?\.inner_size\(268\.0,\s*([0-9.]+)\)/);
-    assert(sizeMatch, `${appName} must configure inner_size(268.0, ...) on menu window`);
+  // Extract inner_size(268.0, H) from shared core host to ensure exact pixel fit
+  {
+    const hostSrc = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
+    const sizeMatch = hostSrc.match(/WebviewWindowBuilder::new\(app,\s*"menu"[\s\S]*?\.inner_size\(268\.0,\s*([0-9.]+)\)/);
+    assert(sizeMatch, 'core host.rs must configure inner_size(268.0, ...) on menu window');
     const configuredH = parseFloat(sizeMatch[1]);
     assert(
       Math.abs(configuredH - menuH) <= 4,
-      `${appName} floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
+      `floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
     );
   }
 

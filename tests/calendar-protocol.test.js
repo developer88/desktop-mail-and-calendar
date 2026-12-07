@@ -11,6 +11,7 @@ const installerScript = fs.readFileSync(path.join(root, 'scripts', 'build-instal
 const coreProtocolRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'protocol.rs'), 'utf8');
 const coreNavRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'navigation.rs'), 'utf8');
 const calLibRs = fs.readFileSync(path.join(root, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs'), 'utf8');
+const coreHostRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
 
 // ============================================================================
 // 1. Verify Rust Core Protocol & Navigation Registration
@@ -32,11 +33,13 @@ console.log('PASS: Core Rust protocol and navigation implementation verified.');
 // 2. Verify Desktop Calendar Tauri Handlers & Startup Routing
 // ============================================================================
 console.log('\n[2/4] Verifying Desktop Calendar Tauri command integration...');
-assert(calLibRs.includes('handle_calendar_url'), 'Calendar lib.rs must provide handle_calendar_url command');
-assert(calLibRs.includes('register_calendar_protocols'), 'Calendar lib.rs must provide register_calendar_protocols command');
-assert(calLibRs.includes('register_calendar_protocol_handlers(None)'), 'Calendar setup must call register_calendar_protocol_handlers');
-assert(calLibRs.includes('resolve_calendar_target_url'), 'Calendar startup must resolve calendar target url from args');
-assert(calLibRs.includes('register_app_protocols'), 'Calendar must handle register_app_protocols command from UI');
+assert(calLibRs.includes('DesktopAppConfig::for_calendar'), 'Calendar lib.rs must use DesktopAppConfig::for_calendar');
+assert(calLibRs.includes('run_desktop_app'), 'Calendar lib.rs must delegate to run_desktop_app');
+assert(coreHostRs.includes('handle_calendar_url'), 'Core host.rs must provide handle_calendar_url command');
+assert(coreHostRs.includes('register_calendar_protocols'), 'Core host.rs must provide register_calendar_protocols command');
+assert(coreHostRs.includes('register_calendar_protocol_handlers(None)'), 'Core host.rs setup must call register_calendar_protocol_handlers');
+assert(coreHostRs.includes('resolve_launch_target_from_args'), 'Core host.rs startup must resolve target url from args');
+assert(coreHostRs.includes('register_app_protocols'), 'Core host.rs must handle register_app_protocols command from UI');
 console.log('PASS: Desktop Calendar Tauri commands and lifecycle registration verified.');
 
 // ============================================================================

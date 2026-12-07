@@ -123,10 +123,10 @@ fn unfold_ics(content: &str) -> Vec<String> {
     let mut unfolded: Vec<String> = Vec::new();
     for line in content.lines() {
         let trimmed_line = line.trim_end_matches('\r');
-        if (trimmed_line.starts_with(' ') || trimmed_line.starts_with('\t')) && !unfolded.is_empty()
-        {
-            let last = unfolded.last_mut().unwrap();
-            last.push_str(&trimmed_line[1..]);
+        if trimmed_line.starts_with(' ') || trimmed_line.starts_with('\t') {
+            if let Some(last) = unfolded.last_mut() {
+                last.push_str(&trimmed_line[1..]);
+            }
         } else if !trimmed_line.trim().is_empty() {
             unfolded.push(trimmed_line.to_string());
         }
@@ -963,6 +963,72 @@ pub fn register_mail_protocol_handlers(exe_path: Option<&std::path::Path>) -> Re
 
 #[cfg(not(target_os = "windows"))]
 pub fn register_mail_protocol_handlers(_exe_path: Option<&std::path::Path>) -> Result<(), String> {
+    Ok(())
+}
+
+/// Enables or disables Windows startup launch for the given registry value name under
+/// `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` using the Win32 Registry API.
+#[cfg(target_os = "windows")]
+pub fn set_windows_autostart(value_name: &str, enable: bool) -> Result<(), String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, HKEY_CURRENT_USER, KEY_SET_VALUE,
+    };
+
+    const RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+    if enable {
+        let exe_path =
+            std::env::current_exe().map_err(|e| format!("Failed to get current_exe: {}", e))?;
+        let data = format!("\"{}\"", exe_path.to_string_lossy());
+        return reg_set_string(HKEY_CURRENT_USER, RUN_SUBKEY, Some(value_name), &data);
+    }
+
+    let subkey_w: Vec<u16> = OsStr::new(RUN_SUBKEY)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let name_w: Vec<u16> = OsStr::new(value_name)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    unsafe {
+        let mut hkey = std::mem::zeroed();
+        let open_status = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut hkey,
+        );
+        // ERROR_FILE_NOT_FOUND (2): Run key doesn't exist yet, nothing to delete
+        if open_status == 2 {
+            return Ok(());
+        }
+        if open_status != 0 || hkey.is_null() {
+            return Err(format!(
+                "RegOpenKeyExW failed on {} with status {}",
+                RUN_SUBKEY, open_status
+            ));
+        }
+
+        let del_status = RegDeleteValueW(hkey, name_w.as_ptr());
+        RegCloseKey(hkey);
+        // ERROR_FILE_NOT_FOUND (2): value already absent
+        if del_status != 0 && del_status != 2 {
+            return Err(format!(
+                "RegDeleteValueW failed on {}\\{} with status {}",
+                RUN_SUBKEY, value_name, del_status
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn set_windows_autostart(_value_name: &str, _enable: bool) -> Result<(), String> {
     Ok(())
 }
 

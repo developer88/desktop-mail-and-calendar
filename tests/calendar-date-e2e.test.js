@@ -61,15 +61,20 @@ console.log('\n[2/5] Verifying Calendar Injected Date Observer Script...');
 // ============================================================================
 console.log('\n[3/5] Verifying Desktop Calendar Tauri Config & Window Initialization...');
 {
-  const libRsPath = path.join(root, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs');
-  const libRs = fs.readFileSync(libRsPath, 'utf8');
+  const calLibRsPath = path.join(root, 'apps', 'desktop-calendar', 'src-tauri', 'src', 'lib.rs');
+  const calLibRs = fs.readFileSync(calLibRsPath, 'utf8');
+  assert(calLibRs.includes('run_desktop_app'), 'Desktop Calendar lib.rs must delegate to run_desktop_app');
+  assert(calLibRs.includes('blank_256.png'), 'Desktop Calendar lib.rs must pass blank_256.png asset');
 
-  // Verify WebviewWindowBuilder configures dynamic date icon before creation
-  assert(libRs.includes('render_calendar_date_rgba'), 'lib.rs must call render_calendar_date_rgba on startup');
-  assert(libRs.includes('builder.icon('), 'lib.rs must configure builder.icon() with dynamic date before build()');
-  assert(libRs.includes('set_window_hicon'), 'lib.rs must call set_window_hicon for WM_SETICON & GCLP_HICON');
-  assert(!libRs.includes('render_calendar_day_overlay_hicon'), 'lib.rs must NOT use day overlay dot badge');
-  assert(libRs.includes('desktop_apps_core::icon::windows::set_taskbar_overlay_icon'), 'lib.rs must ensure overlay icon is cleared');
+  const hostRsPath = path.join(root, 'crates', 'core', 'src', 'host.rs');
+  const hostRs = fs.readFileSync(hostRsPath, 'utf8');
+
+  // Verify WindowBuilder configures dynamic date icon before creation
+  assert(hostRs.includes('render_calendar_date_rgba'), 'host.rs must call render_calendar_date_rgba on startup');
+  assert(hostRs.includes('builder.clone().icon(') || hostRs.includes('builder.icon('), 'host.rs must configure builder.icon() with dynamic date before build()');
+  assert(hostRs.includes('set_window_hicon'), 'host.rs must call set_window_hicon for WM_SETICON & GCLP_HICON');
+  assert(!hostRs.includes('render_calendar_day_overlay_hicon'), 'host.rs must NOT use day overlay dot badge');
+  assert(hostRs.includes('crate::icon::windows::set_taskbar_overlay_icon'), 'host.rs must ensure overlay icon is cleared');
 
   console.log('PASS: Desktop Calendar lifecycle hooks and clean taskbar icon (no dots) verified.');
 }
