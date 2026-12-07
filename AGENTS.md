@@ -84,6 +84,11 @@ This document specifies mandatory rules, design constraints, and operational gui
   * **Unit & Integration Tests:** Every code change must add or update unit tests (Rust `cargo test` and/or Node test suites under `tests/`) and integration tests (`tests/observers.test.js`, `tests/update-notification.test.js`, `tests/e2e-bundle.test.js`, `tests/e2e-binaries.test.js`, `tests/calendar-date-e2e.test.js`, etc.) covering the changed behavior, edge cases, and regressions.
   * **Mandatory Screenshot Tests for UI & Visual Changes:** Every user-facing feature, menu structure, dialog, icon/badge, or UI surface change must be covered by headless browser screenshot tests (`tests/screenshot-ui.test.js`) and inspected/verified against rendered output.
   * **No Untested Changes:** A task is incomplete if the modified or added behavior is not exercised by passing automated tests (unit, integration/E2E, and screenshot tests as applicable).
+* **CI & Test Performance Guardrails (Preserve <1 min Warm CI):**
+  * **Unified Runner (`tests/run-suite.js`):** Keep `test:ui` and `test:e2e` in `package.json` invoking `node tests/run-suite.js ...` rather than chaining separate `node tests/*.test.js && ...` processes; spawning separate Node processes over WSL `/mnt/c` adds ~30–40s per `jsdom`-using test. Register every new `tests/*.test.js` in `test:ui` or `test:e2e` (enforced by `tests/ci-config.test.js`).
+  * **WSL ext4 Caches (`scripts/ci.sh`):** When running from `/mnt/*`, keep `CARGO_TARGET_DIR` and `DESKTOP_NODE_MODULES_CACHE` on native Linux ext4 (`$HOME/.cache/desktop-google-apps/`) to avoid 9p filesystem and Windows Defender overhead. Scripts that locate compiled binaries (`scripts/build-installers.js`, `scripts/prepare-release.js`, `tests/calendar-date-e2e.test.js`) must check `process.env.CARGO_TARGET_DIR` before falling back to `./target`.
+  * **Parallel Screenshots & Installers:** Keep headless Edge captures/geometry checks in `tests/screenshot-ui.test.js` and NSIS builds in `scripts/build-installers.js` parallelized. Do not pass `--user-data-dir` on `/mnt/*` to headless Edge in `screenshot-ui.test.js` (slows 9p profile creation and alters DPI/scale baselines).
+  * **LF Line Endings on `scripts/ci.sh`:** Never commit CRLF line endings to `scripts/ci.sh` (enforced by `.gitattributes` and `tests/ci-config.test.js`).
 
 ---
 
