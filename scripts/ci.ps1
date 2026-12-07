@@ -14,7 +14,8 @@ Set-Location $RepoRoot
 # Delegate to WSL execution to ensure clean toolchain invocation per user environment
 Write-Host ""
 Write-Host "-> Running CI steps inside WSL toolchain environment..." -ForegroundColor Yellow
-wsl bash -lc "cd /mnt/c/Users/andrey/Documents/GitHub/desktop-google-apps && bash scripts/ci.sh"
+$WslRepoRoot = (wsl wslpath -a $RepoRoot.Replace('\', '/')).Trim()
+wsl bash -lc "cd '$WslRepoRoot' && bash scripts/ci.sh"
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "CI pipeline failed with exit code $LASTEXITCODE"
