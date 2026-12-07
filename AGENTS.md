@@ -104,3 +104,13 @@ All future updates, code changes, installers, and store/release listings (includ
   * Never use Google logos, Google app icons, or Google blue (`#1a73e8`).
 * **Zero Telemetry & Zero Data Collection:** Never add analytics SDKs, tracking pixels, crash-reporting beacons, keystroke/activity logging, or third-party data collection. All credentials, emails, and calendar data must remain strictly between the local Edge WebView2 profile and Google's official servers.
 * **Automated Guardrail Enforcement:** Any new feature or store metadata update must continue to pass `tests/legal-guardrails.test.js` and `cargo test --package desktop-apps-core`.
+
+---
+
+## 8. Visual, Layout & Interactive Quality Guardrails
+
+* **Test Dialogs at Real Window Dimensions:** Never test fixed-size child dialogs (`welcome`, `settings`, `about`, `menu`) only at `1280x800`. Screenshot and layout geometry checks in `tests/screenshot-ui.test.js` must use the exact dimensions from `dialog_window_spec()` in `crates/core/src/host.rs` and assert zero unintended scrollbars (`scrollHeight <= clientHeight`) and unclipped action buttons.
+* **Inspect Screenshots Before & After Updating Baselines:** Never run `npm run test:update-baselines` blindly. Whenever UI baselines change, visually inspect the updated PNGs and verify toggle alignment, button states, section descriptions, and brand assets.
+* **Every User Action Requires Visible Feedback:** Any button invoking an async or OS-level command (e.g., `Register Associations`, `Check for Updates`, `Send test notification`) must have automated test coverage asserting **both** the IPC/backend call **and** immediate user-visible feedback (status label or disabled/progress state).
+* **No Unwired Shell Bridges:** Every `window.__desktop_*` receiver defined in `shared/scripts/` must have an active caller in `crates/core/src/host.rs` and end-to-end test coverage.
+* **Keep CI Fast (<1 min Warm):** Add new DOM/CSS geometry assertions to the existing parallel `--dump-dom` pool in `tests/screenshot-ui.test.js` and JSDOM suites in `tests/run-suite.js` rather than spawning extra browser or Node processes.

@@ -21,12 +21,34 @@ pub fn lock_accounts(mutex: &Mutex<AccountsState>) -> MutexGuard<'_, AccountsSta
 /// Returns `(width, height, title)` for the dialog window given `AppKind` and `mode`.
 pub fn dialog_window_spec(kind: AppKind, mode: &str) -> (f64, f64, &'static str) {
     match (kind, mode) {
-        (AppKind::Mail, "welcome") => (500.0, 470.0, "Welcome to Desktop Mail"),
+        (AppKind::Mail, "welcome") => (520.0, 560.0, "Welcome to Desktop Mail"),
         (AppKind::Mail, "about") => (740.0, 540.0, "About Desktop Mail"),
-        (AppKind::Calendar, "welcome") => (500.0, 470.0, "Welcome to Desktop Calendar"),
+        (AppKind::Calendar, "welcome") => (520.0, 560.0, "Welcome to Desktop Calendar"),
         (AppKind::Calendar, "about") => (740.0, 540.0, "About Desktop Calendar"),
         (_, _) => (740.0, 540.0, "Settings"),
     }
+}
+
+/// Validates a CSS color string (`#hex`, `rgb(...)`, or `rgba(...)`) before forwarding it to the shell WebView.
+pub fn is_valid_css_color(color: &str) -> bool {
+    let s = color.trim();
+    if s.is_empty() || s.len() > 64 {
+        return false;
+    }
+    if let Some(hex) = s.strip_prefix('#') {
+        return matches!(hex.len(), 3 | 4 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    }
+    if (s.starts_with("rgb(") || s.starts_with("rgba(")) && s.ends_with(')') {
+        let inner = s
+            .trim_start_matches("rgba(")
+            .trim_start_matches("rgb(")
+            .trim_end_matches(')');
+        return !inner.is_empty()
+            && inner
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b',' | b'.' | b' ' | b'%' | b'/'));
+    }
+    false
 }
 
 /// Extracts unread count from natural Gmail titles, e.g. `"Inbox (66) - ..."`, `"(1,234) Inbox"`,
@@ -1465,6 +1487,26 @@ mod windows_host {
         }
 
         #[tauri::command]
+        pub fn sync_shell_theme<R: Runtime>(
+            app: AppHandle<R>,
+            is_dark: bool,
+            bg_color: Option<String>,
+        ) {
+            let safe_bg = bg_color
+                .as_deref()
+                .map(str::trim)
+                .filter(|c| crate::host::is_valid_css_color(c));
+            if let Some(shell_wv) = app.get_webview("shell") {
+                let bg_json = serde_json::to_string(&safe_bg).unwrap_or_else(|_| "null".into());
+                let js = format!(
+                    "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme({}, {});",
+                    is_dark, bg_json
+                );
+                let _ = shell_wv.eval(&js);
+            }
+        }
+
+        #[tauri::command]
         pub fn get_update_state<R: Runtime>(app: AppHandle<R>) -> crate::updater::UpdateState {
             let state = app.state::<AppUpdater>();
             let guard = state
@@ -1501,10 +1543,7 @@ mod windows_host {
                     .ok_or_else(|| "Staged installer path is missing".to_string())?
             };
             let app_id = app.state::<AppHostState>().app_id();
-            crate::updater::launch_staged_installer(
-                app_id,
-                std::path::Path::new(&installer_path),
-            )?;
+            crate::updater::launch_staged_installer(app_id, std::path::Path::new(&installer_path))?;
             app.exit(0);
             Ok(())
         }
@@ -1917,6 +1956,7 @@ mod windows_host {
                 commands::register_app_protocols,
                 commands::set_autostart_on,
                 commands::set_autostart_off,
+                commands::sync_shell_theme,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
                 commands::get_update_state,
@@ -1952,6 +1992,7 @@ mod windows_host {
                 commands::register_app_protocols,
                 commands::set_autostart_on,
                 commands::set_autostart_off,
+                commands::sync_shell_theme,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
                 commands::get_update_state,
@@ -2309,7 +2350,7 @@ mod tests {
     fn test_dialog_window_spec() {
         assert_eq!(
             dialog_window_spec(AppKind::Mail, "welcome"),
-            (500.0, 470.0, "Welcome to Desktop Mail")
+            (520.0, 560.0, "Welcome to Desktop Mail")
         );
         assert_eq!(
             dialog_window_spec(AppKind::Mail, "about"),
@@ -2317,7 +2358,7 @@ mod tests {
         );
         assert_eq!(
             dialog_window_spec(AppKind::Calendar, "welcome"),
-            (500.0, 470.0, "Welcome to Desktop Calendar")
+            (520.0, 560.0, "Welcome to Desktop Calendar")
         );
         assert_eq!(
             dialog_window_spec(AppKind::Calendar, "about"),
@@ -2327,6 +2368,18 @@ mod tests {
             dialog_window_spec(AppKind::Mail, "settings"),
             (740.0, 540.0, "Settings")
         );
+    }
+
+    #[test]
+    fn test_is_valid_css_color() {
+        assert!(is_valid_css_color("#f8fafd"));
+        assert!(is_valid_css_color("#FFF"));
+        assert!(is_valid_css_color("rgb(248, 250, 253)"));
+        assert!(is_valid_css_color("rgba(19, 19, 20, 0.95)"));
+        assert!(!is_valid_css_color(""));
+        assert!(!is_valid_css_color("red; alert(1)"));
+        assert!(!is_valid_css_color("url(https://evil.com)"));
+        assert!(!is_valid_css_color("#gggggg"));
     }
 
     #[test]

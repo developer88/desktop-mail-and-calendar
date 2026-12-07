@@ -30,4 +30,78 @@
 
   // Check periodically (every 60s) for date change across midnight
   setInterval(updateCalendarDate, 60000);
+
+  // Sync Calendar's top header / page background color with the 32px shell titlebar
+  let lastThemeKey = '';
+  function parseOpaqueColor(cssVal) {
+    if (!cssVal || cssVal === 'transparent' || cssVal === 'none') return null;
+    const m = cssVal.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+    if (!m) return null;
+    const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
+    if (alpha <= 0.05) return null;
+    const r = parseInt(m[1], 10);
+    const g = parseInt(m[2], 10);
+    const b = parseInt(m[3], 10);
+    return {
+      css: `rgb(${r}, ${g}, ${b})`,
+      lum: (r * 299 + g * 587 + b * 114) / 1000
+    };
+  }
+
+  function syncCalendarTitlebarTheme() {
+    const candidates = [
+      document.querySelector('header'),
+      document.querySelector('[role="banner"]'),
+      document.body,
+      document.documentElement
+    ];
+    let resolved = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (!el) continue;
+      const bg = window.getComputedStyle(el).backgroundColor;
+      const parsed = parseOpaqueColor(bg);
+      if (parsed) {
+        resolved = parsed;
+        break;
+      }
+    }
+    const prefersDark = Boolean(
+      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
+      (document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark') ||
+      (document.body && (document.body.classList.contains('dark-mode') || document.body.classList.contains('dark-theme')))
+    );
+    const bgColor = resolved ? resolved.css : (prefersDark ? '#131314' : '#f8fafd');
+    const isDark = resolved ? resolved.lum < 128 : prefersDark;
+    const key = `${isDark}|${bgColor}`;
+    if (key === lastThemeKey) return;
+    lastThemeKey = key;
+
+    try {
+      if (window.__TAURI__ && window.__TAURI__.core) {
+        window.__TAURI__.core.invoke('sync_shell_theme', { isDark, bgColor }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncCalendarTitlebarTheme);
+  } else {
+    syncCalendarTitlebarTheme();
+  }
+  window.addEventListener('load', syncCalendarTitlebarTheme);
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncCalendarTitlebarTheme);
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    const themeTarget = document.documentElement || document.body;
+    if (themeTarget) {
+      let themeDebounce = null;
+      const observer = new MutationObserver(() => {
+        if (themeDebounce) clearTimeout(themeDebounce);
+        themeDebounce = setTimeout(syncCalendarTitlebarTheme, 150);
+      });
+      observer.observe(themeTarget, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+    }
+  }
 })();

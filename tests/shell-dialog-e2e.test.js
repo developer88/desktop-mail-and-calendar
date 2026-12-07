@@ -178,15 +178,33 @@ for (const mode of ['settings', 'about', 'welcome']) {
       const contentEl = dialog.querySelector('.desktop-settings-content');
       contentEl.scrollTop = 240;
       const navItems = dialog.querySelectorAll('.desktop-settings-nav-item');
+      navItems[1].click();
+      const accountsDesc = dialog.querySelector('.desktop-settings-section-desc');
+      assert(
+        accountsDesc && accountsDesc.textContent.includes('Manage connected Google accounts'),
+        'Accounts tab must display a gray section description'
+      );
       navItems[2].click();
       assert.strictEqual(contentEl.scrollTop, 0, 'Switching settings tabs must reset scrollTop to 0');
       contentEl.scrollTop = 180;
       window.__desktop_open_dialog_mode('general');
       assert.strictEqual(contentEl.scrollTop, 0, 'Reopening dialog mode must reset scrollTop to 0');
       assert(!dialog.textContent.includes('Taskbar Unread Badge'), 'Calendar Settings must NOT show Taskbar Unread Badge toggle');
+      const regBtn = Array.from(dialog.querySelectorAll('.desktop-settings-action-btn')).find(
+        (b) => b.textContent === 'Register Associations'
+      );
+      assert(regBtn, 'General tab must render Register Associations button');
+      regBtn.click();
+      assert.strictEqual(regBtn.textContent, 'Registering...', 'Clicking Register Associations must show Registering... feedback');
+      assert(invoked.some((c) => c.cmd === 'register_app_protocols'), 'Clicking Register Associations must invoke register_app_protocols');
     }
     if (mode === 'about') {
       assert(dialog.textContent.includes('Desktop Calendar'), 'About mode must display Desktop Calendar info');
+      const aboutDesc = dialog.querySelector('.desktop-settings-section-desc');
+      assert(
+        aboutDesc && aboutDesc.textContent.includes('independent, unofficial wrapper'),
+        'About mode must display short disclaimer subtitle under the title'
+      );
       const noticeLink = dialog.querySelector('.desktop-about-link-btn');
       assert(noticeLink, 'About mode must render Review Welcome & Privacy Notice link');
       const closeCallsBefore = invoked.filter((c) => c.cmd === 'close_dialog').length;
@@ -346,6 +364,18 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert(invoked.some((c) => c.cmd === 'close_menu'), 'Pressing Escape in menu must invoke close_menu');
 }
+
+// Verify every shell WebView bridge setter in shell-titlebar.js is wired in crates/core/src/host.rs
+{
+  const hostRs = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
+  for (const bridgeFn of ['__desktop_shell_set_theme', '__desktop_set_back_visible', '__desktop_update_accounts']) {
+    assert(
+      titlebarScript.includes(`window.${bridgeFn}`) && hostRs.includes(bridgeFn),
+      `Shell bridge ${bridgeFn} must be both defined in shell-titlebar.js and invoked in crates/core/src/host.rs`
+    );
+  }
+}
+
 console.log('PASS: All shell.html, dialog.html, menu.html, and floating menu tests passed.');
 console.log('\nALL DUAL-WEBVIEW SHELL & DIALOG E2E TESTS PASSED!');
 process.exit(0);

@@ -28,9 +28,9 @@
   shape-rendering: geometricPrecision !important;
 }
 
-/* Calendar Titlebar: Transparent to seamlessly blend with Calendar theme */
+/* Calendar Titlebar: Match Google Calendar header/page background cleanly */
 #desktop-custom-titlebar.calendar-titlebar {
-  background: transparent !important;
+  background: #f8fafd !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-bottom: none !important;
@@ -53,7 +53,7 @@
 }
 
 #desktop-custom-titlebar.calendar-titlebar.dark-mode {
-  background: transparent !important;
+  background: #131314 !important;
   border-bottom: none !important;
 }
 
@@ -73,7 +73,7 @@
 
 @media (prefers-color-scheme: dark) {
   #desktop-custom-titlebar.calendar-titlebar {
-    background: transparent !important;
+    background: #131314 !important;
     border-bottom: none !important;
   }
 

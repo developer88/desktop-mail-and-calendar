@@ -618,5 +618,34 @@ FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF *./desktop-cale
         assert_eq!(p, dir.join("desktop-mail-setup-v..0.9.1.exe"));
         let p2 = staged_installer_path(&dir, AppKind::Calendar, "v0.9.1");
         assert_eq!(p2, dir.join("desktop-calendar-setup-v0.9.1.exe"));
+        let p3 = staged_installer_path(&dir, AppKind::Mail, "");
+        assert_eq!(p3, dir.join("desktop-mail-setup-vlatest.exe"));
+    }
+
+    #[test]
+    fn test_cleanup_old_staged_installers_and_small_mz_check() {
+        let temp_dir = std::env::temp_dir().join("desktop_apps_updater_cleanup_test");
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let keep = temp_dir.join("desktop-mail-setup-v0.9.2.exe");
+        let stale_exe = temp_dir.join("desktop-mail-setup-v0.9.1.exe");
+        let stale_part = temp_dir.join("desktop-mail-setup-v0.9.2.exe.part");
+        let tiny_mz = temp_dir.join("tiny.exe");
+
+        fs::write(&keep, vec![0x4D, 0x5A]).unwrap();
+        fs::write(&stale_exe, vec![0x4D, 0x5A]).unwrap();
+        fs::write(&stale_part, vec![0x4D, 0x5A]).unwrap();
+        fs::write(&tiny_mz, vec![0x4D, 0x5A]).unwrap();
+
+        assert!(!has_pe_mz_header(&tiny_mz));
+
+        cleanup_old_staged_installers(&temp_dir, Some(&keep));
+        assert!(keep.exists(), "kept installer must remain");
+        assert!(!stale_exe.exists(), "stale installer must be removed");
+        assert!(!stale_part.exists(), "stale .part file must be removed");
+        assert!(!tiny_mz.exists(), "other stale files must be removed");
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

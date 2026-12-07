@@ -185,7 +185,7 @@
       const btn = document.createElement('button');
       btn.className = 'desktop-settings-action-btn';
       btn.textContent = btnText;
-      btn.addEventListener('click', onAction);
+      btn.addEventListener('click', () => onAction(btn));
 
       card.appendChild(info);
       card.appendChild(btn);
@@ -524,11 +524,41 @@
             ? 'Ensure webcal://, webcals:// protocols and .ics file associations are registered with Windows.'
             : 'Ensure mailto: protocol association is registered with Windows.',
           'Register Associations',
-          () => {
-            triggerAction('register:protocols');
+          (btn) => {
+            btn.disabled = true;
+            btn.textContent = 'Registering...';
+            if ((window.__DESKTOP_SHELL_ONLY__ || window.__DESKTOP_DIALOG_MODE__) && typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core) {
+              window.__TAURI__.core.invoke('register_app_protocols')
+                .then(() => {
+                  btn.textContent = 'Registered ✓';
+                  setTimeout(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Register Associations';
+                  }, 2500);
+                })
+                .catch(() => {
+                  btn.textContent = 'Registration Failed';
+                  setTimeout(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Register Associations';
+                  }, 3000);
+                });
+            } else {
+              triggerAction('register:protocols');
+              btn.textContent = 'Registered ✓';
+              setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = 'Register Associations';
+              }, 2500);
+            }
           }
         );
       } else if (tabId === 'accounts') {
+        const accountsSectionDesc = document.createElement('div');
+        accountsSectionDesc.className = 'desktop-settings-section-desc';
+        accountsSectionDesc.textContent = 'Manage connected Google accounts, notifications, and unread badges.';
+        contentArea.appendChild(accountsSectionDesc);
+
         const headerRow = document.createElement('div');
         headerRow.className = 'desktop-accounts-header';
 
@@ -706,6 +736,13 @@
         resetWrap.appendChild(resetBtn);
         contentArea.appendChild(resetWrap);
       } else if (tabId === 'about') {
+        const aboutSectionDesc = document.createElement('div');
+        aboutSectionDesc.className = 'desktop-settings-section-desc';
+        aboutSectionDesc.textContent = isCalendar
+          ? 'An independent, unofficial wrapper for Google Calendar.'
+          : 'An independent, unofficial wrapper for Gmail.';
+        contentArea.appendChild(aboutSectionDesc);
+
         // Version & Check for Updates row
         const verRow = document.createElement('div');
         verRow.className = 'desktop-settings-card desktop-version-row';
@@ -849,9 +886,9 @@
         coffeeLink.title = 'Buy Me a Coffee at ko-fi.com';
 
         const coffeeImg = document.createElement('img');
-        coffeeImg.height = 32;
+        coffeeImg.height = 36;
         coffeeImg.style.border = '0px';
-        coffeeImg.style.height = '32px';
+        coffeeImg.style.height = '36px';
         coffeeImg.style.display = 'block';
         coffeeImg.src = NS.KOFI_BADGE_DATA_URI;
         coffeeImg.setAttribute('border', '0');

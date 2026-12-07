@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const { execSync, spawn } = require('child_process');
+const { execSync, execFileSync, spawn } = require('child_process');
 
 console.log('Running Calendar Date Dynamic Icon E2E Test Suite (TDD)...');
 
@@ -49,6 +49,7 @@ console.log('\n[2/5] Verifying Calendar Injected Date Observer Script...');
   const scriptContent = fs.readFileSync(observerPath, 'utf8');
 
   assert(scriptContent.includes('update_calendar_date_icon'), 'Observer must invoke update_calendar_date_icon command');
+  assert(scriptContent.includes('sync_shell_theme'), 'Observer must invoke sync_shell_theme to sync titlebar background with Calendar');
   assert(scriptContent.includes('getDate()'), 'Observer must extract date using local Date().getDate()');
   assert(scriptContent.includes('setInterval(updateCalendarDate, 60000)'), 'Observer must periodically check for date change across midnight');
   assert(!scriptContent.includes('dismissDataLoadToast'), 'Observer must NOT auto-dismiss or modify Google Calendar DOM');
@@ -83,6 +84,11 @@ function toWindowsPath(p) {
   if (p.startsWith('/mnt/c/')) {
     return 'C:\\' + p.slice(7).replace(/\//g, '\\');
   }
+  if (p.startsWith('/') && process.platform === 'linux') {
+    try {
+      return execFileSync('wslpath', ['-w', p], { encoding: 'utf8' }).trim();
+    } catch (_) {}
+  }
   return p.replace(/\//g, '\\');
 }
 
@@ -106,7 +112,11 @@ console.log('\n[4/5] Running Core Windows Native Icon & TaskbarList3 Tests...');
     if (files.length > 0) {
       const testExe = files[0].name;
       const fullExe = toWindowsPath(path.join(testPattern, testExe));
-      const out = execSync(`powershell.exe -Command "& '${fullExe}' windows_tests"`, { encoding: 'utf8' });
+      const out = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', `& '${fullExe.replace(/'/g, "''")}' windows_tests`],
+        { encoding: 'utf8' }
+      );
       assert(out.includes('test_render_calendar_date_rgba_and_hicon ... ok'), 'test_render_calendar_date_rgba_and_hicon failed');
       assert(out.includes('test_render_calendar_day_overlay_hicon ... ok'), 'test_render_calendar_day_overlay_hicon failed');
       assert(out.includes('test_set_taskbar_overlay_icon_fresh_thread ... ok'), 'test_set_taskbar_overlay_icon_fresh_thread failed');

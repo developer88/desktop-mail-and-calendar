@@ -15,11 +15,11 @@
       : (_curHost === 'calendar.google.com' || _curHost.endsWith('.calendar.google.com')));
 
   const KOFI_BADGE_DATA_URI = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="144" height="32" viewBox="0 0 144 32">' +
-    '<rect width="144" height="32" rx="6" fill="#29abe0"/>' +
-    '<path d="M12.5 10.5h13.2a2.8 2.8 0 0 1 0 5.6h-1.1a5.4 5.4 0 0 1-5.3 4.9h-1.8a5.4 5.4 0 0 1-5.4-5.4v-4.7a.4.4 0 0 1 .4-.4zm12.1 4h1.1a1.2 1.2 0 0 0 0-2.4h-1.1v2.4z" fill="#ffffff"/>' +
-    '<path d="M18.4 13.3c-.6-.7-1.7-.7-2.2 0-.5.6-.4 1.5.2 2.1l2 1.8 2-1.8c.6-.6.7-1.5.2-2.1-.5-.7-1.6-.7-2.2 0z" fill="#ff5e5b"/>' +
-    '<text x="34" y="20.5" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">Buy Me a Coffee</text>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="156" height="36" viewBox="0 0 156 36">' +
+    '<rect width="156" height="36" rx="6" fill="#434B57"/>' +
+    '<path d="M13 11.5h14.2a3 3 0 0 1 0 6h-1.2a5.8 5.8 0 0 1-5.7 5.2h-1.9a5.8 5.8 0 0 1-5.8-5.8v-5a.4.4 0 0 1 .4-.4zm13 4.3h1.2a1.3 1.3 0 0 0 0-2.6H26v2.6z" fill="#ffffff"/>' +
+    '<path d="M19.3 14.5c-.6-.7-1.8-.7-2.4 0-.5.6-.4 1.6.2 2.2l2.2 2 2.2-2c.6-.6.7-1.6.2-2.2-.6-.7-1.8-.7-2.4 0z" fill="#FF5E5B"/>' +
+    '<text x="38" y="22.5" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">Buy Me a Coffee</text>' +
     '</svg>'
   );
 

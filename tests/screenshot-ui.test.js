@@ -480,6 +480,8 @@ const scenarios = [
   {
     name: '15-dialog-settings-general',
     title: 'Child Dialog Window - Settings (General Tab)',
+    width: 740,
+    height: 540,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -504,6 +506,8 @@ const scenarios = [
   {
     name: '16-dialog-settings-about',
     title: 'Child Dialog Window - About',
+    width: 740,
+    height: 540,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -528,6 +532,8 @@ const scenarios = [
   {
     name: '17-dialog-welcome',
     title: 'Child Dialog Window - First-Run Welcome',
+    width: 520,
+    height: 560,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -552,6 +558,8 @@ const scenarios = [
   {
     name: '18-floating-menu',
     title: 'Floating Hamburger Menu Window (Option 1)',
+    width: 268,
+    height: 264,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-menu-window">
@@ -569,6 +577,8 @@ const scenarios = [
   {
     name: '19-dialog-settings-accounts',
     title: 'Child Dialog Window - Settings (Accounts Tab)',
+    width: 740,
+    height: 540,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -616,6 +626,8 @@ const scenarios = [
   {
     name: '20-dialog-settings-privacy',
     title: 'Child Dialog Window - Settings (Privacy & permissions Tab)',
+    width: 740,
+    height: 540,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -678,12 +690,15 @@ async function main() {
     const diffPngPath = path.join(outputDir, `${sc.name}.diff.png`);
     const winOutPng = toWindowsPath(outPngPath);
 
-    // Capture headless screenshot with 1280x800 resolution matching app windows
+    const targetW = sc.width || 1280;
+    const targetH = sc.height || 800;
+
+    // Capture headless screenshot at the scenario's real window dimensions
     await execFileAsync(browserPath, [
       '--headless=new',
       '--virtual-time-budget=1000',
       `--screenshot=${winOutPng}`,
-      '--window-size=1280,800',
+      `--window-size=${targetW},${targetH}`,
       targetUrl
     ]);
 
@@ -699,15 +714,15 @@ async function main() {
     // Assert PNG width and height chunk (IHDR)
     const width = buf.readUInt32BE(16);
     const height = buf.readUInt32BE(20);
-    assert.strictEqual(width, 1280, `Expected width 1280, got ${width}`);
-    assert.strictEqual(height, 800, `Expected height 800, got ${height}`);
+    assert.strictEqual(width, targetW, `Expected width ${targetW}, got ${width}`);
+    assert.strictEqual(height, targetH, `Expected height ${targetH}, got ${height}`);
 
     if (updateBaselines) {
       if (fs.existsSync(baselinePngPath)) {
         fs.unlinkSync(baselinePngPath);
       }
       fs.writeFileSync(baselinePngPath, buf);
-      return `[${i + 1}/${scenarios.length}] UPDATED BASELINE: ${sc.name}.png (${buf.length} bytes, 1280x800)`;
+      return `[${i + 1}/${scenarios.length}] UPDATED BASELINE: ${sc.name}.png (${buf.length} bytes, ${targetW}x${targetH})`;
     }
 
     assert(
@@ -775,11 +790,40 @@ async function main() {
             var textAfter = btn.textContent;
             var navItems = Array.from(document.querySelectorAll('.desktop-settings-nav-item'));
             var maxNavH = 0;
+            var missingTabDescs = [];
             navItems.forEach(function(item) {
               item.click();
               var h = item.getBoundingClientRect().height;
               if (h > maxNavH) maxNavH = h;
+              var descEl = document.querySelector('.desktop-settings-section-desc');
+              if (!descEl || !descEl.textContent.trim()) {
+                missingTabDescs.push(item.textContent.trim());
+              }
             });
+            navItems[0].click();
+            var toggleSwitches = Array.from(document.querySelectorAll('.desktop-toggle-switch'));
+            var offSwitch = toggleSwitches.find(function(s) { return !s.classList.contains('on'); });
+            var onSwitch = toggleSwitches.find(function(s) { return s.classList.contains('on'); });
+            var toggleCheck = null;
+            if (offSwitch && onSwitch) {
+              var offSwR = offSwitch.getBoundingClientRect();
+              var offKnobR = offSwitch.querySelector('.desktop-toggle-knob').getBoundingClientRect();
+              var onSwR = onSwitch.getBoundingClientRect();
+              var onKnobR = onSwitch.querySelector('.desktop-toggle-knob').getBoundingClientRect();
+              toggleCheck = {
+                offVertDiff: Math.abs((offKnobR.top - offSwR.top) - (offSwR.bottom - offKnobR.bottom)),
+                onVertDiff: Math.abs((onKnobR.top - onSwR.top) - (onSwR.bottom - onKnobR.bottom)),
+                horizSymDiff: Math.abs((offKnobR.left - offSwR.left) - (onSwR.right - onKnobR.right))
+              };
+            }
+            var regBtn = Array.from(document.querySelectorAll('.desktop-settings-action-btn')).find(function(b) {
+              return b.textContent === 'Register Associations';
+            });
+            var regTextAfter = '';
+            if (regBtn) {
+              regBtn.click();
+              regTextAfter = regBtn.textContent;
+            }
             document.documentElement.setAttribute('data-notif-check', JSON.stringify({
               beforeW: Math.round(before.width),
               beforeH: Math.round(before.height),
@@ -789,7 +833,10 @@ async function main() {
               outlineW: outlineWidth,
               textAfter: textAfter,
               maxNavH: Math.round(maxNavH),
-              cardTitleH: Math.round(cardTitleH)
+              cardTitleH: Math.round(cardTitleH),
+              missingTabDescs: missingTabDescs,
+              toggleCheck: toggleCheck,
+              regTextAfter: regTextAfter
             }));
           }, 100);
         });
@@ -840,18 +887,62 @@ async function main() {
       <script>
         window.addEventListener('load', function() {
           window.__desktop_ui.showUpdateBanner('9.9.9', 'https://example.com');
+          var titlebar = document.getElementById('desktop-custom-titlebar');
+          var titlebarBg = titlebar ? getComputedStyle(titlebar).backgroundColor : '';
           var pill = document.getElementById('desktop-caption-update-pill');
           var svg = pill.querySelector('svg').getBoundingClientRect();
           var txt = pill.querySelector('span').getBoundingClientRect();
           var diff = Math.abs((svg.top + svg.height / 2) - (txt.top + txt.height / 2));
           document.documentElement.setAttribute('data-pill-diff', diff.toFixed(2));
+          document.documentElement.setAttribute('data-titlebar-bg', titlebarBg);
         });
       </script>
     </body>
     </html>`
   );
 
-  const [geomRes, menuRes, pillRes] = await Promise.all([
+  // Verify Welcome / Privacy Notice fits inside its real 520x560 dialog window with zero scrollbar or clipped button
+  const welcomeGeomPath = path.join(harnessDir, 'welcome-geometry-check.html');
+  fs.writeFileSync(
+    welcomeGeomPath,
+    `<!DOCTYPE html>
+    <html class="desktop-dialog-window">
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'win11-theme.css'))}">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+    </head>
+    <body>
+      <script>
+        window.APP_KIND = 'calendar';
+        window.APP_VERSION = '${appVersion}';
+        window.__DESKTOP_DIALOG_MODE__ = 'welcome';
+        window.__DESKTOP_FIRST_RUN__ = true;
+      </script>
+      ${titlebarScriptsTags}
+      <script>
+        window.addEventListener('load', function() {
+          setTimeout(function() {
+            var splash = document.getElementById('desktop-splash-dialog');
+            var btn = splash.querySelector('.desktop-splash-btn');
+            var btnR = btn.getBoundingClientRect();
+            document.documentElement.setAttribute('data-welcome-check', JSON.stringify({
+              scrollH: Math.round(splash.scrollHeight),
+              clientH: Math.round(splash.clientHeight),
+              docScrollW: Math.round(document.documentElement.scrollWidth),
+              winW: window.innerWidth,
+              winH: window.innerHeight,
+              btnBottom: Math.round(btnR.bottom),
+              btnRight: Math.round(btnR.right)
+            }));
+          }, 100);
+        });
+      </script>
+    </body>
+    </html>`
+  );
+
+  const [geomRes, menuRes, pillRes, welcomeRes] = await Promise.all([
     execFileAsync(browserPath, [
       '--headless=new',
       '--virtual-time-budget=1500',
@@ -872,6 +963,13 @@ async function main() {
       '--dump-dom',
       '--window-size=600,100',
       toFileUrl(pillGeomPath)
+    ]),
+    execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1000',
+      '--dump-dom',
+      '--window-size=520,560',
+      toFileUrl(welcomeGeomPath)
     ])
   ]);
 
@@ -885,6 +983,12 @@ async function main() {
   assert.strictEqual(check.textAfter, 'Notification sent');
   assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
   assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x540 (got ${check.cardTitleH}px)`);
+  assert.deepStrictEqual(check.missingTabDescs, [], `Every settings tab must render a gray section description (missing on: ${check.missingTabDescs.join(', ')})`);
+  assert(check.toggleCheck, 'Must find both OFF and ON toggle switches for geometry check');
+  assert(check.toggleCheck.offVertDiff <= 1.0, `OFF toggle knob must be vertically centered within 1px (got ${check.toggleCheck.offVertDiff}px)`);
+  assert(check.toggleCheck.onVertDiff <= 1.0, `ON toggle knob must be vertically centered within 1px (got ${check.toggleCheck.onVertDiff}px)`);
+  assert(check.toggleCheck.horizSymDiff <= 1.5, `Toggle knob horizontal insets must be symmetric (got ${check.toggleCheck.horizSymDiff}px diff)`);
+  assert(check.regTextAfter === 'Registering...' || check.regTextAfter === 'Registered ✓', `Register Associations must show immediate visual feedback on click (got "${check.regTextAfter}")`);
 
   const menuDomOut = menuRes.stdout;
   const menuMatch = menuDomOut.match(/data-menu-h="(\d+)"/);
@@ -908,7 +1012,38 @@ async function main() {
   const pillDiff = parseFloat(pillMatch[1]);
   assert(pillDiff <= 1.5, `Update pill icon/text vertical centers must align within 1.5px (got ${pillDiff}px)`);
 
-  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px.`);
+  const titlebarBgMatch = pillDomOut.match(/data-titlebar-bg="([^"]+)"/);
+  assert(titlebarBgMatch, 'Headless browser must compute Calendar titlebar background');
+  const titlebarBg = titlebarBgMatch[1];
+  assert(
+    titlebarBg && titlebarBg !== 'transparent' && titlebarBg !== 'rgba(0, 0, 0, 0)',
+    `Calendar titlebar must have an opaque background to prevent Mica bleed-through (got "${titlebarBg}")`
+  );
+
+  const welcomeDomOut = welcomeRes.stdout;
+  const welcomeMatch = welcomeDomOut.match(/data-welcome-check="([^"]+)"/);
+  assert(welcomeMatch, 'Headless browser must compute data-welcome-check');
+  const wCheck = JSON.parse(welcomeMatch[1].replace(/&quot;/g, '"'));
+  {
+    const hostSrc = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
+    const welcomeSpecMatch = hostSrc.match(/\(AppKind::Calendar,\s*"welcome"\)\s*=>\s*\(\s*([0-9.]+),\s*([0-9.]+),/);
+    assert(welcomeSpecMatch, 'core host.rs must define dialog_window_spec for Calendar welcome');
+    const configuredWelcomeH = parseFloat(welcomeSpecMatch[2]);
+    assert(
+      wCheck.scrollH <= configuredWelcomeH,
+      `Welcome dialog content (${wCheck.scrollH}px) must fit inside configured window height (${configuredWelcomeH}px) with zero vertical scrollbar`
+    );
+    assert(
+      wCheck.btnBottom <= configuredWelcomeH - 8,
+      `Welcome action button (bottom=${wCheck.btnBottom}px) must not be clipped at height ${configuredWelcomeH}px`
+    );
+  }
+  assert(
+    wCheck.docScrollW <= wCheck.winW,
+    `Welcome dialog must not overflow horizontally (scrollWidth=${wCheck.docScrollW} > winW=${wCheck.winW})`
+  );
+
+  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px, welcome=${wCheck.scrollH}px.`);
 }
 
 // 4. Clean up temporary test harnesses

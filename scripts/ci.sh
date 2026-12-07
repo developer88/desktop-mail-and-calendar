@@ -74,6 +74,7 @@ npm audit
 echo ""
 echo "-> [4/8] Running unit and integration tests across workspace..."
 cargo test --package desktop-apps-core -- --nocapture
+cargo test --target x86_64-pc-windows-msvc --package desktop-apps-core --no-run
 
 # Step 5: Run UI, Asset, Security, & Visual Regression Test Suites
 echo ""
