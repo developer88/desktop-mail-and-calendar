@@ -10,7 +10,12 @@ const assert = require('assert');
 const { JSDOM } = require('jsdom');
 
 const rootDir = path.join(__dirname, '..');
-const titlebarJs = fs.readFileSync(path.join(rootDir, 'shared/scripts/titlebar.js'), 'utf8');
+const titlebarJs = [
+  fs.readFileSync(path.join(rootDir, 'shared/scripts/svg-icons.js'), 'utf8'),
+  fs.readFileSync(path.join(rootDir, 'shared/scripts/update-checker.js'), 'utf8'),
+  fs.readFileSync(path.join(rootDir, 'shared/scripts/welcome-splash.js'), 'utf8'),
+  fs.readFileSync(path.join(rootDir, 'shared/scripts/settings-dialog.js'), 'utf8')
+].join('\n');
 const mailLibRs = fs.readFileSync(path.join(rootDir, 'apps/desktop-mail/src-tauri/src/lib.rs'), 'utf8');
 const calLibRs = fs.readFileSync(path.join(rootDir, 'apps/desktop-calendar/src-tauri/src/lib.rs'), 'utf8');
 

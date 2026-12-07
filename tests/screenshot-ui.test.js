@@ -80,6 +80,14 @@ function toFileUrl(p) {
   return 'file:///' + win.replace(/\\/g, '/');
 }
 
+const titlebarScriptsTags = [
+  'svg-icons.js',
+  'update-checker.js',
+  'welcome-splash.js',
+  'settings-dialog.js',
+  'shell-titlebar.js'
+].map((f) => `<script src="${toFileUrl(path.join(root, 'shared', 'scripts', f))}"></script>`).join('\n        ');
+
 // 2. Define test scenarios
 const scenarios = [
   {
@@ -122,7 +130,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
       </body>
       </html>
     `
@@ -155,7 +163,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
       </body>
       </html>
     `
@@ -177,7 +185,7 @@ const scenarios = [
           window.APP_KIND = 'mail';
           window.APP_VERSION = '${appVersion}';
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showWelcome(false);
         </script>
@@ -202,7 +210,7 @@ const scenarios = [
           window.APP_KIND = 'calendar';
           window.APP_VERSION = '${appVersion}';
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showWelcome(false);
         </script>
@@ -228,7 +236,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.openSettings('general');
         </script>
@@ -254,7 +262,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.openSettings('general');
         </script>
@@ -280,7 +288,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.openSettings('about');
         </script>
@@ -306,7 +314,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.openSettings('about');
         </script>
@@ -342,7 +350,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showUpdateBanner('0.6.0', 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.6.0');
         </script>
@@ -378,7 +386,7 @@ const scenarios = [
           window.APP_VERSION = '${appVersion}';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showUpdateBanner('0.6.0', 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.6.0');
         </script>
@@ -407,7 +415,7 @@ const scenarios = [
           window.__DESKTOP_SHELL_ONLY__ = true;
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showUpdateBanner('0.9.0', 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.9.0');
         </script>
@@ -436,7 +444,7 @@ const scenarios = [
           window.__DESKTOP_SHELL_ONLY__ = true;
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.__desktop_ui.showUpdateBanner('0.9.0', 'https://github.com/developer88/desktop-mail-and-calendar/releases/tag/v0.9.0');
         </script>
@@ -463,7 +471,7 @@ const scenarios = [
           window.__DESKTOP_DIALOG_MODE__ = 'settings';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
       </body>
       </html>
     `
@@ -487,7 +495,7 @@ const scenarios = [
           window.__DESKTOP_DIALOG_MODE__ = 'about';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
       </body>
       </html>
     `
@@ -511,7 +519,7 @@ const scenarios = [
           window.__DESKTOP_DIALOG_MODE__ = 'welcome';
           window.__DESKTOP_FIRST_RUN__ = true;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
       </body>
       </html>
     `
@@ -568,7 +576,7 @@ const scenarios = [
             }
           };
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.addEventListener('DOMContentLoaded', function() {
             if (window.__desktop_open_dialog_mode) {
@@ -599,7 +607,7 @@ const scenarios = [
           window.__DESKTOP_DIALOG_MODE__ = 'settings';
           window.__DESKTOP_FIRST_RUN__ = false;
         </script>
-        <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+        ${titlebarScriptsTags}
         <script>
           window.addEventListener('DOMContentLoaded', function() {
             if (window.__desktop_open_dialog_mode) {
@@ -715,7 +723,7 @@ for (let i = 0; i < scenarios.length; i++) {
         window.__DESKTOP_DIALOG_MODE__ = 'settings';
         window.__DESKTOP_FIRST_RUN__ = false;
       </script>
-      <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+      ${titlebarScriptsTags}
       <script>
         window.addEventListener('load', function() {
           setTimeout(function() {
@@ -823,7 +831,7 @@ for (let i = 0; i < scenarios.length; i++) {
         window.PRIMARY_HOST = 'calendar.google.com';
         window.__DESKTOP_SHELL_ONLY__ = true;
       </script>
-      <script src="${toFileUrl(path.join(root, 'shared', 'scripts', 'titlebar.js'))}"></script>
+      ${titlebarScriptsTags}
       <script>
         window.addEventListener('load', function() {
           window.__desktop_ui.showUpdateBanner('9.9.9', 'https://example.com');

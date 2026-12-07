@@ -1034,21 +1034,25 @@ mod commands {
     #[tauri::command]
     pub fn update_calendar_date_icon<R: Runtime>(
         app: AppHandle<R>,
-        _day: u32,
-        icon_rgba: Option<Vec<u8>>,
-        width: Option<u32>,
-        height: Option<u32>,
+        day: u32,
     ) -> Result<(), String> {
         if let Some(window) = app.get_window("main") {
             #[cfg(target_os = "windows")]
             if let Ok(hwnd_obj) = window.hwnd() {
                 let hwnd = hwnd_obj.0 as isize;
-                if let (Some(rgba), Some(w), Some(h)) = (icon_rgba, width, height) {
-                    unsafe {
-                        let hicon =
-                            desktop_apps_core::icon::windows::create_hicon_from_rgba(&rgba, w, h);
-                        if hicon != 0 {
-                            desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
+                if (1..=31).contains(&day) {
+                    if let Ok(img) =
+                        tauri::image::Image::from_bytes(include_bytes!("../icons/blank_512.png"))
+                    {
+                        unsafe {
+                            let hicon =
+                                desktop_apps_core::icon::windows::render_calendar_date_hicon(
+                                    img.rgba(),
+                                    day,
+                                );
+                            if hicon != 0 {
+                                desktop_apps_core::icon::windows::set_window_hicon(hwnd, hicon);
+                            }
                         }
                     }
                 }
