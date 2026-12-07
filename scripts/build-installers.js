@@ -1,6 +1,17 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, exec } = require('child_process');
+
+function execAsync(cmd) {
+  return new Promise((resolve, reject) => {
+    exec(cmd, { maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (stdout) process.stdout.write(stdout);
+      if (stderr) process.stderr.write(stderr);
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
 
 function getMakensisCommand() {
   const candidates = [
@@ -20,7 +31,7 @@ function getMakensisCommand() {
   return null;
 }
 
-function buildInstaller(config) {
+async function buildInstaller(config) {
   const rootDir = path.resolve(__dirname, '..');
   const distDir = path.join(rootDir, 'dist');
   const tempNsiPath = path.join(rootDir, `installer-${config.appId}.nsi`);
@@ -41,7 +52,14 @@ function buildInstaller(config) {
     throw new Error('makensis not found in PATH or standard Program Files locations');
   }
 
+  const targetBase = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(rootDir, 'target');
   const searchDirs = [
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'release'),
+    path.join(targetBase, 'release'),
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug'),
+    path.join(targetBase, 'debug'),
     path.join(rootDir, 'target', 'x86_64-pc-windows-msvc', 'release'),
     path.join(rootDir, 'target', 'release'),
     path.join(rootDir, 'target', 'x86_64-pc-windows-msvc', 'debug'),
@@ -369,7 +387,7 @@ SectionEnd
 
   try {
     console.log(`[NSIS] Compiling High-DPI installer with metadata for ${config.appName}...`);
-    execSync(`makensis "${tempNsiPath}"`, { stdio: 'inherit' });
+    await execAsync(`makensis "${tempNsiPath}"`);
     console.log(`[NSIS] Successfully generated installer: dist/${config.installerName}`);
   } finally {
     if (fs.existsSync(tempNsiPath)) {
@@ -386,7 +404,7 @@ function closeRunningApps() {
   }
 }
 
-function main() {
+async function main() {
   closeRunningApps();
   const apps = [
     {
@@ -411,9 +429,10 @@ function main() {
     }
   ];
 
-  for (const app of apps) {
-    buildInstaller(app);
-  }
+  await Promise.all(apps.map((app) => buildInstaller(app)));
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

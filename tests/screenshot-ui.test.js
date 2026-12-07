@@ -1,8 +1,36 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const assert = require('assert');
-const { execSync } = require('child_process');
+const { execSync, execFile } = require('child_process');
 const { comparePngBuffers } = require('./lib/png-diff');
+
+function execFileAsync(cmd, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { maxBuffer: 16 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+      if (err) {
+        err.stdout = stdout;
+        err.stderr = stderr;
+        reject(err);
+      } else {
+        resolve({ stdout, stderr });
+      }
+    });
+  });
+}
+
+async function runPool(items, concurrency, fn) {
+  let idx = 0;
+  const results = new Array(items.length);
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async (_, workerId) => {
+    while (idx < items.length) {
+      const current = idx++;
+      results[current] = await fn(items[current], current, workerId);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
 
 const updateBaselines =
   process.argv.includes('--update-baselines') || process.env.UPDATE_BASELINES === '1';
@@ -61,12 +89,9 @@ for (const cand of browserCandidates) {
   } catch (_) {}
 }
 
-if (!browserPath) {
-  console.log('WARNING: Headless browser not found. Skipping screenshot visual capture.');
-  process.exit(0);
+if (browserPath) {
+  console.log(`Using headless browser engine: ${browserPath}`);
 }
-
-console.log(`Using headless browser engine: ${browserPath}`);
 
 function toWindowsPath(p) {
   if (p.startsWith('/mnt/c/')) {
@@ -621,60 +646,70 @@ const scenarios = [
   }
 ];
 
-// 3. Execute Screenshot Capture & Verification
-console.log(`\nExecuting ${scenarios.length} screenshot tests...`);
-
-let passedCount = 0;
-const maxDiffPercent = 0.2;
-
-for (let i = 0; i < scenarios.length; i++) {
-  const sc = scenarios[i];
-  console.log(`\n[${i + 1}/${scenarios.length}] Testing ${sc.title}...`);
-
-  let targetUrl = '';
-  if (sc.sourceHtml) {
-    targetUrl = toFileUrl(sc.sourceHtml) + (sc.queryString || '');
-  } else if (sc.generateHarness) {
-    const harnessPath = path.join(harnessDir, `${sc.name}.html`);
-    const html = sc
-      .generateHarness()
-      .replace('<head>', `<head>\n        ${deterministicDateScript}`)
-      .replace('</body>', `        ${disableAnimationsStyle}\n      </body>`);
-    fs.writeFileSync(harnessPath, html);
-    targetUrl = toFileUrl(harnessPath);
+// 3. Execute Screenshot Capture & Verification (parallelized across worker profiles)
+async function main() {
+  if (!browserPath) {
+    console.log('WARNING: Headless browser not found. Skipping screenshot visual capture.');
+    return;
   }
 
-  const outPngPath = path.join(outputDir, `${sc.name}.png`);
-  const baselinePngPath = path.join(baselinesDir, `${sc.name}.png`);
-  const diffPngPath = path.join(outputDir, `${sc.name}.diff.png`);
-  const winOutPng = toWindowsPath(outPngPath);
+  console.log(`\nExecuting ${scenarios.length} screenshot tests in parallel...`);
 
-  // Capture headless screenshot with 1280x800 resolution matching app windows
-  const cmd = `"${browserPath}" --headless=new --virtual-time-budget=1000 "--screenshot=${winOutPng}" --window-size=1280,800 "${targetUrl}"`;
-  execSync(cmd, { stdio: 'pipe' });
+  let passedCount = 0;
+  const maxDiffPercent = 0.2;
+  const concurrency = Math.min(8, Math.max(2, os.cpus().length));
 
-  assert(fs.existsSync(outPngPath), `Screenshot file ${outPngPath} was not created`);
-  const buf = fs.readFileSync(outPngPath);
-
-  // Assert valid PNG magic bytes
-  assert.strictEqual(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'File must be a valid PNG');
-
-  // Assert minimum file size (ensuring non-blank rendered UI)
-  assert(buf.length > 5000, `Screenshot size (${buf.length} bytes) is suspiciously small`);
-
-  // Assert PNG width and height chunk (IHDR)
-  const width = buf.readUInt32BE(16);
-  const height = buf.readUInt32BE(20);
-  assert.strictEqual(width, 1280, `Expected width 1280, got ${width}`);
-  assert.strictEqual(height, 800, `Expected height 800, got ${height}`);
-
-  if (updateBaselines) {
-    if (fs.existsSync(baselinePngPath)) {
-      fs.unlinkSync(baselinePngPath);
+  const scenarioResults = await runPool(scenarios, concurrency, async (sc, i, workerId) => {
+    let targetUrl = '';
+    if (sc.sourceHtml) {
+      targetUrl = toFileUrl(sc.sourceHtml) + (sc.queryString || '');
+    } else if (sc.generateHarness) {
+      const harnessPath = path.join(harnessDir, `${sc.name}.html`);
+      const html = sc
+        .generateHarness()
+        .replace('<head>', `<head>\n        ${deterministicDateScript}`)
+        .replace('</body>', `        ${disableAnimationsStyle}\n      </body>`);
+      fs.writeFileSync(harnessPath, html);
+      targetUrl = toFileUrl(harnessPath);
     }
-    fs.writeFileSync(baselinePngPath, buf);
-    console.log(`  UPDATED BASELINE: ${sc.name}.png (${buf.length} bytes, 1280x800)`);
-  } else {
+
+    const outPngPath = path.join(outputDir, `${sc.name}.png`);
+    const baselinePngPath = path.join(baselinesDir, `${sc.name}.png`);
+    const diffPngPath = path.join(outputDir, `${sc.name}.diff.png`);
+    const winOutPng = toWindowsPath(outPngPath);
+
+    // Capture headless screenshot with 1280x800 resolution matching app windows
+    await execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1000',
+      `--screenshot=${winOutPng}`,
+      '--window-size=1280,800',
+      targetUrl
+    ]);
+
+    assert(fs.existsSync(outPngPath), `Screenshot file ${outPngPath} was not created`);
+    const buf = fs.readFileSync(outPngPath);
+
+    // Assert valid PNG magic bytes
+    assert.strictEqual(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'File must be a valid PNG');
+
+    // Assert minimum file size (ensuring non-blank rendered UI)
+    assert(buf.length > 5000, `Screenshot size (${buf.length} bytes) is suspiciously small`);
+
+    // Assert PNG width and height chunk (IHDR)
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.strictEqual(width, 1280, `Expected width 1280, got ${width}`);
+    assert.strictEqual(height, 800, `Expected height 800, got ${height}`);
+
+    if (updateBaselines) {
+      if (fs.existsSync(baselinePngPath)) {
+        fs.unlinkSync(baselinePngPath);
+      }
+      fs.writeFileSync(baselinePngPath, buf);
+      return `[${i + 1}/${scenarios.length}] UPDATED BASELINE: ${sc.name}.png (${buf.length} bytes, 1280x800)`;
+    }
+
     assert(
       fs.existsSync(baselinePngPath),
       `Missing baseline screenshot ${baselinePngPath}. Run "npm run test:update-baselines" inside WSL to generate baselines.`
@@ -693,13 +728,13 @@ for (let i = 0; i < scenarios.length; i++) {
       fs.unlinkSync(diffPngPath);
     }
 
-    console.log(
-      `  PASS: ${sc.name}.png (${buf.length} bytes, 1280x800, diff: ${result.diffPercent.toFixed(3)}%)`
-    );
-  }
+    return `[${i + 1}/${scenarios.length}] PASS: ${sc.name}.png (${buf.length} bytes, 1280x800, diff: ${result.diffPercent.toFixed(3)}%)`;
+  });
 
-  passedCount++;
-}
+  for (const msg of scenarioResults) {
+    console.log(msg);
+    passedCount++;
+  }
 
 // Real Headless Chromium/Edge DOM Geometry Verification:
 // 1. Verify .desktop-test-notif-btn keeps identical width, height, and outline-style='none' on click
@@ -762,19 +797,6 @@ for (let i = 0; i < scenarios.length; i++) {
     </body>
     </html>`
   );
-  const domOut = execSync(
-    `"${browserPath}" --headless=new --virtual-time-budget=1500 --dump-dom --window-size=740,540 "${toFileUrl(geomPath)}"`,
-    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
-  );
-  const match = domOut.match(/data-notif-check="([^"]+)"/);
-  assert(match, 'Headless browser must compute data-notif-check geometry');
-  const check = JSON.parse(match[1].replace(/&quot;/g, '"'));
-  assert.strictEqual(check.beforeW, check.afterW, `Test notification button width must not jump (${check.beforeW} -> ${check.afterW})`);
-  assert.strictEqual(check.beforeH, check.afterH, `Test notification button height must not jump (${check.beforeH} -> ${check.afterH})`);
-  assert(check.outline === 'none' || check.outlineW === '0px', `Test notification button must not show focus outline (got style=${check.outline}, width=${check.outlineW})`);
-  assert.strictEqual(check.textAfter, 'Notification sent');
-  assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
-  assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x540 (got ${check.cardTitleH}px)`);
 
   // Verify floating menu content height fits snugly inside 264px
   const menuGeomPath = path.join(harnessDir, 'menu-geometry-check.html');
@@ -797,24 +819,7 @@ for (let i = 0; i < scenarios.length; i++) {
     </body>
     </html>`
   );
-  const menuDomOut = execSync(
-    `"${browserPath}" --headless=new --virtual-time-budget=1000 --dump-dom --window-size=400,400 "${toFileUrl(menuGeomPath)}"`,
-    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
-  );
-  const menuMatch = menuDomOut.match(/data-menu-h="(\d+)"/);
-  assert(menuMatch, 'Headless browser must compute data-menu-h');
-  const menuH = parseInt(menuMatch[1], 10);
-  // Extract inner_size(268.0, H) from desktop-mail and desktop-calendar to ensure exact pixel fit
-  for (const appName of ['desktop-mail', 'desktop-calendar']) {
-    const libSrc = fs.readFileSync(path.join(root, 'apps', appName, 'src-tauri', 'src', 'lib.rs'), 'utf8');
-    const sizeMatch = libSrc.match(/WebviewWindowBuilder::new\(app,\s*"menu"[\s\S]*?\.inner_size\(268\.0,\s*([0-9.]+)\)/);
-    assert(sizeMatch, `${appName} must configure inner_size(268.0, ...) on menu window`);
-    const configuredH = parseFloat(sizeMatch[1]);
-    assert(
-      Math.abs(configuredH - menuH) <= 4,
-      `${appName} floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
-    );
-  }
+
   // Verify Update pill SVG icon and label are vertically centered with each other
   const pillGeomPath = path.join(harnessDir, 'pill-geometry-check.html');
   fs.writeFileSync(
@@ -845,10 +850,59 @@ for (let i = 0; i < scenarios.length; i++) {
     </body>
     </html>`
   );
-  const pillDomOut = execSync(
-    `"${browserPath}" --headless=new --virtual-time-budget=1000 --dump-dom --window-size=600,100 "${toFileUrl(pillGeomPath)}"`,
-    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
-  );
+
+  const [geomRes, menuRes, pillRes] = await Promise.all([
+    execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1500',
+      '--dump-dom',
+      '--window-size=740,540',
+      toFileUrl(geomPath)
+    ]),
+    execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1000',
+      '--dump-dom',
+      '--window-size=400,400',
+      toFileUrl(menuGeomPath)
+    ]),
+    execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1000',
+      '--dump-dom',
+      '--window-size=600,100',
+      toFileUrl(pillGeomPath)
+    ])
+  ]);
+
+  const domOut = geomRes.stdout;
+  const match = domOut.match(/data-notif-check="([^"]+)"/);
+  assert(match, 'Headless browser must compute data-notif-check geometry');
+  const check = JSON.parse(match[1].replace(/&quot;/g, '"'));
+  assert.strictEqual(check.beforeW, check.afterW, `Test notification button width must not jump (${check.beforeW} -> ${check.afterW})`);
+  assert.strictEqual(check.beforeH, check.afterH, `Test notification button height must not jump (${check.beforeH} -> ${check.afterH})`);
+  assert(check.outline === 'none' || check.outlineW === '0px', `Test notification button must not show focus outline (got style=${check.outline}, width=${check.outlineW})`);
+  assert.strictEqual(check.textAfter, 'Notification sent');
+  assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
+  assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x540 (got ${check.cardTitleH}px)`);
+
+  const menuDomOut = menuRes.stdout;
+  const menuMatch = menuDomOut.match(/data-menu-h="(\d+)"/);
+  assert(menuMatch, 'Headless browser must compute data-menu-h');
+  const menuH = parseInt(menuMatch[1], 10);
+  // Extract inner_size(268.0, H) from desktop-mail and desktop-calendar to ensure exact pixel fit
+  for (const appName of ['desktop-mail', 'desktop-calendar']) {
+    const libSrc = fs.readFileSync(path.join(root, 'apps', appName, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+    const sizeMatch = libSrc.match(/WebviewWindowBuilder::new\(app,\s*"menu"[\s\S]*?\.inner_size\(268\.0,\s*([0-9.]+)\)/);
+    assert(sizeMatch, `${appName} must configure inner_size(268.0, ...) on menu window`);
+    const configuredH = parseFloat(sizeMatch[1]);
+    assert(
+      Math.abs(configuredH - menuH) <= 4,
+      `${appName} floating menu inner_size height (${configuredH}px) must match actual rendered height (${menuH}px) within 4px`
+    );
+  }
+
+  const pillDomOut = pillRes.stdout;
   const pillMatch = pillDomOut.match(/data-pill-diff="([0-9.]+)"/);
   assert(pillMatch, 'Headless browser must compute data-pill-diff');
   const pillDiff = parseFloat(pillMatch[1]);
@@ -868,3 +922,12 @@ if (updateBaselines) {
   console.log(`\nALL ${passedCount} UI SCREENSHOT VISUAL REGRESSION TESTS PASSED SUCCESSFULLY!`);
   console.log(`Artifacts saved in: ${outputDir}`);
 }
+}
+
+main().catch((err) => {
+  try {
+    fs.rmSync(harnessDir, { recursive: true, force: true });
+  } catch (_) {}
+  console.error(err);
+  process.exit(1);
+});

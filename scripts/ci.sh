@@ -19,6 +19,28 @@ echo "============================================================"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+# When running from WSL against a Windows /mnt/* checkout, keep Cargo target artifacts
+# and a cached copy of node_modules on native Linux ext4 to avoid 9p filesystem overhead
+# and Windows Defender real-time scanning during compilation.
+if [[ "$REPO_ROOT" == /mnt/* ]]; then
+  CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/desktop-google-apps"
+  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$CACHE_ROOT/target}"
+  if [ -d "$REPO_ROOT/node_modules" ] && [ -f "$REPO_ROOT/package-lock.json" ]; then
+    NM_CACHE="$CACHE_ROOT/node_modules"
+    NM_STAMP="$CACHE_ROOT/package-lock.json.stamp"
+    if [ ! -d "$NM_CACHE" ] || [ ! -f "$NM_STAMP" ] || ! cmp -s "$REPO_ROOT/package-lock.json" "$NM_STAMP"; then
+      echo "-> Syncing node_modules to WSL ext4 cache for fast test execution..."
+      mkdir -p "$CACHE_ROOT"
+      rm -rf "$NM_CACHE.tmp"
+      cp -a "$REPO_ROOT/node_modules" "$NM_CACHE.tmp"
+      rm -rf "$NM_CACHE"
+      mv "$NM_CACHE.tmp" "$NM_CACHE"
+      cp "$REPO_ROOT/package-lock.json" "$NM_STAMP"
+    fi
+    export DESKTOP_NODE_MODULES_CACHE="$NM_CACHE"
+  fi
+fi
+
 # Step 1: Format Check
 echo ""
 echo "-> [1/8] Checking Rust code formatting (cargo fmt)..."

@@ -45,6 +45,15 @@ assert.ok(pkg.scripts['audit:npm'], 'package.json must define "audit:npm" script
 assert.ok(pkg.scripts.audit, 'package.json must define "audit" script');
 
 const combinedTestScripts = `${pkg.scripts['test:ui']} ${pkg.scripts['test:e2e']}`;
+assert.ok(
+  pkg.scripts['test:ui'].includes('tests/run-suite.js') &&
+    pkg.scripts['test:e2e'].includes('tests/run-suite.js'),
+  'test:ui and test:e2e must use tests/run-suite.js for shared module caching'
+);
+assert.ok(
+  fs.existsSync(path.join(ROOT, 'tests', 'run-suite.js')),
+  'tests/run-suite.js must exist'
+);
 const testFiles = fs
   .readdirSync(path.join(ROOT, 'tests'))
   .filter((name) => name.endsWith('.test.js'))

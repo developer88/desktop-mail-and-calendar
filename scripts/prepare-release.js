@@ -19,7 +19,14 @@ function calculateSha256(filePath) {
 function main() {
   const rootDir = path.resolve(__dirname, '..');
   const distDir = path.join(rootDir, 'dist');
+  const targetBase = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(rootDir, 'target');
   const searchDirs = [
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'release'),
+    path.join(targetBase, 'release'),
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug'),
+    path.join(targetBase, 'debug'),
     path.join(rootDir, 'target', 'x86_64-pc-windows-msvc', 'release'),
     path.join(rootDir, 'target', 'release'),
     path.join(rootDir, 'target', 'x86_64-pc-windows-msvc', 'debug'),

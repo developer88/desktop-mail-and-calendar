@@ -86,7 +86,12 @@ function toWindowsPath(p) {
 // ============================================================================
 console.log('\n[4/5] Running Core Windows Native Icon & TaskbarList3 Tests...');
 {
-  const testPattern = path.join(root, 'target', 'x86_64-pc-windows-msvc', 'debug', 'deps');
+  const targetBase = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(root, 'target');
+  const testPattern = fs.existsSync(path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug', 'deps'))
+    ? path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug', 'deps')
+    : path.join(root, 'target', 'x86_64-pc-windows-msvc', 'debug', 'deps');
   if (fs.existsSync(testPattern)) {
     const files = fs.readdirSync(testPattern)
       .filter(f => f.startsWith('desktop_apps_core-') && f.endsWith('.exe'))
