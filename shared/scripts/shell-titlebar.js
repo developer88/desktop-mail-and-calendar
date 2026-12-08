@@ -208,6 +208,13 @@
 
       btn.appendChild(createAvatarContent(acc, idx, 'desktop-account-avatar-img', 'desktop-account-avatar-fallback'));
 
+      if (!isCalendar && acc.unread_count > 0) {
+        const dot = document.createElement('span');
+        dot.className = 'desktop-account-unread-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        btn.appendChild(dot);
+      }
+
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();

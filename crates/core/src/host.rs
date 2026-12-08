@@ -708,6 +708,19 @@ mod windows_host {
                         }
                         return;
                     }
+                    if let Some(hex_data) = cmd.strip_prefix("open_external:") {
+                        if let Some(raw_url) = crate::scripts::from_hex(hex_data) {
+                            let target = crate::get_external_browser_target(&raw_url);
+                            if crate::should_open_in_external_browser(&target, kind)
+                                || crate::should_open_in_external_browser(&raw_url, kind)
+                            {
+                                if let Ok(parsed) = crate::validate_external_url(&target) {
+                                    let _ = shell_open(&app_cmd, parsed.as_str());
+                                }
+                            }
+                        }
+                        return;
+                    }
                     if kind == AppKind::Mail {
                         if let Some(unread_str) = cmd.strip_prefix("unread:") {
                             if let Ok(count) = unread_str.parse::<u32>() {

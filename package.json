@@ -23,7 +23,9 @@
     "build:calendar": "cargo build --target x86_64-pc-windows-msvc --package desktop-calendar --bin desktop-calendar --release",
     "ci": "bash scripts/ci.sh",
     "build:installers": "node scripts/build-installers.js",
-    "release:prepare": "node scripts/prepare-release.js"
+    "release:prepare": "node scripts/prepare-release.js",
+    "version:sync": "node scripts/sync-version.js",
+    "version": "node scripts/sync-version.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.0",

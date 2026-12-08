@@ -152,10 +152,12 @@ pub fn get_shell_bundle(app_kind: AppKind) -> String {
     let escaped_accent = accent_css.replace('\\', "\\\\").replace('`', "\\`");
     let escaped_shell = SHELL_CSS.replace('\\', "\\\\").replace('`', "\\`");
     let accent_hex = accent.to_hex_rgb();
+    let app_version = env!("CARGO_PKG_VERSION");
 
     format!(
         r#"
 (function() {{
+    window.APP_VERSION = "{app_version}";
     window.__DESKTOP_APP_KIND__ = "{app_kind_str}";
     window.__DESKTOP_SHELL_ONLY__ = true;
     window.__DESKTOP_FIRST_RUN__ = false;
@@ -228,10 +230,12 @@ pub fn get_dialog_bundle(app_kind: AppKind, mode: &str, is_first_run: bool) -> S
     let escaped_shell = SHELL_CSS.replace('\\', "\\\\").replace('`', "\\`");
     let escaped_theme = WIN11_THEME_CSS.replace('\\', "\\\\").replace('`', "\\`");
     let accent_hex = accent.to_hex_rgb();
+    let app_version = env!("CARGO_PKG_VERSION");
 
     format!(
         r#"
 (function() {{
+    window.APP_VERSION = "{app_version}";
     window.__DESKTOP_APP_KIND__ = "{app_kind_str}";
     window.__DESKTOP_DIALOG_MODE__ = "{mode}";
     window.__DESKTOP_FIRST_RUN__ = {is_first_run};
@@ -366,10 +370,12 @@ pub fn get_injected_bundle(app_kind: AppKind, is_first_run: bool) -> String {
         AppKind::Mail => UNREAD_OBSERVER_SCRIPT,
         AppKind::Calendar => CALENDAR_DATE_SCRIPT,
     };
+    let app_version = env!("CARGO_PKG_VERSION");
 
     format!(
         r#"
 (function() {{
+    window.APP_VERSION = "{app_version}";
     window.__DESKTOP_APP_KIND__ = "{app_kind_str}";
     window.__DESKTOP_FIRST_RUN__ = {is_first_run};
     window.__DESKTOP_ACCENT_COLOR__ = {{
@@ -675,20 +681,20 @@ mod tests {
     #[test]
     fn test_bundle_version_matches_cargo_pkg_version() {
         let pkg_version = env!("CARGO_PKG_VERSION");
+        let expected = format!("window.APP_VERSION = \"{}\";", pkg_version);
         for kind in [AppKind::Mail, AppKind::Calendar] {
-            let bundle = get_injected_bundle(kind, true);
-            assert!(
-                bundle.contains(&format!("currentVer = '{}'", pkg_version)),
-                "Bundle for {:?} must contain currentVer = '{}'",
-                kind,
-                pkg_version
-            );
-            assert!(
-                bundle.contains(&format!("verNum.textContent = '{}'", pkg_version)),
-                "Bundle for {:?} must display Build Version {}",
-                kind,
-                pkg_version
-            );
+            for bundle in [
+                get_injected_bundle(kind, true),
+                get_shell_bundle(kind),
+                get_dialog_bundle(kind, "settings", false),
+            ] {
+                assert!(
+                    bundle.contains(&expected),
+                    "Bundle for {:?} must inject {}",
+                    kind,
+                    expected
+                );
+            }
         }
     }
 

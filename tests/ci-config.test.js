@@ -67,4 +67,38 @@ for (const file of testFiles) {
     `Test file tests/${file} is not registered in package.json test:ui or test:e2e`
   );
 }
-console.log(`PASS: All ${testFiles.length} test suites in tests/ are wired into package.json and local CI.`);
+
+// Enforce single-source-of-truth version consistency from root package.json
+const expectedVersion = pkg.version;
+const syncedJsonManifests = [
+  'apps/desktop-mail/package.json',
+  'apps/desktop-calendar/package.json',
+  'apps/desktop-mail/src-tauri/tauri.conf.json',
+  'apps/desktop-calendar/src-tauri/tauri.conf.json'
+];
+for (const rel of syncedJsonManifests) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  assert.strictEqual(
+    manifest.version,
+    expectedVersion,
+    `${rel} version (${manifest.version}) must match root package.json (${expectedVersion}). Run "npm run version:sync".`
+  );
+}
+const cargoToml = fs.readFileSync(path.join(ROOT, 'Cargo.toml'), 'utf8');
+const cargoMatch = cargoToml.match(/\[workspace\.package\][\s\S]*?\bversion\s*=\s*"([^"]+)"/);
+assert.ok(cargoMatch, 'Cargo.toml must declare [workspace.package] version');
+assert.strictEqual(
+  cargoMatch[1],
+  expectedVersion,
+  `Cargo.toml version (${cargoMatch[1]}) must match root package.json (${expectedVersion}). Run "npm run version:sync".`
+);
+
+for (const scriptRel of ['shared/scripts/settings-dialog.js', 'shared/scripts/update-checker.js']) {
+  const scriptSrc = fs.readFileSync(path.join(ROOT, scriptRel), 'utf8');
+  assert.ok(
+    !scriptSrc.includes(expectedVersion),
+    `${scriptRel} must not hardcode release version ${expectedVersion}; rely on window.APP_VERSION`
+  );
+}
+
+console.log(`PASS: All ${testFiles.length} test suites in tests/ are wired into package.json and local CI, and version ${expectedVersion} is synced from root package.json.`);

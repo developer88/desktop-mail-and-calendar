@@ -42,6 +42,7 @@ function buildInjectedBundle(appKind, isFirstRun = true) {
         b: 212,
         a: 255
     };
+    window.APP_VERSION = "${pkgJson.version}";
     var APP_KIND = "${appKindStr}";
     var PRIMARY_HOST = "${primaryHost}";
 
@@ -402,7 +403,13 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
     'Standalone subview link (view=lg) must keep target="_blank" so on_new_window opens overlay subview'
   );
 
-  // Verify external Meet link with target="_blank" is NOT rewritten to "_self"
+  // Verify external Meet link, Sixt Unsubscribe link, Google /url redirect, and window.open route via open_external
+  const enqueuedCmds = [];
+  window.__desktop_enqueue_cmd = (cmd) => {
+    enqueuedCmds.push(cmd);
+  };
+  const decodeHexCmd = (prefix, cmd) => Buffer.from(cmd.slice(prefix.length), 'hex').toString('utf8');
+
   const meetLink = document.createElement('a');
   meetLink.id = 'meet-link';
   meetLink.href = 'https://meet.google.com/abc-defg-hij';
@@ -410,6 +417,58 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   document.body.appendChild(meetLink);
   meetLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.strictEqual(meetLink.target, '_blank', 'External Meet link must keep target="_blank" for external browser');
+  assert(
+    enqueuedCmds.some((c) => c.startsWith('open_external:') && decodeHexCmd('open_external:', c) === 'https://meet.google.com/abc-defg-hij'),
+    'Clicking external Meet link must enqueue open_external command'
+  );
+
+  const unsubLink = document.createElement('a');
+  unsubLink.href = 'https://click.e.sixt.com/unsubscribe?id=123&token=abc';
+  unsubLink.target = '_blank';
+  document.body.appendChild(unsubLink);
+  const unsubEv = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+  unsubLink.dispatchEvent(unsubEv);
+  assert(unsubEv.defaultPrevented, 'External Unsubscribe click must call preventDefault()');
+  assert(
+    enqueuedCmds.some(
+      (c) =>
+        c.startsWith('open_external:') &&
+        decodeHexCmd('open_external:', c) === 'https://click.e.sixt.com/unsubscribe?id=123&token=abc'
+    ),
+    'Clicking external Unsubscribe link must enqueue open_external command'
+  );
+
+  const googleRedirectLink = document.createElement('a');
+  googleRedirectLink.href = 'https://www.google.com/url?q=https%3A%2F%2Fsixt.com%2Funsubscribe';
+  googleRedirectLink.target = '_blank';
+  document.body.appendChild(googleRedirectLink);
+  googleRedirectLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert(
+    enqueuedCmds.some(
+      (c) =>
+        c.startsWith('open_external:') &&
+        decodeHexCmd('open_external:', c) === 'https://www.google.com/url?q=https%3A%2F%2Fsixt.com%2Funsubscribe'
+    ),
+    'Clicking Google /url?q= external redirect link must enqueue open_external command'
+  );
+
+  // Programmatic window.open() to external URL
+  const winOpenRet = window.open('https://example.com/privacy', '_blank', 'noopener');
+  assert.strictEqual(winOpenRet, null, 'External window.open() must be intercepted and return null');
+  assert(
+    enqueuedCmds.some(
+      (c) => c.startsWith('open_external:') && decodeHexCmd('open_external:', c) === 'https://example.com/privacy'
+    ),
+    'External window.open() must enqueue open_external command'
+  );
+
+  // Attachment URL on googleusercontent.com must NOT be treated as external browser link
+  const beforeAttCount = enqueuedCmds.length;
+  const attLink = document.createElement('a');
+  attLink.href = 'https://mail-attachment.googleusercontent.com/attachment';
+  document.body.appendChild(attLink);
+  attLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.strictEqual(enqueuedCmds.length, beforeAttCount, 'Attachment link must not trigger open_external');
 
   // Verify mailto: link with query params routes cleanly via __DESKTOP_NAVIGATE__
   let navigatedUrl = null;

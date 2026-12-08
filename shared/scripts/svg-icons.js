@@ -723,6 +723,18 @@
     return ACCOUNT_GRADIENTS[idx % ACCOUNT_GRADIENTS.length];
   }
 
+  function upgradeAvatarUrl(url) {
+    if (!url || typeof url !== 'string') return url;
+    if (!url.includes('googleusercontent.com') && !url.includes('ggpht.com')) return url;
+    if (/=s\d+(?:-[^/?#]*)?(?:[?#].*)?$/.test(url)) {
+      return url.replace(/=s\d+([^/?#]*)/, '=s128$1');
+    }
+    if (/\/s\d+(-c)?\//.test(url)) {
+      return url.replace(/\/s\d+(-c)?\//, '/s128$1/');
+    }
+    return url;
+  }
+
   function createAvatarContent(acc, idx, imgClass, fallbackClass) {
     const initials = getAccountInitials(acc, idx);
     const fallback = document.createElement('span');
@@ -743,7 +755,7 @@
       img.className = imgClass;
       img.alt = '';
       img.setAttribute('referrerpolicy', 'no-referrer');
-      img.src = acc.avatar_url;
+      img.src = upgradeAvatarUrl(acc.avatar_url);
       img.addEventListener('error', () => {
         if (img.parentNode) {
           img.parentNode.replaceChild(fallback, img);

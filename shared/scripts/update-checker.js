@@ -8,11 +8,11 @@
   const isCalendar = NS.isCalendar;
   const createSvgIcon = NS.createSvgIcon;
 
-  // Application Version & Update Management
-  const currentVer = '1.0.0-rc1';
+  // Application Version & Update Management (injected via window.APP_VERSION from Cargo)
+  const fallbackVer = '0.0.0';
 
   function getAppVersion() {
-    return (typeof window !== 'undefined' && window.APP_VERSION) || currentVer;
+    return (typeof window !== 'undefined' && window.APP_VERSION) || fallbackVer;
   }
 
   function isNewerVersion(latest, current) {

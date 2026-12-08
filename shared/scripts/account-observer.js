@@ -44,6 +44,18 @@
     return beforeEmail;
   }
 
+  function upgradeAvatarUrl(url) {
+    if (!url || typeof url !== 'string') return url;
+    if (!url.includes('googleusercontent.com') && !url.includes('ggpht.com')) return url;
+    if (/=s\d+(?:-[^/?#]*)?(?:[?#].*)?$/.test(url)) {
+      return url.replace(/=s\d+([^/?#]*)/, '=s128$1');
+    }
+    if (/\/s\d+(-c)?\//.test(url)) {
+      return url.replace(/\/s\d+(-c)?\//, '/s128$1/');
+    }
+    return url;
+  }
+
   function extractProfile() {
     let email = '';
     let name = '';
@@ -95,7 +107,8 @@
       }
     } catch (_) {}
 
-    return { email: email || null, name: name || null, avatar_url: avatarUrl || null };
+    const upgradedAvatar = avatarUrl ? upgradeAvatarUrl(avatarUrl) : null;
+    return { email: email || null, name: name || null, avatar_url: upgradedAvatar };
   }
 
   function reportIfChanged() {

@@ -105,6 +105,24 @@ console.log('[1/4] PASS: Trusted Types CSP compliance verified.');
   assert(!circles[0].classList.contains('active'));
   assert(circles[1].classList.contains('active'));
 
+  // Concept A: Mail unread dot rendered only on accounts with unread_count > 0
+  assert(circles[0].querySelector('.desktop-account-unread-dot'), 'Account with unread_count=3 must show unread dot');
+  assert(circles[1].querySelector('.desktop-account-unread-dot'), 'Account with unread_count=4 must show unread dot');
+  assert(!circles[2].querySelector('.desktop-account-unread-dot'), 'Account with unread_count=0 must NOT show unread dot');
+
+  // High-res avatar URL upgrade in titlebar (e.g. =s32-c -> =s128-c)
+  window.__desktop_update_accounts({
+    active_account_id: 'default',
+    accounts: [
+      { id: 'default', email: 'personal@gmail.com', name: 'Personal User', avatar_url: 'https://lh3.googleusercontent.com/a/p=s32-c', unread_count: 1 },
+      { id: 'acct-2', email: 'work@company.com', name: 'Work User', avatar_url: 'https://lh3.googleusercontent.com/a/w=s48-c-mo', unread_count: 0 }
+    ],
+    notifications_enabled: true
+  });
+  const upgradedImgs = stack.querySelectorAll('.desktop-account-avatar-img');
+  assert.strictEqual(upgradedImgs[0].src, 'https://lh3.googleusercontent.com/a/p=s128-c');
+  assert.strictEqual(upgradedImgs[1].src, 'https://lh3.googleusercontent.com/a/w=s128-c-mo');
+
   // Unsigned-in account (no name/email) renders SVG user icon instead of raw number
   window.__desktop_update_accounts({
     active_account_id: 'default',
@@ -226,7 +244,7 @@ console.log('[1/4] PASS: Trusted Types CSP compliance verified.');
     const parsed = JSON.parse(Buffer.from(bytes).toString('utf8'));
     assert.strictEqual(parsed.email, 'andrey@example.com');
     assert.strictEqual(parsed.name, 'Andrey Eremin');
-    assert.strictEqual(parsed.avatar_url, 'https://lh3.googleusercontent.com/a/avatar123=s64');
+    assert.strictEqual(parsed.avatar_url, 'https://lh3.googleusercontent.com/a/avatar123=s128');
     console.log('[4/4] PASS: Account observer profile extraction verified.');
     console.log('\nALL MULTI-ACCOUNT UI & OBSERVER TESTS PASSED!');
     process.exit(0);

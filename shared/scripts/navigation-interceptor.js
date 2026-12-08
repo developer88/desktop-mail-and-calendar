@@ -88,6 +88,116 @@
     return false;
   }
 
+  function isExternalGoogleWebApp(host, path) {
+    const extHosts = [
+      'meet.google.com',
+      'docs.google.com',
+      'sheets.google.com',
+      'slides.google.com',
+      'forms.google.com',
+      'drive.google.com',
+      'sites.google.com',
+      'chat.google.com',
+      'workspace.google.com',
+      'blog.google',
+      'youtube.com',
+      'youtu.be',
+      'g.co',
+      'goo.gl',
+      'calendar.app.google',
+      'maps.google.com',
+      'photos.google.com',
+      'gemini.google.com',
+      'one.google.com',
+      'support.google.com',
+      'policies.google.com',
+      'myactivity.google.com',
+      'takeout.google.com',
+      'store.google.com',
+      'news.google.com',
+      'translate.google.com',
+      'groups.google.com',
+      'classroom.google.com',
+      'admin.google.com',
+      'cloud.google.com',
+      'developers.google.com',
+      'script.google.com',
+      'colab.research.google.com',
+      'scholar.google.com',
+      'books.google.com',
+    ];
+    for (let i = 0; i < extHosts.length; i++) {
+      if (host === extHosts[i] || host.endsWith('.' + extHosts[i])) {
+        return true;
+      }
+    }
+    if (typeof APP_KIND !== 'undefined') {
+      if (APP_KIND === 'mail' && (host === 'calendar.google.com' || host.startsWith('calendar.google.'))) {
+        return true;
+      }
+      if (APP_KIND === 'calendar' && (host === 'mail.google.com' || host.startsWith('mail.google.'))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isExternalBrowserUrl(url) {
+    if (!url) return false;
+    const proto = (url.protocol || '').toLowerCase();
+    if (proto !== 'http:' && proto !== 'https:') return false;
+    const host = (url.hostname || '').toLowerCase();
+    const path = url.pathname || '';
+    if (path === '/url' && isGoogleHost(host)) {
+      try {
+        const target = url.searchParams.get('q') || url.searchParams.get('url');
+        if (target) {
+          const targetUrl = new URL(target, window.location.href);
+          if (targetUrl.href !== url.href) {
+            return isExternalBrowserUrl(targetUrl);
+          }
+        }
+      } catch (_) {}
+    }
+    if (host === 'accounts.google.com' || host.startsWith('accounts.google.') || host === 'myaccount.google.com') {
+      return false;
+    }
+    if (!isGoogleHost(host)) {
+      return true;
+    }
+    return isExternalGoogleWebApp(host, path);
+  }
+
+  function toHex(str) {
+    try {
+      const bytes = new TextEncoder().encode(str);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function openExternalUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return;
+    const hex = toHex(rawUrl);
+    if (!hex) return;
+    if (typeof window.__desktop_enqueue_cmd === 'function') {
+      window.__desktop_enqueue_cmd('open_external:' + hex, 120);
+    } else {
+      const prev = document.title;
+      document.title = '__desktop_cmd__:open_external:' + hex;
+      setTimeout(() => {
+        if (document.title.startsWith('__desktop_cmd__:')) {
+          document.title = prev;
+        }
+      }, 120);
+    }
+  }
+
   function isInternalUrl(url) {
     if (!url) return false;
     const proto = (url.protocol || '').toLowerCase();
@@ -212,6 +322,12 @@
 
     try {
       const url = new URL(href, window.location.href);
+      if (isExternalBrowserUrl(url)) {
+        event.preventDefault();
+        event.stopPropagation();
+        openExternalUrl(url.href);
+        return;
+      }
       if (isInternalUrl(url) && !isStandaloneSubviewUrl(url)) {
         // If an internal link requested a new window/tab, redirect in current window so it doesn't get blocked
         if (target.target === '_blank' || target.getAttribute('target') === '_blank') {
@@ -220,4 +336,23 @@
       }
     } catch (_) {}
   }, true);
+
+  // Also intercept programmatic window.open() calls to external URLs (e.g. target=_blank JS handlers)
+  try {
+    const origWindowOpen = window.open;
+    if (typeof origWindowOpen === 'function') {
+      window.open = function(urlArg) {
+        if (typeof urlArg === 'string' && urlArg.trim()) {
+          try {
+            const parsed = new URL(urlArg, window.location.href);
+            if (isExternalBrowserUrl(parsed)) {
+              openExternalUrl(parsed.href);
+              return null;
+            }
+          } catch (_) {}
+        }
+        return origWindowOpen.apply(this, arguments);
+      };
+    }
+  } catch (_) {}
 })();
