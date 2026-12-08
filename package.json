@@ -1,6 +1,6 @@
 {
   "name": "desktop-mail-and-calendar",
-  "version": "0.9.0",
+  "version": "1.0.0-rc1",
   "private": true,
   "description": "Native-feeling Windows 11 desktop applications for webmail and calendar built with Tauri v2",
   "workspaces": [

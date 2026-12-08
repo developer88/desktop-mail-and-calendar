@@ -365,7 +365,7 @@ console.log('\n[1/5] Testing Desktop Mail full E2E lifecycle...');
   assert.strictEqual(coffeeLink.getAttribute('target'), '_blank');
   const coffeeImg = coffeeLink.querySelector('img');
   assert(coffeeImg, 'Buy Me a Coffee link must contain image');
-  assert(coffeeImg.getAttribute('src').startsWith('data:image/svg+xml'), 'Ko-fi badge must use local SVG data URI');
+  assert(coffeeImg.getAttribute('src').startsWith('data:image/png;base64,'), 'Ko-fi badge must use bundled local PNG data URI');
   assert.strictEqual(coffeeImg.getAttribute('alt'), 'Buy Me a Coffee at ko-fi.com');
 
   // Close settings via Win11 Close button
@@ -500,7 +500,7 @@ console.log('\n[2/5] Testing Desktop Calendar full E2E lifecycle...');
   assert.strictEqual(calCoffeeLink.getAttribute('target'), '_blank');
   const calCoffeeImg = calCoffeeLink.querySelector('img');
   assert(calCoffeeImg, 'Buy Me a Coffee link must contain image');
-  assert(calCoffeeImg.getAttribute('src').startsWith('data:image/svg+xml'), 'Calendar Ko-fi badge must use local SVG data URI');
+  assert(calCoffeeImg.getAttribute('src').startsWith('data:image/png;base64,'), 'Calendar Ko-fi badge must use bundled local PNG data URI');
   assert.strictEqual(calCoffeeImg.getAttribute('alt'), 'Buy Me a Coffee at ko-fi.com');
 
   // 2e. Verify Protocol & File Association registration in Settings

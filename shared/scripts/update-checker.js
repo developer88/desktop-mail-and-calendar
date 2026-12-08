@@ -9,7 +9,7 @@
   const createSvgIcon = NS.createSvgIcon;
 
   // Application Version & Update Management
-  const currentVer = '0.9.0';
+  const currentVer = '1.0.0-rc1';
 
   function getAppVersion() {
     return (typeof window !== 'undefined' && window.APP_VERSION) || currentVer;

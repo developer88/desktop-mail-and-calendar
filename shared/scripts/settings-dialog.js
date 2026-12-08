@@ -752,7 +752,7 @@
         verLeft.textContent = 'Build Version ';
         const verNum = document.createElement('span');
         verNum.className = 'desktop-version-num';
-        verNum.textContent = '0.9.0';
+        verNum.textContent = '1.0.0-rc1';
         if (typeof window !== 'undefined' && window.APP_VERSION) {
           verNum.textContent = window.APP_VERSION;
         }

@@ -37,7 +37,7 @@ async function buildInstaller(config) {
   const tempNsiPath = path.join(rootDir, `installer-${config.appId}.nsi`);
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
   const appVersion = pkg.version;
-  const quadVersion = appVersion.split('.').concat(['0', '0', '0']).slice(0, 4).join('.');
+  const quadVersion = appVersion.split(/[-+]/)[0].split('.').concat(['0', '0', '0']).slice(0, 4).join('.');
 
   if (!fs.existsSync(distDir)) {
     fs.mkdirSync(distDir, { recursive: true });
