@@ -82,7 +82,7 @@ The following terms are presented in the setup installers ([`shared/installer/di
    * All session credentials and data reside exclusively between your local Microsoft Edge WebView2 runtime and Google's official servers.
 4. **Technical Architecture:**
    * **Standard Windows 11 Edge User-Agent:** Both applications configure the WebView2 runtime with a standard Microsoft Edge on Windows 11 `User-Agent` string (`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`) so Google Workspace services deliver full desktop functionality without flagging the embedded WebView2 suffix.
-   * **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints), the injection bundle's `isAuthFlow()` guard disables custom link interception and DOM observers so sign-in pages operate undisturbed. Only the universal `shell.css` frameless window titlebar and first-run dialog remain active so you can drag, minimize, maximize, or close the window during sign-in.
+   * **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints), the content bundle's `isAuthFlow()` guard disables custom link interception, notification bridging, and DOM observers so sign-in pages operate undisturbed. The frameless window titlebar (`shell.html`) and dialogs (`dialog.html`) run in separate, isolated WebViews, keeping drag, minimize, maximize, close, and first-run controls active without injecting CSS or DOM elements into the sign-in page.
 
 ---
 
