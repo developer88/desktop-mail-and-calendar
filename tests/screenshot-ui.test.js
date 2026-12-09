@@ -481,7 +481,7 @@ const scenarios = [
     name: '15-dialog-settings-general',
     title: 'Child Dialog Window - Settings (General Tab)',
     width: 740,
-    height: 540,
+    height: 620,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -507,7 +507,7 @@ const scenarios = [
     name: '16-dialog-settings-about',
     title: 'Child Dialog Window - About',
     width: 740,
-    height: 540,
+    height: 620,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -578,7 +578,7 @@ const scenarios = [
     name: '19-dialog-settings-accounts',
     title: 'Child Dialog Window - Settings (Accounts Tab)',
     width: 740,
-    height: 540,
+    height: 620,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -627,7 +627,7 @@ const scenarios = [
     name: '20-dialog-settings-privacy',
     title: 'Child Dialog Window - Settings (Privacy & permissions Tab)',
     width: 740,
-    height: 540,
+    height: 620,
     generateHarness: () => `
       <!DOCTYPE html>
       <html class="desktop-dialog-window">
@@ -791,6 +791,8 @@ async function main() {
             var navItems = Array.from(document.querySelectorAll('.desktop-settings-nav-item'));
             var maxNavH = 0;
             var missingTabDescs = [];
+            var aboutScrollH = 0;
+            var aboutClientH = 0;
             navItems.forEach(function(item) {
               item.click();
               var h = item.getBoundingClientRect().height;
@@ -799,7 +801,21 @@ async function main() {
               if (!descEl || !descEl.textContent.trim()) {
                 missingTabDescs.push(item.textContent.trim());
               }
+              if (item.textContent.trim() === 'About') {
+                var contentEl = document.querySelector('.desktop-settings-content');
+                if (contentEl) {
+                  aboutScrollH = contentEl.scrollHeight;
+                  aboutClientH = contentEl.clientHeight;
+                }
+              }
             });
+            var dlgEl = document.getElementById('desktop-settings-dialog');
+            var dlgRect = dlgEl ? dlgEl.getBoundingClientRect() : null;
+            var dlgBorderRadius = dlgEl ? getComputedStyle(dlgEl).borderRadius : '';
+            var topbarEl = document.querySelector('.desktop-settings-topbar');
+            var topbarH = topbarEl ? Math.ceil(topbarEl.getBoundingClientRect().height) : 0;
+            var closeBtnEl = document.querySelector('.desktop-settings-close-btn');
+            var closeRect = closeBtnEl ? closeBtnEl.getBoundingClientRect() : null;
             navItems[0].click();
             var toggleSwitches = Array.from(document.querySelectorAll('.desktop-toggle-switch'));
             var offSwitch = toggleSwitches.find(function(s) { return !s.classList.contains('on'); });
@@ -836,7 +852,12 @@ async function main() {
               cardTitleH: Math.round(cardTitleH),
               missingTabDescs: missingTabDescs,
               toggleCheck: toggleCheck,
-              regTextAfter: regTextAfter
+              regTextAfter: regTextAfter,
+              aboutScrollH: aboutScrollH,
+              topbarH: topbarH,
+              dlgBorderRadius: dlgBorderRadius,
+              closeTop: (closeRect && dlgRect) ? Math.abs(closeRect.top - dlgRect.top) : -1,
+              closeRightGap: (closeRect && dlgRect) ? Math.abs(dlgRect.right - closeRect.right) : -1
             }));
           }, 100);
         });
@@ -947,7 +968,7 @@ async function main() {
       '--headless=new',
       '--virtual-time-budget=1500',
       '--dump-dom',
-      '--window-size=740,540',
+      '--window-size=740,620',
       toFileUrl(geomPath)
     ]),
     execFileAsync(browserPath, [
@@ -982,8 +1003,22 @@ async function main() {
   assert(check.outline === 'none' || check.outlineW === '0px', `Test notification button must not show focus outline (got style=${check.outline}, width=${check.outlineW})`);
   assert.strictEqual(check.textAfter, 'Notification sent');
   assert(check.maxNavH <= 40, `All settings nav items (even active) must stay single-line (max height=${check.maxNavH}px)`);
-  assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x540 (got ${check.cardTitleH}px)`);
+  assert(check.cardTitleH > 0 && check.cardTitleH <= 24, `Desktop Notifications card title must stay single-line at 740x620 (got ${check.cardTitleH}px)`);
   assert.deepStrictEqual(check.missingTabDescs, [], `Every settings tab must render a gray section description (missing on: ${check.missingTabDescs.join(', ')})`);
+  {
+    const hostSrc = fs.readFileSync(path.join(root, 'crates', 'core', 'src', 'host.rs'), 'utf8');
+    const settingsSpecMatch = hostSrc.match(/\(_,\s*_\)\s*=>\s*\(\s*([0-9.]+),\s*([0-9.]+),\s*"Settings"\s*\)/);
+    assert(settingsSpecMatch, 'core host.rs must define dialog_window_spec for Settings');
+    const configuredSettingsH = parseFloat(settingsSpecMatch[2]);
+    const neededAboutH = check.aboutScrollH + check.topbarH;
+    assert(
+      check.aboutScrollH > 0 && neededAboutH <= configuredSettingsH,
+      `About tab content (${neededAboutH}px = ${check.topbarH}px topbar + ${check.aboutScrollH}px content) must fit inside configured settings window height (${configuredSettingsH}px) without vertical scrollbar`
+    );
+  }
+  assert.strictEqual(check.dlgBorderRadius, '0px', `Standalone dialog container must have 0px border-radius so Windows 11 DWM corners clip cleanly without inner gaps (got ${check.dlgBorderRadius})`);
+  assert(check.closeTop >= 0 && check.closeTop <= 0.5, `Close button must sit flush at top=0px without top border gap (got ${check.closeTop}px)`);
+  assert(check.closeRightGap >= 0 && check.closeRightGap <= 0.5, `Close button must sit flush at right edge (got ${check.closeRightGap}px gap)`);
   assert(check.toggleCheck, 'Must find both OFF and ON toggle switches for geometry check');
   assert(check.toggleCheck.offVertDiff <= 1.0, `OFF toggle knob must be vertically centered within 1px (got ${check.toggleCheck.offVertDiff}px)`);
   assert(check.toggleCheck.onVertDiff <= 1.0, `ON toggle knob must be vertically centered within 1px (got ${check.toggleCheck.onVertDiff}px)`);

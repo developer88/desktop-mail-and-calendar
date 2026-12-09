@@ -1450,6 +1450,23 @@ html.desktop-calendar-app body {
 
 
 /* Standalone Child Dialog Window Overrides */
+html.desktop-dialog-window,
+html.desktop-dialog-window body {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  background: #f3f3f3 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.desktop-dialog-window,
+  html.desktop-dialog-window body {
+    background: #202020 !important;
+  }
+}
+
 html.desktop-dialog-window #desktop-settings-overlay,
 html.desktop-dialog-window #desktop-splash-overlay {
   background: transparent !important;
@@ -1463,9 +1480,13 @@ html.desktop-dialog-window #desktop-splash-dialog {
   height: 100vh !important;
   max-width: 100vw !important;
   max-height: 100vh !important;
-  border-radius: 12px !important;
+  border-radius: 0 !important;
   border: none !important;
   box-shadow: none !important;
+}
+
+html.desktop-dialog-window .desktop-settings-main {
+  border-top: none !important;
 }
 
 #desktop-settings-dialog ::-webkit-scrollbar {

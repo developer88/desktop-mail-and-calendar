@@ -22,10 +22,10 @@ pub fn lock_accounts(mutex: &Mutex<AccountsState>) -> MutexGuard<'_, AccountsSta
 pub fn dialog_window_spec(kind: AppKind, mode: &str) -> (f64, f64, &'static str) {
     match (kind, mode) {
         (AppKind::Mail, "welcome") => (520.0, 560.0, "Welcome to Desktop Mail"),
-        (AppKind::Mail, "about") => (740.0, 540.0, "About Desktop Mail"),
+        (AppKind::Mail, "about") => (740.0, 620.0, "About Desktop Mail"),
         (AppKind::Calendar, "welcome") => (520.0, 560.0, "Welcome to Desktop Calendar"),
-        (AppKind::Calendar, "about") => (740.0, 540.0, "About Desktop Calendar"),
-        (_, _) => (740.0, 540.0, "Settings"),
+        (AppKind::Calendar, "about") => (740.0, 620.0, "About Desktop Calendar"),
+        (_, _) => (740.0, 620.0, "Settings"),
     }
 }
 
@@ -2367,7 +2367,7 @@ mod tests {
         );
         assert_eq!(
             dialog_window_spec(AppKind::Mail, "about"),
-            (740.0, 540.0, "About Desktop Mail")
+            (740.0, 620.0, "About Desktop Mail")
         );
         assert_eq!(
             dialog_window_spec(AppKind::Calendar, "welcome"),
@@ -2375,11 +2375,11 @@ mod tests {
         );
         assert_eq!(
             dialog_window_spec(AppKind::Calendar, "about"),
-            (740.0, 540.0, "About Desktop Calendar")
+            (740.0, 620.0, "About Desktop Calendar")
         );
         assert_eq!(
             dialog_window_spec(AppKind::Mail, "settings"),
-            (740.0, 540.0, "Settings")
+            (740.0, 620.0, "Settings")
         );
     }
 
