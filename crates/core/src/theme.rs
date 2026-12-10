@@ -297,8 +297,12 @@ pub unsafe fn apply_window_backdrop_win32(hwnd: isize, backdrop: WindowBackdrop)
     success
 }
 
+/// DWM `DWMWA_BORDER_COLOR` sentinel (`DWMWA_COLOR_NONE`) that suppresses the 1px DWM window border.
+pub const DWM_BORDER_COLOR_NONE: u32 = 0xFFFFFFFE;
+
 /// Applies native Windows 11 hardware-antialiased rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`)
-/// and neutral hairline border (`DWMWA_BORDER_COLOR`) to a frameless dialog window.
+/// and disables the opaque DWM border (`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`) on a frameless
+/// dialog/menu window so flush edge controls (such as the top-right close button) have no 1px border.
 ///
 /// # Safety
 /// `hwnd` must be either `0` or a valid Win32 `HWND` for a live window owned by the current process.
@@ -343,9 +347,10 @@ pub unsafe fn apply_window_rounded_corners_win32(hwnd: isize) -> bool {
             std::mem::size_of::<u32>() as u32,
         );
 
-        // DWMWA_BORDER_COLOR = 34, neutral subtle hairline (0x00DCDCDC COLORREF)
+        // DWMWA_BORDER_COLOR = 34, DWMWA_COLOR_NONE (0xFFFFFFFE) suppresses the 1px DWM border
+        // that would otherwise be drawn over the flush top-right close button on hover.
         const DWMWA_BORDER_COLOR: u32 = 34;
-        let border_color: u32 = 0x00DCDCDC;
+        let border_color: u32 = DWM_BORDER_COLOR_NONE;
         let _ = func(
             hwnd,
             DWMWA_BORDER_COLOR,
@@ -643,6 +648,14 @@ mod tests {
         unsafe {
             assert!(!set_window_enabled_win32(0, false));
             assert!(!set_window_enabled_win32(0, true));
+        }
+    }
+
+    #[test]
+    fn test_apply_window_rounded_corners_win32_null_hwnd_and_border_none() {
+        assert_eq!(DWM_BORDER_COLOR_NONE, 0xFFFFFFFE);
+        unsafe {
+            assert!(!apply_window_rounded_corners_win32(0));
         }
     }
 }
