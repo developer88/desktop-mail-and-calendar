@@ -15,16 +15,66 @@
     return (typeof window !== 'undefined' && window.APP_VERSION) || fallbackVer;
   }
 
+  function compareNaturalAscii(a, b) {
+    const tokensA = a.match(/\d+|[^\d]+/g) || [];
+    const tokensB = b.match(/\d+|[^\d]+/g) || [];
+    for (let i = 0; i < Math.min(tokensA.length, tokensB.length); i++) {
+      const ta = tokensA[i];
+      const tb = tokensB[i];
+      const isNumA = /^\d+$/.test(ta);
+      const isNumB = /^\d+$/.test(tb);
+      if (isNumA && isNumB) {
+        const diff = parseInt(ta, 10) - parseInt(tb, 10);
+        if (diff !== 0) return diff;
+      } else if (ta !== tb) {
+        return ta < tb ? -1 : 1;
+      }
+    }
+    return tokensA.length - tokensB.length;
+  }
+
+  function comparePrerelease(idsA, idsB) {
+    for (let i = 0; i < Math.min(idsA.length, idsB.length); i++) {
+      const a = idsA[i];
+      const b = idsB[i];
+      const isNumA = /^\d+$/.test(a);
+      const isNumB = /^\d+$/.test(b);
+      if (isNumA && isNumB) {
+        const diff = parseInt(a, 10) - parseInt(b, 10);
+        if (diff !== 0) return diff;
+      } else if (isNumA !== isNumB) {
+        return isNumA ? -1 : 1;
+      } else {
+        const cmp = compareNaturalAscii(a, b);
+        if (cmp !== 0) return cmp;
+      }
+    }
+    return idsA.length - idsB.length;
+  }
+
   function isNewerVersion(latest, current) {
-    const p1 = latest.split('.').map((n) => parseInt(n, 10) || 0);
-    const p2 = current.split('.').map((n) => parseInt(n, 10) || 0);
-    for (let i = 0; i < Math.max(p1.length, p2.length); i++) {
-      const num1 = p1[i] || 0;
-      const num2 = p2[i] || 0;
+    function parse(v) {
+      const cleaned = String(v || '').trim().replace(/^v/i, '').split('+')[0];
+      const dashIdx = cleaned.indexOf('-');
+      const core = dashIdx === -1 ? cleaned : cleaned.slice(0, dashIdx);
+      const pre = dashIdx === -1 ? '' : cleaned.slice(dashIdx + 1);
+      return {
+        core: core.split('.').map((n) => parseInt(n, 10) || 0),
+        pre: pre ? pre.split('.') : null
+      };
+    }
+    const p1 = parse(latest);
+    const p2 = parse(current);
+    for (let i = 0; i < Math.max(p1.core.length, p2.core.length); i++) {
+      const num1 = p1.core[i] || 0;
+      const num2 = p2.core[i] || 0;
       if (num1 > num2) return true;
       if (num1 < num2) return false;
     }
-    return false;
+    if (!p1.pre && p2.pre) return true;
+    if (p1.pre && !p2.pre) return false;
+    if (!p1.pre && !p2.pre) return false;
+    return comparePrerelease(p1.pre, p2.pre) > 0;
   }
 
   let activeUpdateInfo = null;

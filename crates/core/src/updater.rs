@@ -67,17 +67,27 @@ pub fn expected_installer_filename(app_kind: AppKind) -> &'static str {
     }
 }
 
-/// Compares dotted SemVer strings (e.g. "0.9.1" vs "0.9.0"), stripping any leading 'v'.
+/// Compares SemVer strings (e.g. "0.9.1" vs "0.9.0", "1.0.0" > "1.0.0-rc2" > "1.0.0-rc1"),
+/// stripping any leading 'v' and ignoring `+build` metadata.
 pub fn is_newer_version(latest: &str, current: &str) -> bool {
-    let parse = |s: &str| -> Vec<u64> {
+    let parse = |s: &str| -> (Vec<u64>, Option<Vec<String>>) {
         let trimmed = s.trim().trim_start_matches(['v', 'V']);
-        let core = trimmed.split(['-', '+']).next().unwrap_or("");
-        core.split('.')
+        let without_build = trimmed.split('+').next().unwrap_or("");
+        let (core, pre) = match without_build.split_once('-') {
+            Some((c, p)) if !p.is_empty() => (c, Some(p)),
+            Some((c, _)) => (c, None),
+            None => (without_build, None),
+        };
+        let core_nums = core
+            .split('.')
             .map(|seg| seg.parse::<u64>().unwrap_or(0))
-            .collect()
+            .collect();
+        let pre_ids = pre.map(|p| p.split('.').map(|id| id.to_string()).collect());
+        (core_nums, pre_ids)
     };
-    let p1 = parse(latest);
-    let p2 = parse(current);
+
+    let (p1, pre1) = parse(latest);
+    let (p2, pre2) = parse(current);
     let len = p1.len().max(p2.len());
     for i in 0..len {
         let a = *p1.get(i).unwrap_or(&0);
@@ -89,7 +99,68 @@ pub fn is_newer_version(latest: &str, current: &str) -> bool {
             return false;
         }
     }
-    false
+
+    match (pre1, pre2) {
+        (None, Some(_)) => true,
+        (Some(_), None) | (None, None) => false,
+        (Some(ids1), Some(ids2)) => compare_prerelease(&ids1, &ids2) == std::cmp::Ordering::Greater,
+    }
+}
+
+fn compare_prerelease(a: &[String], b: &[String]) -> std::cmp::Ordering {
+    for (id1, id2) in a.iter().zip(b.iter()) {
+        let ord = compare_prerelease_id(id1, id2);
+        if ord != std::cmp::Ordering::Equal {
+            return ord;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
+fn compare_prerelease_id(a: &str, b: &str) -> std::cmp::Ordering {
+    let a_num = a.parse::<u64>().ok();
+    let b_num = b.parse::<u64>().ok();
+    match (a_num, b_num) {
+        (Some(n1), Some(n2)) => n1.cmp(&n2),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => compare_natural_ascii(a, b),
+    }
+}
+
+fn compare_natural_ascii(a: &str, b: &str) -> std::cmp::Ordering {
+    let mut i = 0usize;
+    let mut j = 0usize;
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    while i < ab.len() && j < bb.len() {
+        if ab[i].is_ascii_digit() && bb[j].is_ascii_digit() {
+            let i_end = ab[i..]
+                .iter()
+                .position(|c| !c.is_ascii_digit())
+                .map_or(ab.len(), |p| i + p);
+            let j_end = bb[j..]
+                .iter()
+                .position(|c| !c.is_ascii_digit())
+                .map_or(bb.len(), |p| j + p);
+            let n1 = a[i..i_end].parse::<u64>().unwrap_or(0);
+            let n2 = b[j..j_end].parse::<u64>().unwrap_or(0);
+            let ord = n1.cmp(&n2);
+            if ord != std::cmp::Ordering::Equal {
+                return ord;
+            }
+            i = i_end;
+            j = j_end;
+        } else {
+            let ord = ab[i].cmp(&bb[j]);
+            if ord != std::cmp::Ordering::Equal {
+                return ord;
+            }
+            i += 1;
+            j += 1;
+        }
+    }
+    ab.len().cmp(&bb.len())
 }
 
 /// Strictly validates that an update URL uses HTTPS and belongs to this repository's GitHub release hosts.
@@ -523,6 +594,19 @@ mod tests {
         assert!(!is_newer_version("0.9.0", "0.9.0"));
         assert!(!is_newer_version("v0.8.9", "0.9.0"));
         assert!(!is_newer_version("", "0.9.0"));
+
+        // Pre-release SemVer ordering
+        assert!(is_newer_version("1.0.0-rc2", "1.0.0-rc1"));
+        assert!(is_newer_version("v1.0.0-rc10", "1.0.0-rc2"));
+        assert!(is_newer_version("1.0.0", "1.0.0-rc1"));
+        assert!(is_newer_version("1.0.0", "1.0.0-rc2"));
+        assert!(is_newer_version("1.0.1", "1.0.0-rc1"));
+        assert!(is_newer_version("1.0.0-rc.2", "1.0.0-rc.1"));
+        assert!(is_newer_version("1.0.0-rc.1", "1.0.0-beta.9"));
+        assert!(!is_newer_version("1.0.0-rc1", "1.0.0-rc2"));
+        assert!(!is_newer_version("1.0.0-rc2", "1.0.0-rc2"));
+        assert!(!is_newer_version("1.0.0-rc2", "1.0.0"));
+        assert!(!is_newer_version("1.0.0+build2", "1.0.0+build1"));
     }
 
     #[test]

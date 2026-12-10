@@ -141,6 +141,27 @@ async function main() {
     const autoBanner = document.getElementById('desktop-update-banner');
     assert.strictEqual(autoBanner, null, 'Background check must NOT spawn an intrusive big banner');
 
+    // SemVer pre-release ordering
+    window.APP_VERSION = '1.0.0-rc1';
+    mockReleaseTag = 'v1.0.0-rc2';
+    const rc2Res = await window.__desktop_ui.checkForUpdates(false);
+    assert(rc2Res.updateAvailable, 'Must detect 1.0.0-rc2 as newer than 1.0.0-rc1');
+
+    mockReleaseTag = 'v1.0.0';
+    const finalRes = await window.__desktop_ui.checkForUpdates(false);
+    assert(finalRes.updateAvailable, 'Must detect 1.0.0 as newer than 1.0.0-rc1');
+
+    window.APP_VERSION = '1.0.0-rc10';
+    mockReleaseTag = 'v1.0.0-rc2';
+    const rcDowngrade = await window.__desktop_ui.checkForUpdates(false);
+    assert.strictEqual(rcDowngrade.updateAvailable, false, 'Must NOT treat 1.0.0-rc2 as newer than 1.0.0-rc10');
+
+    window.APP_VERSION = '1.0.0';
+    mockReleaseTag = 'v1.0.0-rc2';
+    const preFromFinal = await window.__desktop_ui.checkForUpdates(false);
+    assert.strictEqual(preFromFinal.updateAvailable, false, 'Must NOT treat 1.0.0-rc2 as newer than 1.0.0');
+
+    window.APP_VERSION = '0.6.0';
     console.log('PASS: Background release checker correctly queries GitHub and triggers sleek titlebar pill.');
   }
 
