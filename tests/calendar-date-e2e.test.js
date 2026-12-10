@@ -100,18 +100,27 @@ console.log('\n[4/5] Running Core Windows Native Icon & TaskbarList3 Tests...');
   const targetBase = process.env.CARGO_TARGET_DIR
     ? path.resolve(process.env.CARGO_TARGET_DIR)
     : path.join(root, 'target');
-  const testPattern = fs.existsSync(path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug', 'deps'))
-    ? path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug', 'deps')
-    : path.join(root, 'target', 'x86_64-pc-windows-msvc', 'debug', 'deps');
-  if (fs.existsSync(testPattern)) {
-    const files = fs.readdirSync(testPattern)
-      .filter(f => f.startsWith('desktop_apps_core-') && f.endsWith('.exe'))
-      .map(f => ({ name: f, time: fs.statSync(path.join(testPattern, f)).mtimeMs }))
+  const candidateDepsDirs = [
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'release', 'deps'),
+    path.join(targetBase, 'x86_64-pc-windows-msvc', 'debug', 'deps'),
+    path.join(root, 'target', 'x86_64-pc-windows-msvc', 'release', 'deps'),
+    path.join(root, 'target', 'x86_64-pc-windows-msvc', 'debug', 'deps')
+  ];
+  const existingDepsDirs = candidateDepsDirs.filter((dir, idx, arr) => arr.indexOf(dir) === idx && fs.existsSync(dir));
+  if (existingDepsDirs.length > 0) {
+    const files = existingDepsDirs
+      .flatMap((dir) =>
+        fs.readdirSync(dir)
+          .filter(f => f.startsWith('desktop_apps_core-') && f.endsWith('.exe'))
+          .map(f => {
+            const fullPath = path.join(dir, f);
+            return { fullPath, time: fs.statSync(fullPath).mtimeMs };
+          })
+      )
       .sort((a, b) => b.time - a.time);
 
     if (files.length > 0) {
-      const testExe = files[0].name;
-      const fullExe = toWindowsPath(path.join(testPattern, testExe));
+      const fullExe = toWindowsPath(files[0].fullPath);
       const out = execFileSync(
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', `& '${fullExe.replace(/'/g, "''")}' windows_tests`],

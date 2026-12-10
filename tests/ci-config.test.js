@@ -15,15 +15,19 @@ assert.strictEqual(
   'scripts/ci.sh must use LF line endings (no CRLF) for WSL bash compatibility'
 );
 
-// 2. Verify scripts/ci.sh includes required lint, audit, and test steps
+// 2. Verify scripts/ci.sh includes required lint, audit, single-build, installer, and test steps
 const requiredCiChecks = [
   'cargo fmt --all -- --check',
   'cargo clippy --package desktop-apps-core --all-targets -- -D warnings',
-  'cargo clippy --target x86_64-pc-windows-msvc --workspace --all-targets -- -D warnings',
+  'cargo clippy --target x86_64-pc-windows-msvc --workspace --all-targets --release -- -D warnings',
   'cargo audit',
   'npm audit',
+  'npm run build',
   'cargo test --package desktop-apps-core',
+  'cargo test --target x86_64-pc-windows-msvc --package desktop-apps-core --release --no-run',
   'npm run test:ui',
+  'npm run build:installers',
+  'npm run release:prepare',
   'npm run test:e2e',
 ];
 
@@ -33,7 +37,23 @@ for (const check of requiredCiChecks) {
     `scripts/ci.sh must include "${check}"`
   );
 }
-console.log('PASS: scripts/ci.sh includes fmt, clippy, cargo audit, npm audit, and all test suites.');
+
+// Verify single-build order: build apps once, then run tests, then package installers, then run E2E
+const buildIdx = ciSh.indexOf('npm run build');
+const testUiIdx = ciSh.indexOf('npm run test:ui');
+const installersIdx = ciSh.indexOf('npm run build:installers');
+const e2eIdx = ciSh.indexOf('npm run test:e2e');
+assert.ok(
+  buildIdx !== -1 && testUiIdx !== -1 && installersIdx !== -1 && e2eIdx !== -1 &&
+    buildIdx < testUiIdx && testUiIdx < installersIdx && installersIdx < e2eIdx,
+  'scripts/ci.sh must build apps once before tests, installer packaging, and E2E verification'
+);
+assert.strictEqual(
+  ciSh.match(/\bnpm run build\b(?!:)/g)?.length,
+  1,
+  'scripts/ci.sh must invoke "npm run build" exactly once'
+);
+console.log('PASS: scripts/ci.sh includes fmt, clippy, cargo audit, npm audit, single release build, installers, and all test suites.');
 
 // 3. Verify package.json scripts exist and cover all tests/*.test.js files
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -43,6 +63,13 @@ assert.ok(pkg.scripts.lint, 'package.json must define "lint" script');
 assert.ok(pkg.scripts['audit:cargo'], 'package.json must define "audit:cargo" script');
 assert.ok(pkg.scripts['audit:npm'], 'package.json must define "audit:npm" script');
 assert.ok(pkg.scripts.audit, 'package.json must define "audit" script');
+assert.ok(
+  pkg.scripts.build && !pkg.scripts.build.includes('test') && !pkg.scripts.build.includes('ci'),
+  'package.json must keep a dedicated "build" script that builds the apps without running tests'
+);
+assert.ok(pkg.scripts['build:mail'], 'package.json must define "build:mail" script');
+assert.ok(pkg.scripts['build:calendar'], 'package.json must define "build:calendar" script');
+assert.ok(pkg.scripts['build:installers'], 'package.json must define "build:installers" script');
 
 const combinedTestScripts = `${pkg.scripts['test:ui']} ${pkg.scripts['test:e2e']}`;
 assert.ok(
