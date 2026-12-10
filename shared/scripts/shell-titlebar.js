@@ -155,7 +155,7 @@
     const titlebar = document.getElementById('desktop-custom-titlebar');
     if (!titlebar) return;
 
-    if (!isCalendar && isLoading) {
+    if (isLoading) {
       if (m1CommitTimer) return; // Don't interrupt an active sweep
       const layer = ensureM1Layer(titlebar);
       if (!layer.querySelector('.desktop-titlebar-m1-reflect')) {
@@ -169,7 +169,7 @@
     const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (bgColor && typeof bgColor === 'string') {
       const currentBg = titlebar.style.backgroundColor;
-      if (isCalendar || prefersReduced || currentBg === bgColor) {
+      if (prefersReduced || currentBg === bgColor) {
         lastM1BgColor = bgColor;
         clearM1Layer();
         titlebar.style.setProperty('background-color', bgColor, 'important');

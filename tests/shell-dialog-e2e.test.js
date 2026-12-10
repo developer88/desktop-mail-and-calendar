@@ -423,6 +423,28 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   assert.strictEqual(titlebar.style.backgroundColor, '', 'Null bgColor must reset titlebar background-color to default');
   assert.strictEqual(doc.getElementById('desktop-titlebar-m1-layer'), null, 'Resetting theme must clear M1 layer');
   assert(titlebar.classList.contains('mail-light-mode'), 'Light reset must restore .mail-light-mode');
+
+  // Calendar shell M1 loading reflection + sweep
+  const calShellHtml = fs.readFileSync(path.join(root, 'apps', 'desktop-calendar', 'ui', 'shell.html'), 'utf8');
+  const calShellDom = new JSDOM(calShellHtml, {
+    url: 'https://tauri.localhost/shell.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const cWin = calShellDom.window;
+  const cDoc = cWin.document;
+  cWin.APP_KIND = 'calendar';
+  cWin.__DESKTOP_APP_KIND__ = 'calendar';
+  cWin.__DESKTOP_SHELL_ONLY__ = true;
+  cWin.__DESKTOP_FIRST_RUN__ = false;
+  cWin.__TAURI__ = { core: { invoke: () => Promise.resolve() } };
+  cWin.eval(titlebarScript);
+
+  cWin.__desktop_shell_set_theme(false, null, true);
+  const calLayer = cDoc.getElementById('desktop-titlebar-m1-layer');
+  assert(calLayer && calLayer.querySelector('.desktop-titlebar-m1-reflect'), 'Calendar loading state must render M1 glass reflection');
+  cWin.__desktop_shell_set_theme(false, 'rgb(248, 250, 253)', false);
+  assert(calLayer.querySelector('.desktop-titlebar-m1-sweep'), 'Calendar loaded state must run M1 diagonal sweep over reflection');
 }
 
 console.log('PASS: All shell.html, dialog.html, menu.html, and floating menu tests passed.');

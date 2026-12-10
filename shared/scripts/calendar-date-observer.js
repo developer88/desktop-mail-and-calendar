@@ -33,6 +33,23 @@
 
   // Sync Calendar's top header / page background color with the 32px shell titlebar
   let lastThemeKey = '';
+  let hasLoadedOnce = false;
+  let reportedLoading = false;
+
+  function isCalendarLoaded() {
+    return Boolean(document.body && document.querySelector('header, [role="banner"]'));
+  }
+
+  function notifyCalendarLoading() {
+    if (reportedLoading || hasLoadedOnce) return;
+    reportedLoading = true;
+    try {
+      if (typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('theme_loading:1', 40);
+      }
+    } catch (_) {}
+  }
+
   function parseOpaqueColor(cssVal) {
     if (!cssVal || cssVal === 'transparent' || cssVal === 'none') return null;
     const m = cssVal.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
@@ -49,6 +66,12 @@
   }
 
   function syncCalendarTitlebarTheme() {
+    if (!isCalendarLoaded()) {
+      notifyCalendarLoading();
+      return;
+    }
+    hasLoadedOnce = true;
+
     const candidates = [
       document.querySelector('header'),
       document.querySelector('[role="banner"]'),
@@ -84,10 +107,9 @@
     } catch (_) {}
   }
 
+  syncCalendarTitlebarTheme();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', syncCalendarTitlebarTheme);
-  } else {
-    syncCalendarTitlebarTheme();
   }
   window.addEventListener('load', syncCalendarTitlebarTheme);
   if (window.matchMedia) {
@@ -99,9 +121,20 @@
       let themeDebounce = null;
       const observer = new MutationObserver(() => {
         if (themeDebounce) clearTimeout(themeDebounce);
-        themeDebounce = setTimeout(syncCalendarTitlebarTheme, 150);
+        themeDebounce = setTimeout(syncCalendarTitlebarTheme, 40);
+        if (hasLoadedOnce) {
+          try {
+            observer.disconnect();
+            observer.observe(themeTarget, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+          } catch (_) {}
+        }
       });
-      observer.observe(themeTarget, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+      observer.observe(themeTarget, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+      });
     }
   }
 })();

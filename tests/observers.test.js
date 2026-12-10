@@ -214,4 +214,38 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   });
 }
 
+// 6. Calendar theme observer: loading gate + header color sync
+{
+  const calCalls = [];
+  const calCmds = [];
+  const cDom = new JSDOM('<!DOCTYPE html><html><body><div>Loading calendar...</div></body></html>', {
+    url: 'https://calendar.google.com/calendar/u/0/r',
+    runScripts: 'dangerously'
+  });
+  cDom.window.__TAURI__ = { core: { invoke: (cmd, args) => { calCalls.push({ cmd, args }); return Promise.resolve(); } } };
+  cDom.window.__desktop_enqueue_cmd = (cmd) => { calCmds.push(cmd); };
+  const s = cDom.window.document.createElement('script');
+  s.textContent = calJs;
+  cDom.window.document.head.appendChild(s);
+  assert(calCmds.includes('theme_loading:1'), 'Calendar observer must signal theme_loading:1 before header loads');
+  assert(!calCalls.some((c) => c.cmd === 'sync_shell_theme'), 'Calendar observer must not sync_shell_theme before header loads');
+  cDom.window.close();
+}
+
+{
+  const calCalls = [];
+  const cDom = new JSDOM('<!DOCTYPE html><html><body style="background-color: rgb(248, 250, 253);"><header style="background-color: rgb(248, 250, 253);"></header></body></html>', {
+    url: 'https://calendar.google.com/calendar/u/0/r',
+    runScripts: 'dangerously'
+  });
+  cDom.window.__TAURI__ = { core: { invoke: (cmd, args) => { calCalls.push({ cmd, args }); return Promise.resolve(); } } };
+  const s = cDom.window.document.createElement('script');
+  s.textContent = calJs;
+  cDom.window.document.head.appendChild(s);
+  const themeCall = calCalls.find((c) => c.cmd === 'sync_shell_theme');
+  assert(themeCall, 'Calendar observer must invoke sync_shell_theme once header loads');
+  assert.deepStrictEqual({ ...themeCall.args }, { isDark: false, bgColor: 'rgb(248, 250, 253)' });
+  cDom.window.close();
+}
+
 console.log('PASS: Observers configured with 512x512 high-resolution templates, brand styling, unread extraction, and Mail theme sampling.');

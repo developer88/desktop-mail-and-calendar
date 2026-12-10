@@ -745,13 +745,13 @@ mod windows_host {
                         }
                         return;
                     }
-                    if kind == AppKind::Mail {
-                        if cmd == "theme_loading:1" {
-                            if _webview.label() == active_webview_label(&app_cmd) {
-                                apply_shell_theme_loading(&app_cmd, true);
-                            }
-                            return;
+                    if cmd == "theme_loading:1" {
+                        if _webview.label() == active_webview_label(&app_cmd) {
+                            apply_shell_theme_loading(&app_cmd, true);
                         }
+                        return;
+                    }
+                    if kind == AppKind::Mail {
                         if let Some(hex_data) = cmd.strip_prefix("theme:") {
                             if _webview.label() == active_webview_label(&app_cmd) {
                                 if let Some(json_str) = crate::scripts::from_hex(hex_data) {
@@ -880,10 +880,12 @@ mod windows_host {
                         true
                     }
                 } else {
-                    if kind == AppKind::Mail && label_nav == active_webview_label(&app_nav) {
+                    if label_nav == active_webview_label(&app_nav) {
                         if let Some(host) = url.host_str() {
                             let h = host.to_ascii_lowercase();
-                            if h == "mail.google.com" {
+                            if (kind == AppKind::Mail && h == "mail.google.com")
+                                || (kind == AppKind::Calendar && h == "calendar.google.com")
+                            {
                                 apply_shell_theme_loading(&app_nav, true);
                             } else if h.contains("accounts.google.") || h == "myaccount.google.com"
                             {
@@ -956,7 +958,9 @@ mod windows_host {
         ) {
             if visible {
                 let _ = wv.set_zoom(get_zoom(app));
-                if kind == AppKind::Mail && url_str.contains("mail.google.com") {
+                if (kind == AppKind::Mail && url_str.contains("mail.google.com"))
+                    || (kind == AppKind::Calendar && url_str.contains("calendar.google.com"))
+                {
                     apply_shell_theme_loading(app, true);
                 }
             } else {
