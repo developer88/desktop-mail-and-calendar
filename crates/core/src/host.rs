@@ -956,6 +956,9 @@ mod windows_host {
         ) {
             if visible {
                 let _ = wv.set_zoom(get_zoom(app));
+                if kind == AppKind::Mail && url_str.contains("mail.google.com") {
+                    apply_shell_theme_loading(app, true);
+                }
             } else {
                 let _ = wv.hide();
             }
