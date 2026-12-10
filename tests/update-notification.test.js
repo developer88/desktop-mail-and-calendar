@@ -161,6 +161,11 @@ async function main() {
     const preFromFinal = await window.__desktop_ui.checkForUpdates(false);
     assert.strictEqual(preFromFinal.updateAvailable, false, 'Must NOT treat 1.0.0-rc2 as newer than 1.0.0');
 
+    window.APP_VERSION = '1.0.0-rc1';
+    mockReleaseTag = 'v1.0.1';
+    const patchFromRc1 = await window.__desktop_ui.checkForUpdates(false);
+    assert(patchFromRc1.updateAvailable, 'Must detect 1.0.1 as newer than 1.0.0-rc1');
+
     window.APP_VERSION = '0.6.0';
     console.log('PASS: Background release checker correctly queries GitHub and triggers sleek titlebar pill.');
   }

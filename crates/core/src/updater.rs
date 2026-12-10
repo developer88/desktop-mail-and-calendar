@@ -601,6 +601,7 @@ mod tests {
         assert!(is_newer_version("1.0.0", "1.0.0-rc1"));
         assert!(is_newer_version("1.0.0", "1.0.0-rc2"));
         assert!(is_newer_version("1.0.1", "1.0.0-rc1"));
+        assert!(is_newer_version("1.0.1", "1.0.0-rc2"));
         assert!(is_newer_version("1.0.0-rc.2", "1.0.0-rc.1"));
         assert!(is_newer_version("1.0.0-rc.1", "1.0.0-beta.9"));
         assert!(!is_newer_version("1.0.0-rc1", "1.0.0-rc2"));
