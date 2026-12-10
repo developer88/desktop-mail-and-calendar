@@ -13,7 +13,7 @@
     "test:update-baselines": "node tests/screenshot-ui.test.js --update-baselines",
     "check": "cargo check --target x86_64-pc-windows-msvc --workspace",
     "fmt": "cargo fmt --all -- --check",
-    "clippy": "cargo clippy --package desktop-apps-core --all-targets -- -D warnings && cargo clippy --target x86_64-pc-windows-msvc --workspace --all-targets -- -D warnings",
+    "clippy": "cargo clippy --package desktop-apps-core --all-targets -- -D warnings && cargo clippy --target x86_64-pc-windows-msvc --workspace --all-targets --release -- -D warnings",
     "lint": "npm run fmt && npm run clippy",
     "audit:cargo": "cargo audit",
     "audit:npm": "npm audit",
