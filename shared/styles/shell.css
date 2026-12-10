@@ -106,30 +106,91 @@
   inset: 0 !important;
   z-index: 0 !important;
   background: linear-gradient(
-    105deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(234, 88, 12, 0.10) 24%,
-    rgba(255, 255, 255, 0.45) 48%,
-    rgba(59, 130, 246, 0.14) 72%,
-    rgba(255, 255, 255, 0) 100%
+    100deg,
+    rgba(234, 88, 12, 0.14) 0%,
+    rgba(249, 115, 22, 0.34) 20%,
+    rgba(236, 72, 153, 0.30) 40%,
+    rgba(99, 102, 241, 0.36) 60%,
+    rgba(14, 165, 233, 0.32) 80%,
+    rgba(234, 88, 12, 0.14) 100%
   ) !important;
-  background-size: 220% 100% !important;
-  animation: desktop-mail-titlebar-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
+  background-size: 250% 100% !important;
+  animation: desktop-mail-titlebar-shimmer 1.8s linear infinite !important;
   pointer-events: none !important;
 }
 
-#desktop-custom-titlebar.mail-titlebar.mail-loading #desktop-custom-titlebar-drag,
-#desktop-custom-titlebar.mail-titlebar.mail-loading #desktop-custom-titlebar-controls {
+#desktop-custom-titlebar.mail-titlebar #desktop-custom-titlebar-drag,
+#desktop-custom-titlebar.mail-titlebar #desktop-custom-titlebar-controls {
   position: relative !important;
+  z-index: 2 !important;
+}
+
+#desktop-titlebar-splash-host {
+  position: absolute !important;
+  inset: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
   z-index: 1 !important;
+}
+
+.desktop-titlebar-splash-fill {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  transform: translate(-50%, -50%) scale(0) !important;
+  animation: desktop-titlebar-splash-expand 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  pointer-events: none !important;
+}
+
+.desktop-titlebar-splash-wave {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 255, 255, 0.48) !important;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.25) !important;
+  transform: translate(-50%, -50%) scale(0) !important;
+  opacity: 0.85 !important;
+  animation: desktop-titlebar-wave-ripple 1250ms cubic-bezier(0.12, 0.8, 0.28, 1) forwards !important;
+  pointer-events: none !important;
+}
+
+@keyframes desktop-titlebar-splash-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(140);
+    opacity: 1;
+  }
+}
+
+@keyframes desktop-titlebar-wave-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(125);
+    opacity: 0;
+  }
 }
 
 @keyframes desktop-mail-titlebar-shimmer {
   0% {
-    background-position: 140% 0;
+    background-position: 100% 0;
   }
   100% {
-    background-position: -80% 0;
+    background-position: -150% 0;
   }
 }
 
@@ -156,9 +217,10 @@
   #desktop-custom-titlebar.mail-titlebar #desktop-custom-titlebar-title {
     transition: none !important;
   }
-  #desktop-custom-titlebar.mail-titlebar.mail-loading::before {
+  #desktop-custom-titlebar.mail-titlebar.mail-loading::before,
+  .desktop-titlebar-splash-fill,
+  .desktop-titlebar-splash-wave {
     animation: none !important;
-    background-position: 50% 0 !important;
   }
 }
 

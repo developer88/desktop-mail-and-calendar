@@ -410,13 +410,19 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
 
   win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
   assert(!titlebar.classList.contains('mail-loading'), 'Loaded state must clear .mail-loading animation class');
-  assert.strictEqual(titlebar.style.backgroundColor, 'rgb(22, 34, 56)', 'Must set background-color on titlebar');
-  assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber transition with documentElement background');
+  const splashHost = doc.getElementById('desktop-titlebar-splash-host');
+  assert(splashHost, 'Water splash host must be created on Mail theme change');
+  const splashFill = splashHost.querySelector('.desktop-titlebar-splash-fill');
+  const splashWave = splashHost.querySelector('.desktop-titlebar-splash-wave');
+  assert(splashFill && splashFill.style.backgroundColor === 'rgb(22, 34, 56)', 'Splash fill must use sampled Gmail color');
+  assert(splashWave, 'Water splash wave ring must be rendered');
+  assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber splash with documentElement background');
   assert(titlebar.classList.contains('dark-mode'), 'Dark sampled color must enable .dark-mode');
   assert(!titlebar.classList.contains('mail-light-mode'), 'Dark sampled color must remove .mail-light-mode');
 
   win.__desktop_shell_set_theme(false, null);
   assert.strictEqual(titlebar.style.backgroundColor, '', 'Null bgColor must reset titlebar background-color to default');
+  assert.strictEqual(doc.getElementById('desktop-titlebar-splash-host'), null, 'Resetting theme must clear splash layer');
   assert(titlebar.classList.contains('mail-light-mode'), 'Light reset must restore .mail-light-mode');
 }
 

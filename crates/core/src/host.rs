@@ -1197,7 +1197,26 @@ mod windows_host {
         }
     }
 
+    #[derive(Clone, Default, serde::Serialize)]
+    struct ShellThemeState {
+        is_dark: bool,
+        bg_color: Option<String>,
+        is_loading: bool,
+    }
+
+    static CURRENT_SHELL_THEME: OnceLock<Mutex<ShellThemeState>> = OnceLock::new();
+
+    fn shell_theme_lock() -> &'static Mutex<ShellThemeState> {
+        CURRENT_SHELL_THEME.get_or_init(|| Mutex::new(ShellThemeState::default()))
+    }
+
     fn apply_shell_theme_loading<R: Runtime>(app: &AppHandle<R>, is_loading: bool) {
+        {
+            let mut guard = shell_theme_lock()
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard.is_loading = is_loading;
+        }
         if let Some(shell_wv) = app.get_webview("shell") {
             let js = format!(
                 "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme(false, null, {});",
@@ -1211,6 +1230,14 @@ mod windows_host {
         let safe_bg = bg_color
             .map(str::trim)
             .filter(|c| crate::host::is_valid_css_color(c));
+        {
+            let mut guard = shell_theme_lock()
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard.is_dark = is_dark;
+            guard.bg_color = safe_bg.map(str::to_string);
+            guard.is_loading = false;
+        }
         if let Some(shell_wv) = app.get_webview("shell") {
             let bg_json = serde_json::to_string(&safe_bg).unwrap_or_else(|_| "null".into());
             let js = format!(
@@ -1877,6 +1904,14 @@ mod windows_host {
         }
 
         #[tauri::command]
+        pub fn get_shell_theme_state() -> ShellThemeState {
+            shell_theme_lock()
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone()
+        }
+
+        #[tauri::command]
         pub fn get_update_state<R: Runtime>(app: AppHandle<R>) -> crate::updater::UpdateState {
             let state = app.state::<AppUpdater>();
             let guard = state
@@ -2327,6 +2362,7 @@ mod windows_host {
                 commands::set_autostart_on,
                 commands::set_autostart_off,
                 commands::sync_shell_theme,
+                commands::get_shell_theme_state,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
                 commands::get_update_state,
@@ -2363,6 +2399,7 @@ mod windows_host {
                 commands::set_autostart_on,
                 commands::set_autostart_off,
                 commands::sync_shell_theme,
+                commands::get_shell_theme_state,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
                 commands::get_update_state,

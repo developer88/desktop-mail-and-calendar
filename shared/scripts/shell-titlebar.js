@@ -126,6 +126,19 @@
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateAdaptiveTheme);
   }
 
+  let splashCommitTimer = null;
+
+  function clearSplashLayer(titlebar) {
+    if (splashCommitTimer) {
+      clearTimeout(splashCommitTimer);
+      splashCommitTimer = null;
+    }
+    const existing = document.getElementById('desktop-titlebar-splash-host');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+  }
+
   window.__desktop_shell_set_theme = function(isDark, bgColor, isLoading) {
     const titlebar = document.getElementById('desktop-custom-titlebar');
     if (!titlebar) return;
@@ -133,11 +146,43 @@
       titlebar.classList.toggle('mail-loading', Boolean(isLoading));
     }
     if (isLoading) return;
+
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (bgColor && typeof bgColor === 'string') {
-      titlebar.style.setProperty('background-color', bgColor, 'important');
+      const currentBg = titlebar.style.backgroundColor;
+      if (isCalendar || prefersReduced || currentBg === bgColor) {
+        clearSplashLayer(titlebar);
+        titlebar.style.setProperty('background-color', bgColor, 'important');
+      } else {
+        clearSplashLayer(titlebar);
+        const host = document.createElement('div');
+        host.id = 'desktop-titlebar-splash-host';
+        host.setAttribute('aria-hidden', 'true');
+
+        const fill = document.createElement('span');
+        fill.className = 'desktop-titlebar-splash-fill';
+        fill.style.backgroundColor = bgColor;
+
+        const wave = document.createElement('span');
+        wave.className = 'desktop-titlebar-splash-wave';
+
+        host.appendChild(fill);
+        host.appendChild(wave);
+        titlebar.insertBefore(host, titlebar.firstChild);
+
+        splashCommitTimer = setTimeout(() => {
+          splashCommitTimer = null;
+          titlebar.style.setProperty('background-color', bgColor, 'important');
+          if (host.parentNode) {
+            host.parentNode.removeChild(host);
+          }
+        }, 1100);
+      }
     } else {
+      clearSplashLayer(titlebar);
       titlebar.style.removeProperty('background-color');
     }
+
     if (isCalendar) {
       titlebar.classList.toggle('dark-mode', Boolean(isDark));
     } else {
@@ -477,6 +522,15 @@
   }
   if (!document.getElementById('desktop-custom-titlebar') && !window.__DESKTOP_DIALOG_MODE__) {
     titlebarMountInterval = setInterval(createTitlebar, 1500);
+  }
+  if (window.__DESKTOP_SHELL_ONLY__ && window.__TAURI__ && window.__TAURI__.core) {
+    window.__TAURI__.core.invoke('get_shell_theme_state')
+      .then((state) => {
+        if (state && (state.is_loading || state.bg_color)) {
+          window.__desktop_shell_set_theme(Boolean(state.is_dark), state.bg_color || null, Boolean(state.is_loading));
+        }
+      })
+      .catch(() => {});
   }
 
   initAccentColorSync();
