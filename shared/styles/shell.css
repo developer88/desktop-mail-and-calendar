@@ -100,26 +100,36 @@
   transition: background-color 480ms cubic-bezier(0.22, 1, 0.36, 1), color 280ms ease !important;
 }
 
-#desktop-custom-titlebar.mail-titlebar.mail-loading::after {
+#desktop-custom-titlebar.mail-titlebar.mail-loading::before {
   content: "" !important;
   position: absolute !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  height: 2px !important;
-  background: linear-gradient(90deg, transparent 0%, var(--win11-wrapper-accent, #ea580c) 50%, transparent 100%) !important;
-  background-size: 45% 100% !important;
-  background-repeat: no-repeat !important;
-  animation: desktop-mail-titlebar-loading 1.25s ease-in-out infinite !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(234, 88, 12, 0.10) 24%,
+    rgba(255, 255, 255, 0.45) 48%,
+    rgba(59, 130, 246, 0.14) 72%,
+    rgba(255, 255, 255, 0) 100%
+  ) !important;
+  background-size: 220% 100% !important;
+  animation: desktop-mail-titlebar-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
   pointer-events: none !important;
 }
 
-@keyframes desktop-mail-titlebar-loading {
+#desktop-custom-titlebar.mail-titlebar.mail-loading #desktop-custom-titlebar-drag,
+#desktop-custom-titlebar.mail-titlebar.mail-loading #desktop-custom-titlebar-controls {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+@keyframes desktop-mail-titlebar-shimmer {
   0% {
-    background-position: -60% 0;
+    background-position: 140% 0;
   }
   100% {
-    background-position: 160% 0;
+    background-position: -80% 0;
   }
 }
 
@@ -146,7 +156,7 @@
   #desktop-custom-titlebar.mail-titlebar #desktop-custom-titlebar-title {
     transition: none !important;
   }
-  #desktop-custom-titlebar.mail-titlebar.mail-loading::after {
+  #desktop-custom-titlebar.mail-titlebar.mail-loading::before {
     animation: none !important;
     background-position: 50% 0 !important;
   }

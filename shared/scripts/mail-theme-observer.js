@@ -408,7 +408,7 @@
     let themeDebounce = null;
     const scheduleSync = () => {
       if (themeDebounce) clearTimeout(themeDebounce);
-      themeDebounce = setTimeout(syncMailTitlebarTheme, 150);
+      themeDebounce = setTimeout(syncMailTitlebarTheme, 40);
     };
 
     const rootTarget = document.documentElement || document.body;

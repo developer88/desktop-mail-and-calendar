@@ -762,38 +762,52 @@ mod windows_host {
                                             apply_shell_theme(&app_cmd, payload.is_dark, Some(bg));
                                         } else if let Some(img_url) = payload.bg_image_url {
                                             if crate::host::is_allowed_theme_image_url(&img_url) {
-                                                let app_bg = app_cmd.clone();
-                                                let label_bg = _webview.label().to_string();
-                                                let fallback_dark = payload.is_dark;
-                                                std::thread::spawn(move || {
-                                                    let sampled = sample_theme_image_top_color(
-                                                        app_id, &img_url,
+                                                if let Some((is_dark, rgb)) =
+                                                    get_cached_theme_color(app_id, &img_url)
+                                                {
+                                                    apply_shell_theme(
+                                                        &app_cmd,
+                                                        is_dark,
+                                                        Some(&rgb),
                                                     );
-                                                    if active_webview_label(&app_bg) != label_bg {
-                                                        return;
-                                                    }
-                                                    match sampled {
-                                                        Some((is_dark, rgb)) => {
-                                                            apply_shell_theme(
-                                                                &app_bg,
-                                                                is_dark,
-                                                                Some(&rgb),
-                                                            );
+                                                } else {
+                                                    let app_bg = app_cmd.clone();
+                                                    let label_bg = _webview.label().to_string();
+                                                    let fallback_dark = payload.is_dark;
+                                                    std::thread::spawn(move || {
+                                                        let sampled = sample_theme_image_top_color(
+                                                            app_id, &img_url,
+                                                        );
+                                                        if active_webview_label(&app_bg) != label_bg
+                                                        {
+                                                            return;
                                                         }
-                                                        None => {
-                                                            let fallback_bg = if fallback_dark {
-                                                                "#1f1f1f"
-                                                            } else {
-                                                                "#f6f8fc"
-                                                            };
-                                                            apply_shell_theme(
-                                                                &app_bg,
-                                                                fallback_dark,
-                                                                Some(fallback_bg),
-                                                            );
+                                                        match sampled {
+                                                            Some((is_dark, rgb)) => {
+                                                                store_cached_theme_color(
+                                                                    app_id, &img_url, is_dark, &rgb,
+                                                                );
+                                                                apply_shell_theme(
+                                                                    &app_bg,
+                                                                    is_dark,
+                                                                    Some(&rgb),
+                                                                );
+                                                            }
+                                                            None => {
+                                                                let fallback_bg = if fallback_dark {
+                                                                    "#1f1f1f"
+                                                                } else {
+                                                                    "#f6f8fc"
+                                                                };
+                                                                apply_shell_theme(
+                                                                    &app_bg,
+                                                                    fallback_dark,
+                                                                    Some(fallback_bg),
+                                                                );
+                                                            }
                                                         }
-                                                    }
-                                                });
+                                                    });
+                                                }
                                             }
                                         }
                                     }
@@ -866,6 +880,17 @@ mod windows_host {
                         true
                     }
                 } else {
+                    if kind == AppKind::Mail && label_nav == active_webview_label(&app_nav) {
+                        if let Some(host) = url.host_str() {
+                            let h = host.to_ascii_lowercase();
+                            if h == "mail.google.com" {
+                                apply_shell_theme_loading(&app_nav, true);
+                            } else if h.contains("accounts.google.") || h == "myaccount.google.com"
+                            {
+                                apply_shell_theme_loading(&app_nav, false);
+                            }
+                        }
+                    }
                     update_shell_back_state(&app_nav, url_str);
                     true
                 }
@@ -1132,6 +1157,44 @@ mod windows_host {
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
             .join(app_id)
+    }
+
+    static THEME_COLOR_CACHE: OnceLock<Mutex<std::collections::HashMap<String, (bool, String)>>> =
+        OnceLock::new();
+
+    fn get_cached_theme_color(app_id: &str, image_url: &str) -> Option<(bool, String)> {
+        let map_lock = THEME_COLOR_CACHE.get_or_init(|| {
+            let path = dirs_local_data(app_id).join("theme_cache.json");
+            let loaded = std::fs::read_to_string(path)
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default();
+            Mutex::new(loaded)
+        });
+        let guard = map_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.get(image_url).cloned()
+    }
+
+    fn store_cached_theme_color(app_id: &str, image_url: &str, is_dark: bool, rgb: &str) {
+        let map_lock =
+            THEME_COLOR_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+        let snapshot = {
+            let mut guard = map_lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.len() > 32 {
+                guard.clear();
+            }
+            guard.insert(image_url.to_string(), (is_dark, rgb.to_string()));
+            serde_json::to_string(&*guard).ok()
+        };
+        if let Some(json) = snapshot {
+            let dir = dirs_local_data(app_id);
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(dir.join("theme_cache.json"), json);
+        }
     }
 
     fn apply_shell_theme_loading<R: Runtime>(app: &AppHandle<R>, is_loading: bool) {
