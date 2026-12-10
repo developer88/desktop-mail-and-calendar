@@ -139,13 +139,9 @@
     }
   }
 
-  window.__desktop_shell_set_theme = function(isDark, bgColor, isLoading) {
+  window.__desktop_shell_set_theme = function(isDark, bgColor) {
     const titlebar = document.getElementById('desktop-custom-titlebar');
     if (!titlebar) return;
-    if (!isCalendar) {
-      titlebar.classList.toggle('mail-loading', Boolean(isLoading));
-    }
-    if (isLoading) return;
 
     const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (bgColor && typeof bgColor === 'string') {
@@ -526,8 +522,8 @@
   if (window.__DESKTOP_SHELL_ONLY__ && window.__TAURI__ && window.__TAURI__.core) {
     window.__TAURI__.core.invoke('get_shell_theme_state')
       .then((state) => {
-        if (state && (state.is_loading || state.bg_color)) {
-          window.__desktop_shell_set_theme(Boolean(state.is_dark), state.bg_color || null, Boolean(state.is_loading));
+        if (state && state.bg_color) {
+          window.__desktop_shell_set_theme(Boolean(state.is_dark), state.bg_color);
         }
       })
       .catch(() => {});

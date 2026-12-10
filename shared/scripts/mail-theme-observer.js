@@ -12,7 +12,6 @@
 
   let lastThemeKey = '';
   let hasLoadedOnce = false;
-  let reportedLoading = false;
   let syncGeneration = 0;
 
   function toHex(str) {
@@ -143,16 +142,6 @@
     const hasBanner = Boolean(document.querySelector('header[role="banner"], [role="banner"], #gb'));
     const hasWorkspace = Boolean(document.querySelector('[role="main"], a[href*="#inbox"], .ain, .nH'));
     return hasBanner && hasWorkspace;
-  }
-
-  function notifyLoadingState() {
-    if (reportedLoading || hasLoadedOnce) return;
-    reportedLoading = true;
-    try {
-      if (typeof window.__desktop_enqueue_cmd === 'function') {
-        window.__desktop_enqueue_cmd('theme_loading:1', 40);
-      }
-    } catch (_) {}
   }
 
   function detectHeaderIconIsDark() {
@@ -324,7 +313,6 @@
 
   function syncMailTitlebarTheme() {
     if (!isGmailLoaded()) {
-      notifyLoadingState();
       return;
     }
     hasLoadedOnce = true;

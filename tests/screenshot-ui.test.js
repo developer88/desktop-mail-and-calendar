@@ -987,10 +987,7 @@ async function main() {
           var beforeBg = beforeStyle.backgroundColor;
           var transProp = beforeStyle.transitionProperty;
           var transDur = beforeStyle.transitionDuration;
-          window.__desktop_shell_set_theme(false, null, true);
-          var loadingBefore = window.getComputedStyle(tb, '::before');
-          var loadingAnim = loadingBefore.animationName;
-          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
+          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
           var splashHost = document.getElementById('desktop-titlebar-splash-host');
           var fillEl = splashHost ? splashHost.querySelector('.desktop-titlebar-splash-fill') : null;
           var waveEl = splashHost ? splashHost.querySelector('.desktop-titlebar-splash-wave') : null;
@@ -1002,7 +999,6 @@ async function main() {
             beforeBg: beforeBg,
             transProp: transProp,
             transDur: transDur,
-            loadingAnim: loadingAnim,
             hasSplashHost: Boolean(splashHost),
             fillBg: fillStyle ? fillStyle.backgroundColor : null,
             fillAnim: fillStyle ? fillStyle.animationName : null,
@@ -1146,7 +1142,6 @@ async function main() {
   assert(mailThemeMatch, 'Headless browser must compute data-mail-theme-check');
   const mtCheck = JSON.parse(mailThemeMatch[1].replace(/&quot;/g, '"'));
   assert.strictEqual(mtCheck.beforeBg, 'rgba(0, 0, 0, 0)', 'Mail titlebar must start transparent before Gmail loads');
-  assert.strictEqual(mtCheck.loadingAnim, 'desktop-mail-titlebar-shimmer', 'Mail loading state must run iridescent shimmer animation');
   assert.strictEqual(mtCheck.hasSplashHost, true, 'Mail titlebar must mount water-splash ripple host');
   assert.strictEqual(mtCheck.fillBg, 'rgb(22, 34, 56)', 'Water splash fill must use sampled Gmail top color');
   assert.strictEqual(mtCheck.fillAnim, 'desktop-titlebar-splash-expand', 'Water splash fill must expand from center dot');

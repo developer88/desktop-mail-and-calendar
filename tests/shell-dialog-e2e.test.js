@@ -405,11 +405,7 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   const titlebar = doc.getElementById('desktop-custom-titlebar');
   assert(titlebar, 'Mail shell must render #desktop-custom-titlebar');
 
-  win.__desktop_shell_set_theme(false, null, true);
-  assert(titlebar.classList.contains('mail-loading'), 'Loading state must add .mail-loading animation class');
-
-  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
-  assert(!titlebar.classList.contains('mail-loading'), 'Loaded state must clear .mail-loading animation class');
+  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
   const splashHost = doc.getElementById('desktop-titlebar-splash-host');
   assert(splashHost, 'Water splash host must be created on Mail theme change');
   const splashFill = splashHost.querySelector('.desktop-titlebar-splash-fill');
