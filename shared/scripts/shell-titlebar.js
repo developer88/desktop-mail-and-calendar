@@ -172,8 +172,15 @@
         splashCommitTimer = setTimeout(() => {
           splashCommitTimer = null;
           titlebar.style.setProperty('background-color', bgColor, 'important');
-          if (host.parentNode) {
-            host.parentNode.removeChild(host);
+          const removeHost = () => {
+            if (host.parentNode) {
+              host.parentNode.removeChild(host);
+            }
+          };
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(removeHost);
+          } else {
+            removeHost();
           }
         }, 1100);
       }

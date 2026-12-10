@@ -376,11 +376,13 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   }
 }
 
-// Verify Mail titlebar CSS transition & __desktop_shell_set_theme behavior
+// Verify Mail titlebar water-splash CSS & __desktop_shell_set_theme behavior
 {
   assert(
-    shellCss.includes('#desktop-custom-titlebar.mail-titlebar') && shellCss.includes('transition: background-color 480ms'),
-    'shell.css must animate Mail titlebar background-color transitions'
+    shellCss.includes('#desktop-custom-titlebar.mail-titlebar') &&
+      shellCss.includes('desktop-titlebar-splash-expand') &&
+      shellCss.includes('desktop-titlebar-wave-ripple'),
+    'shell.css must define Mail titlebar water-splash and wave animations'
   );
   assert(
     shellCss.includes('prefers-reduced-motion: reduce'),
