@@ -79,7 +79,7 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   return mDom;
 }
 
-// 5a. Pre-load gate: #loading visible -> must keep default titlebar color (no sync_shell_theme, no theme_loading)
+// 5a. Pre-load gate: #loading visible -> must emit theme_loading:1 and NOT call sync_shell_theme
 {
   const calls = [];
   const cmds = [];
@@ -93,7 +93,7 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   s.textContent = mailThemeJs;
   mDom.window.document.head.appendChild(s);
   assert.strictEqual(calls.length, 0, 'Must keep default titlebar color while Gmail #loading is visible');
-  assert.strictEqual(cmds.length, 0, 'Must not emit any theme command while Gmail is loading');
+  assert.deepStrictEqual(cmds, ['theme_loading:1'], 'Must signal theme_loading:1 while Gmail is loading');
 }
 
 // 5b. Translucent dark scrim (rgba(0,0,0,0.3)) must NOT produce pure black rgb(0,0,0); must blend over underlying color

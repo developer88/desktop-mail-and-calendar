@@ -106,7 +106,7 @@
   z-index: 2 !important;
 }
 
-#desktop-titlebar-splash-host {
+#desktop-titlebar-m1-layer {
   position: absolute !important;
   inset: 0 !important;
   overflow: hidden !important;
@@ -114,56 +114,50 @@
   z-index: 1 !important;
 }
 
-.desktop-titlebar-splash-fill {
+.desktop-titlebar-m1-reflect {
   position: absolute !important;
-  left: 50% !important;
-  top: 50% !important;
-  width: 14px !important;
-  height: 14px !important;
-  border-radius: 50% !important;
-  transform: translate(-50%, -50%) scale(0);
-  opacity: 0.95;
-  animation: desktop-titlebar-splash-expand 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  pointer-events: none !important;
+  inset: 0 !important;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.65) 48%,
+    rgba(234, 88, 12, 0.12) 52%,
+    transparent 75%
+  ) !important;
+  background-size: 220% 100% !important;
+  animation: desktop-titlebar-m1-glide 2s ease-in-out infinite;
+  transition: opacity 500ms ease;
 }
 
-.desktop-titlebar-splash-wave {
+.desktop-titlebar-m1-sweep {
   position: absolute !important;
-  left: 50% !important;
-  top: 50% !important;
-  width: 18px !important;
-  height: 18px !important;
-  border-radius: 50% !important;
-  border: 2px solid rgba(255, 255, 255, 0.55) !important;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.28) !important;
-  transform: translate(-50%, -50%) scale(0);
-  opacity: 0.85;
-  animation: desktop-titlebar-wave-ripple 1250ms cubic-bezier(0.12, 0.8, 0.28, 1) forwards;
-  pointer-events: none !important;
+  inset: 0 !important;
+  background: linear-gradient(
+    115deg,
+    var(--desktop-m1-color) 0%,
+    var(--desktop-m1-color) 45%,
+    transparent 62%
+  ) !important;
+  background-size: 260% 100% !important;
+  background-position: 100% 0;
+  animation: desktop-titlebar-m1-fill 1800ms cubic-bezier(0.37, 0, 0.63, 1) forwards;
 }
 
-@keyframes desktop-titlebar-splash-expand {
+@keyframes desktop-titlebar-m1-glide {
   0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0.95;
+    background-position: 130% 0;
   }
   100% {
-    transform: translate(-50%, -50%) scale(140);
-    opacity: 1;
+    background-position: -130% 0;
   }
 }
 
-@keyframes desktop-titlebar-wave-ripple {
+@keyframes desktop-titlebar-m1-fill {
   0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0.85;
-  }
-  70% {
-    opacity: 0.35;
+    background-position: 100% 0;
   }
   100% {
-    transform: translate(-50%, -50%) scale(125);
-    opacity: 0;
+    background-position: 0% 0;
   }
 }
 
@@ -190,8 +184,8 @@
   #desktop-custom-titlebar.mail-titlebar #desktop-custom-titlebar-title {
     transition: none !important;
   }
-  .desktop-titlebar-splash-fill,
-  .desktop-titlebar-splash-wave {
+  .desktop-titlebar-m1-reflect,
+  .desktop-titlebar-m1-sweep {
     animation: none !important;
   }
 }

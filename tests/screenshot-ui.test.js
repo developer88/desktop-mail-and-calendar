@@ -987,24 +987,23 @@ async function main() {
           var beforeBg = beforeStyle.backgroundColor;
           var transProp = beforeStyle.transitionProperty;
           var transDur = beforeStyle.transitionDuration;
-          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
-          var splashHost = document.getElementById('desktop-titlebar-splash-host');
-          var fillEl = splashHost ? splashHost.querySelector('.desktop-titlebar-splash-fill') : null;
-          var waveEl = splashHost ? splashHost.querySelector('.desktop-titlebar-splash-wave') : null;
-          var fillStyle = fillEl ? window.getComputedStyle(fillEl) : null;
-          var waveStyle = waveEl ? window.getComputedStyle(waveEl) : null;
+          window.__desktop_shell_set_theme(false, null, true);
+          var layer = document.getElementById('desktop-titlebar-m1-layer');
+          var reflEl = layer ? layer.querySelector('.desktop-titlebar-m1-reflect') : null;
+          var reflStyle = reflEl ? window.getComputedStyle(reflEl) : null;
+          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
+          var sweepEl = layer ? layer.querySelector('.desktop-titlebar-m1-sweep') : null;
+          var sweepStyle = sweepEl ? window.getComputedStyle(sweepEl) : null;
           var minBtn = document.getElementById('desktop-caption-min');
           var btnStyle = window.getComputedStyle(minBtn);
           document.documentElement.setAttribute('data-mail-theme-check', JSON.stringify({
             beforeBg: beforeBg,
-            transProp: transProp,
-            transDur: transDur,
-            hasSplashHost: Boolean(splashHost),
-            fillBg: fillStyle ? fillStyle.backgroundColor : null,
-            fillAnim: fillStyle ? fillStyle.animationName : null,
-            fillDur: fillStyle ? fillStyle.animationDuration : null,
-            waveAnim: waveStyle ? waveStyle.animationName : null,
-            waveDur: waveStyle ? waveStyle.animationDuration : null,
+            hasM1Layer: Boolean(layer),
+            hasReflUnderneath: Boolean(layer && layer.querySelector('.desktop-titlebar-m1-reflect')),
+            reflAnim: reflStyle ? reflStyle.animationName : null,
+            sweepAnim: sweepStyle ? sweepStyle.animationName : null,
+            sweepDur: sweepStyle ? sweepStyle.animationDuration : null,
+            sweepColor: sweepEl ? sweepEl.style.getPropertyValue('--desktop-m1-color') : null,
             isDarkMode: tb.classList.contains('dark-mode'),
             isLightMode: tb.classList.contains('mail-light-mode'),
             captionColor: btnStyle.color,
@@ -1142,17 +1141,17 @@ async function main() {
   assert(mailThemeMatch, 'Headless browser must compute data-mail-theme-check');
   const mtCheck = JSON.parse(mailThemeMatch[1].replace(/&quot;/g, '"'));
   assert.strictEqual(mtCheck.beforeBg, 'rgba(0, 0, 0, 0)', 'Mail titlebar must start transparent before Gmail loads');
-  assert.strictEqual(mtCheck.hasSplashHost, true, 'Mail titlebar must mount water-splash ripple host');
-  assert.strictEqual(mtCheck.fillBg, 'rgb(22, 34, 56)', 'Water splash fill must use sampled Gmail top color');
-  assert.strictEqual(mtCheck.fillAnim, 'desktop-titlebar-splash-expand', 'Water splash fill must expand from center dot');
-  assert.strictEqual(mtCheck.fillDur, '1.1s', 'Water splash fill must animate over 1.1s');
-  assert.strictEqual(mtCheck.waveAnim, 'desktop-titlebar-wave-ripple', 'Water splash must emit concentric wave ripple');
-  assert.strictEqual(mtCheck.waveDur, '1.25s', 'Water splash wave ripple must animate over 1.25s');
+  assert.strictEqual(mtCheck.hasM1Layer, true, 'Mail titlebar must mount M1 animation layer');
+  assert.strictEqual(mtCheck.hasReflUnderneath, true, 'M1 reflection must remain underneath sweep (zero snap-back)');
+  assert.strictEqual(mtCheck.reflAnim, 'desktop-titlebar-m1-glide', 'M1 loading state must run glass reflection glide');
+  assert.strictEqual(mtCheck.sweepAnim, 'desktop-titlebar-m1-fill', 'M1 color reveal must run diagonal sweep');
+  assert.strictEqual(mtCheck.sweepDur, '1.8s', 'M1 diagonal sweep must animate over 1.8s');
+  assert.strictEqual(mtCheck.sweepColor, 'rgb(22, 34, 56)', 'M1 sweep must use sampled Gmail top color');
   assert.strictEqual(mtCheck.isDarkMode, true, 'Dark sampled Gmail color must enable .dark-mode');
   assert.strictEqual(mtCheck.isLightMode, false, 'Dark sampled Gmail color must clear .mail-light-mode');
   assert(mtCheck.captionColor.includes('255, 255, 255'), `Dark Mail titlebar caption buttons must be light (got ${mtCheck.captionColor})`);
 
-  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px, welcome=${wCheck.scrollH}px, mail splash=${mtCheck.fillBg} (${mtCheck.fillDur}).`);
+  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px, welcome=${wCheck.scrollH}px, mail M1=${mtCheck.sweepColor} (${mtCheck.sweepDur}).`);
 }
 
 // 4. Clean up temporary test harnesses

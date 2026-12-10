@@ -376,13 +376,13 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   }
 }
 
-// Verify Mail titlebar water-splash CSS & __desktop_shell_set_theme behavior
+// Verify Mail titlebar M1 Fluent reflection + diagonal sweep CSS & __desktop_shell_set_theme behavior
 {
   assert(
     shellCss.includes('#desktop-custom-titlebar.mail-titlebar') &&
-      shellCss.includes('desktop-titlebar-splash-expand') &&
-      shellCss.includes('desktop-titlebar-wave-ripple'),
-    'shell.css must define Mail titlebar water-splash and wave animations'
+      shellCss.includes('desktop-titlebar-m1-glide') &&
+      shellCss.includes('desktop-titlebar-m1-fill'),
+    'shell.css must define Mail titlebar M1 glass reflection and diagonal sweep animations'
   );
   assert(
     shellCss.includes('prefers-reduced-motion: reduce'),
@@ -407,20 +407,21 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   const titlebar = doc.getElementById('desktop-custom-titlebar');
   assert(titlebar, 'Mail shell must render #desktop-custom-titlebar');
 
-  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
-  const splashHost = doc.getElementById('desktop-titlebar-splash-host');
-  assert(splashHost, 'Water splash host must be created on Mail theme change');
-  const splashFill = splashHost.querySelector('.desktop-titlebar-splash-fill');
-  const splashWave = splashHost.querySelector('.desktop-titlebar-splash-wave');
-  assert(splashFill && splashFill.style.backgroundColor === 'rgb(22, 34, 56)', 'Splash fill must use sampled Gmail color');
-  assert(splashWave, 'Water splash wave ring must be rendered');
-  assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber splash with documentElement background');
+  win.__desktop_shell_set_theme(false, null, true);
+  const m1Layer = doc.getElementById('desktop-titlebar-m1-layer');
+  assert(m1Layer && m1Layer.querySelector('.desktop-titlebar-m1-reflect'), 'Loading state must render M1 glass reflection');
+
+  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
+  assert(m1Layer.querySelector('.desktop-titlebar-m1-reflect'), 'M1 reflection must stay alive underneath sweep to prevent snap-back');
+  const m1Sweep = m1Layer.querySelector('.desktop-titlebar-m1-sweep');
+  assert(m1Sweep && m1Sweep.style.getPropertyValue('--desktop-m1-color') === 'rgb(22, 34, 56)', 'M1 sweep must use sampled Gmail color');
+  assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber M1 layer with documentElement background');
   assert(titlebar.classList.contains('dark-mode'), 'Dark sampled color must enable .dark-mode');
   assert(!titlebar.classList.contains('mail-light-mode'), 'Dark sampled color must remove .mail-light-mode');
 
   win.__desktop_shell_set_theme(false, null);
   assert.strictEqual(titlebar.style.backgroundColor, '', 'Null bgColor must reset titlebar background-color to default');
-  assert.strictEqual(doc.getElementById('desktop-titlebar-splash-host'), null, 'Resetting theme must clear splash layer');
+  assert.strictEqual(doc.getElementById('desktop-titlebar-m1-layer'), null, 'Resetting theme must clear M1 layer');
   assert(titlebar.classList.contains('mail-light-mode'), 'Light reset must restore .mail-light-mode');
 }
 

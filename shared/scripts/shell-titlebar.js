@@ -126,67 +126,89 @@
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateAdaptiveTheme);
   }
 
-  let splashCommitTimer = null;
-  let lastSplashBgColor = null;
+  let m1CommitTimer = null;
+  let lastM1BgColor = null;
 
-  function clearSplashLayer() {
-    if (splashCommitTimer) {
-      clearTimeout(splashCommitTimer);
-      splashCommitTimer = null;
+  function clearM1Layer() {
+    if (m1CommitTimer) {
+      clearTimeout(m1CommitTimer);
+      m1CommitTimer = null;
     }
-    const existing = document.getElementById('desktop-titlebar-splash-host');
+    const existing = document.getElementById('desktop-titlebar-m1-layer');
     if (existing && existing.parentNode) {
       existing.parentNode.removeChild(existing);
     }
   }
 
-  window.__desktop_shell_set_theme = function(isDark, bgColor) {
+  function ensureM1Layer(titlebar) {
+    let layer = document.getElementById('desktop-titlebar-m1-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'desktop-titlebar-m1-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      titlebar.insertBefore(layer, titlebar.firstChild);
+    }
+    return layer;
+  }
+
+  window.__desktop_shell_set_theme = function(isDark, bgColor, isLoading) {
     const titlebar = document.getElementById('desktop-custom-titlebar');
     if (!titlebar) return;
+
+    if (!isCalendar && isLoading) {
+      if (m1CommitTimer) return; // Don't interrupt an active sweep
+      const layer = ensureM1Layer(titlebar);
+      if (!layer.querySelector('.desktop-titlebar-m1-reflect')) {
+        const refl = document.createElement('div');
+        refl.className = 'desktop-titlebar-m1-reflect';
+        layer.appendChild(refl);
+      }
+      return;
+    }
 
     const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (bgColor && typeof bgColor === 'string') {
       const currentBg = titlebar.style.backgroundColor;
       if (isCalendar || prefersReduced || currentBg === bgColor) {
-        lastSplashBgColor = bgColor;
-        clearSplashLayer();
+        lastM1BgColor = bgColor;
+        clearM1Layer();
         titlebar.style.setProperty('background-color', bgColor, 'important');
-      } else if (lastSplashBgColor !== bgColor || !splashCommitTimer) {
-        lastSplashBgColor = bgColor;
-        clearSplashLayer();
-        const host = document.createElement('div');
-        host.id = 'desktop-titlebar-splash-host';
-        host.setAttribute('aria-hidden', 'true');
+      } else if (lastM1BgColor !== bgColor || !m1CommitTimer) {
+        lastM1BgColor = bgColor;
+        if (m1CommitTimer) {
+          clearTimeout(m1CommitTimer);
+          m1CommitTimer = null;
+        }
+        // Keep any active .desktop-titlebar-m1-reflect running underneath so there is zero snap-back
+        const layer = ensureM1Layer(titlebar);
+        const oldSweeps = layer.querySelectorAll('.desktop-titlebar-m1-sweep');
+        for (let i = 0; i < oldSweeps.length; i++) {
+          layer.removeChild(oldSweeps[i]);
+        }
 
-        const fill = document.createElement('span');
-        fill.className = 'desktop-titlebar-splash-fill';
-        fill.style.backgroundColor = bgColor;
+        const sweep = document.createElement('div');
+        sweep.className = 'desktop-titlebar-m1-sweep';
+        sweep.style.setProperty('--desktop-m1-color', bgColor);
+        layer.appendChild(sweep);
 
-        const wave = document.createElement('span');
-        wave.className = 'desktop-titlebar-splash-wave';
-
-        host.appendChild(fill);
-        host.appendChild(wave);
-        titlebar.insertBefore(host, titlebar.firstChild);
-
-        splashCommitTimer = setTimeout(() => {
-          splashCommitTimer = null;
+        m1CommitTimer = setTimeout(() => {
+          m1CommitTimer = null;
           titlebar.style.setProperty('background-color', bgColor, 'important');
-          const removeHost = () => {
-            if (host.parentNode) {
-              host.parentNode.removeChild(host);
+          const removeLayer = () => {
+            if (layer.parentNode) {
+              layer.parentNode.removeChild(layer);
             }
           };
           if (typeof window.requestAnimationFrame === 'function') {
-            window.requestAnimationFrame(removeHost);
+            window.requestAnimationFrame(removeLayer);
           } else {
-            removeHost();
+            removeLayer();
           }
-        }, 1100);
+        }, 1800);
       }
     } else {
-      lastSplashBgColor = null;
-      clearSplashLayer();
+      lastM1BgColor = null;
+      clearM1Layer();
       titlebar.style.removeProperty('background-color');
     }
 
@@ -533,8 +555,8 @@
   if (window.__DESKTOP_SHELL_ONLY__ && window.__TAURI__ && window.__TAURI__.core) {
     window.__TAURI__.core.invoke('get_shell_theme_state')
       .then((state) => {
-        if (state && state.bg_color) {
-          window.__desktop_shell_set_theme(Boolean(state.is_dark), state.bg_color);
+        if (state && (state.is_loading || state.bg_color)) {
+          window.__desktop_shell_set_theme(Boolean(state.is_dark), state.bg_color || null, Boolean(state.is_loading));
         }
       })
       .catch(() => {});
