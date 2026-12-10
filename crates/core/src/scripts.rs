@@ -5,6 +5,8 @@ pub const WIN11_THEME_CSS: &str = include_str!("../../../shared/styles/win11-the
 pub const NAVIGATION_INTERCEPTOR_SCRIPT: &str =
     include_str!("../../../shared/scripts/navigation-interceptor.js");
 pub const UNREAD_OBSERVER_SCRIPT: &str = include_str!("../../../shared/scripts/unread-observer.js");
+pub const MAIL_THEME_OBSERVER_SCRIPT: &str =
+    include_str!("../../../shared/scripts/mail-theme-observer.js");
 pub const CALENDAR_DATE_SCRIPT: &str =
     include_str!("../../../shared/scripts/calendar-date-observer.js");
 pub const NOTIFICATION_BRIDGE_SCRIPT: &str =
@@ -77,6 +79,10 @@ pub fn get_content_bundle(app_kind: AppKind) -> String {
         AppKind::Mail => UNREAD_OBSERVER_SCRIPT,
         AppKind::Calendar => CALENDAR_DATE_SCRIPT,
     };
+    let theme_observer_script = match app_kind {
+        AppKind::Mail => MAIL_THEME_OBSERVER_SCRIPT,
+        AppKind::Calendar => "",
+    };
 
     format!(
         r#"
@@ -123,6 +129,7 @@ pub fn get_content_bundle(app_kind: AppKind) -> String {
         {notif}
         {nav}
         {observer}
+        {theme_observer}
         {account_observer}
     }}
 }})();
@@ -133,6 +140,7 @@ pub fn get_content_bundle(app_kind: AppKind) -> String {
         notif = NOTIFICATION_BRIDGE_SCRIPT,
         nav = NAVIGATION_INTERCEPTOR_SCRIPT,
         observer = observer_script,
+        theme_observer = theme_observer_script,
         account_observer = ACCOUNT_OBSERVER_SCRIPT,
     )
 }
@@ -724,5 +732,28 @@ mod tests {
         assert!(from_hex("odd").is_none());
         assert!(from_hex("zz").is_none());
         assert_eq!(from_hex("").unwrap(), "");
+    }
+
+    #[test]
+    fn test_mail_content_bundle_includes_theme_observer() {
+        let mail_bundle = get_content_bundle(AppKind::Mail);
+        assert!(
+            mail_bundle.contains("initMailThemeObserver"),
+            "Mail content bundle must include mail-theme-observer.js"
+        );
+        assert!(
+            mail_bundle.contains("sync_shell_theme"),
+            "Mail content bundle must invoke sync_shell_theme"
+        );
+        assert!(
+            mail_bundle.contains("isAuthFlow()"),
+            "Mail content bundle must guard theme observer behind isAuthFlow()"
+        );
+
+        let cal_bundle = get_content_bundle(AppKind::Calendar);
+        assert!(
+            !cal_bundle.contains("initMailThemeObserver"),
+            "Calendar content bundle must not include mail-theme-observer.js"
+        );
     }
 }

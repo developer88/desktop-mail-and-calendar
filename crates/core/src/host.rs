@@ -549,6 +549,8 @@ mod windows_host {
                     if let Ok(url) = wv.url() {
                         update_shell_back_state(app, url.as_str());
                     }
+                    let _ = wv
+                        .eval("window.__desktop_sync_theme && window.__desktop_sync_theme(true);");
                 } else {
                     let _ = wv.hide();
                 }
@@ -1502,9 +1504,13 @@ mod windows_host {
         #[tauri::command]
         pub fn sync_shell_theme<R: Runtime>(
             app: AppHandle<R>,
+            webview: tauri::Webview<R>,
             is_dark: bool,
             bg_color: Option<String>,
         ) {
+            if webview.label() != active_webview_label(&app) {
+                return;
+            }
             let safe_bg = bg_color
                 .as_deref()
                 .map(str::trim)

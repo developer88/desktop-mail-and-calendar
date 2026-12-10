@@ -128,15 +128,11 @@
 
   window.__desktop_shell_set_theme = function(isDark, bgColor) {
     const titlebar = document.getElementById('desktop-custom-titlebar');
-    if (bgColor && typeof bgColor === 'string') {
-      if (document.documentElement) {
-        document.documentElement.style.setProperty('background', bgColor, 'important');
-      }
-      if (document.body) {
-        document.body.style.setProperty('background', bgColor, 'important');
-      }
-      if (titlebar) {
-        titlebar.style.setProperty('background', bgColor, 'important');
+    if (titlebar) {
+      if (bgColor && typeof bgColor === 'string') {
+        titlebar.style.setProperty('background-color', bgColor, 'important');
+      } else {
+        titlebar.style.removeProperty('background-color');
       }
     }
     if (!titlebar) return;

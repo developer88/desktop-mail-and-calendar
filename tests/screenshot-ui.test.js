@@ -963,7 +963,53 @@ async function main() {
     </html>`
   );
 
-  const [geomRes, menuRes, pillRes, welcomeRes] = await Promise.all([
+  const mailThemeGeomPath = path.join(harnessDir, 'mail-theme-geometry-check.html');
+  fs.writeFileSync(
+    mailThemeGeomPath,
+    `<!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="${toFileUrl(path.join(root, 'shared', 'styles', 'shell.css'))}">
+    </head>
+    <body>
+      <script>
+        window.APP_KIND = 'mail';
+        window.APP_VERSION = '${appVersion}';
+        window.__DESKTOP_SHELL_ONLY__ = true;
+        window.__DESKTOP_FIRST_RUN__ = false;
+      </script>
+      ${titlebarScriptsTags}
+      <script>
+        window.addEventListener('load', function() {
+          var tb = document.getElementById('desktop-custom-titlebar');
+          var beforeStyle = window.getComputedStyle(tb);
+          var beforeBg = beforeStyle.backgroundColor;
+          var transProp = beforeStyle.transitionProperty;
+          var transDur = beforeStyle.transitionDuration;
+          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
+          setTimeout(function() {
+            var afterStyle = window.getComputedStyle(tb);
+            var minBtn = document.getElementById('desktop-caption-min');
+            var btnStyle = window.getComputedStyle(minBtn);
+            document.documentElement.setAttribute('data-mail-theme-check', JSON.stringify({
+              beforeBg: beforeBg,
+              transProp: transProp,
+              transDur: transDur,
+              afterBg: afterStyle.backgroundColor,
+              isDarkMode: tb.classList.contains('dark-mode'),
+              isLightMode: tb.classList.contains('mail-light-mode'),
+              captionColor: btnStyle.color,
+              scrollH: Math.round(document.documentElement.scrollHeight)
+            }));
+          }, 600);
+        });
+      </script>
+    </body>
+    </html>`
+  );
+
+  const [geomRes, menuRes, pillRes, welcomeRes, mailThemeRes] = await Promise.all([
     execFileAsync(browserPath, [
       '--headless=new',
       '--virtual-time-budget=1500',
@@ -991,6 +1037,13 @@ async function main() {
       '--dump-dom',
       '--window-size=520,560',
       toFileUrl(welcomeGeomPath)
+    ]),
+    execFileAsync(browserPath, [
+      '--headless=new',
+      '--virtual-time-budget=1500',
+      '--dump-dom',
+      '--window-size=1280,32',
+      toFileUrl(mailThemeGeomPath)
     ])
   ]);
 
@@ -1078,7 +1131,18 @@ async function main() {
     `Welcome dialog must not overflow horizontally (scrollWidth=${wCheck.docScrollW} > winW=${wCheck.winW})`
   );
 
-  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px, welcome=${wCheck.scrollH}px.`);
+  const mailThemeMatch = mailThemeRes.stdout.match(/data-mail-theme-check="([^"]+)"/);
+  assert(mailThemeMatch, 'Headless browser must compute data-mail-theme-check');
+  const mtCheck = JSON.parse(mailThemeMatch[1].replace(/&quot;/g, '"'));
+  assert.strictEqual(mtCheck.beforeBg, 'rgba(0, 0, 0, 0)', 'Mail titlebar must start transparent before Gmail loads');
+  assert(mtCheck.transProp.includes('background-color'), `Mail titlebar must transition background-color (got ${mtCheck.transProp})`);
+  assert(mtCheck.transDur.includes('0.48s'), `Mail titlebar transition duration must be 480ms (got ${mtCheck.transDur})`);
+  assert.strictEqual(mtCheck.afterBg, 'rgb(22, 34, 56)', 'Mail titlebar must animate to sampled Gmail top color');
+  assert.strictEqual(mtCheck.isDarkMode, true, 'Dark sampled Gmail color must enable .dark-mode');
+  assert.strictEqual(mtCheck.isLightMode, false, 'Dark sampled Gmail color must clear .mail-light-mode');
+  assert(mtCheck.captionColor.includes('255, 255, 255'), `Dark Mail titlebar caption buttons must be light (got ${mtCheck.captionColor})`);
+
+  console.log(`  PASS: Button geometry stable (${check.beforeW}x${check.beforeH}, outline=${check.outline}), menu=${menuH}px, update pill diff=${pillDiff}px, welcome=${wCheck.scrollH}px, mail theme=${mtCheck.beforeBg}->${mtCheck.afterBg}.`);
 }
 
 // 4. Clean up temporary test harnesses

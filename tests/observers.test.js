@@ -51,4 +51,141 @@ badge.textContent = '19';
 document.body.appendChild(badge);
 assert.strictEqual(runExtract(document, 7), 19, 'Should fall back to sidebar .bsU badge');
 
-console.log('PASS: Observers configured with 512x512 high-resolution templates, brand styling, and unread extraction logic.');
+// 5. Behavioral tests: mail-theme-observer.js (load gate, solid/gradient/image sampling, CORS fallback)
+const mailThemeJs = fs.readFileSync(path.join(root, 'shared/scripts/mail-theme-observer.js'), 'utf8');
+assert(!mailThemeJs.includes('.innerHTML') && !mailThemeJs.includes('.outerHTML') && !mailThemeJs.includes('insertAdjacentHTML'),
+  'mail-theme-observer.js must not use innerHTML/outerHTML/insertAdjacentHTML');
+assert(mailThemeJs.includes("invoke('sync_shell_theme'"), 'mail-theme-observer.js must invoke sync_shell_theme');
+
+function createMailThemeHarness({ html, invokeCalls, mockImage }) {
+  const mDom = new JSDOM(html, {
+    url: 'https://mail.google.com/mail/u/0/#inbox',
+    runScripts: 'dangerously'
+  });
+  mDom.window.__TAURI__ = {
+    core: {
+      invoke: (cmd, args) => {
+        invokeCalls.push({ cmd, args });
+        return Promise.resolve();
+      }
+    }
+  };
+  if (mockImage) {
+    mDom.window.Image = mockImage;
+  }
+  const s = mDom.window.document.createElement('script');
+  s.textContent = mailThemeJs;
+  mDom.window.document.head.appendChild(s);
+  return mDom;
+}
+
+// 5a. Pre-load gate: #loading visible -> must NOT call sync_shell_theme
+{
+  const calls = [];
+  createMailThemeHarness({
+    html: '<!DOCTYPE html><html><body style="background-color: rgb(18, 24, 38);"><div id="loading" style="display: block;">Loading...</div><header role="banner"></header><div role="main"></div></body></html>',
+    invokeCalls: calls
+  });
+  assert.strictEqual(calls.length, 0, 'Must keep default titlebar color while Gmail #loading is visible');
+}
+
+// 5b. Pre-load gate: missing banner/main -> must NOT call sync_shell_theme
+{
+  const calls = [];
+  createMailThemeHarness({
+    html: '<!DOCTYPE html><html><body style="background-color: rgb(18, 24, 38);"><div>Auth or splash</div></body></html>',
+    invokeCalls: calls
+  });
+  assert.strictEqual(calls.length, 0, 'Must keep default titlebar color before Gmail banner and workspace load');
+}
+
+// 5c. Solid dark background after load
+{
+  const calls = [];
+  const mDom = createMailThemeHarness({
+    html: '<!DOCTYPE html><html><body style="background-color: rgb(18, 24, 38);"><div id="loading" style="display: none;"></div><header role="banner" style="background-color: rgb(18, 24, 38);"></header><div role="main"></div></body></html>',
+    invokeCalls: calls
+  });
+  assert.strictEqual(calls.length, 1, 'Should emit sync_shell_theme once Gmail is loaded');
+  assert.strictEqual(calls[0].cmd, 'sync_shell_theme');
+  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: 'rgb(18, 24, 38)' });
+
+  // Deduplication check
+  mDom.window.__desktop_sync_theme();
+  assert.strictEqual(calls.length, 1, 'Should deduplicate identical theme sync calls');
+
+  // Force re-sync (account switch)
+  mDom.window.__desktop_sync_theme(true);
+  assert.strictEqual(calls.length, 2, 'Force re-sync should re-emit theme');
+}
+
+// 5d. Gradient background sampling
+{
+  const calls = [];
+  createMailThemeHarness({
+    html: '<!DOCTYPE html><html><body style="background-image: linear-gradient(180deg, rgb(22, 34, 56), rgb(40, 59, 91));"><header role="banner"></header><div role="main"></div></body></html>',
+    invokeCalls: calls
+  });
+  assert.strictEqual(calls.length, 1, 'Should sample top color from CSS gradient');
+  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: 'rgb(22, 34, 56)' });
+}
+
+// 5e. Image theme URL canvas sampling + CORS fallback
+{
+  const calls = [];
+  class MockSuccessImage {
+    set src(_v) {
+      this.naturalWidth = 64;
+      this.naturalHeight = 64;
+      if (this.onload) this.onload();
+    }
+  }
+  const origGetContext = require('jsdom').JSDOM.prototype ? null : null;
+  const mDom = new JSDOM('<!DOCTYPE html><html><body style="background-image: url(https://ssl.gstatic.com/ui/v1/icons/mail/themes/space/bg.jpg);"><header role="banner"></header><div role="main"></div></body></html>', {
+    url: 'https://mail.google.com/mail/u/0/#inbox',
+    runScripts: 'dangerously'
+  });
+  mDom.window.__TAURI__ = {
+    core: { invoke: (cmd, args) => { calls.push({ cmd, args }); return Promise.resolve(); } }
+  };
+  mDom.window.Image = MockSuccessImage;
+  mDom.window.HTMLCanvasElement.prototype.getContext = () => ({
+    drawImage: () => {},
+    getImageData: () => ({ data: new Uint8ClampedArray([22, 34, 56, 255, 22, 34, 56, 255]) })
+  });
+  const s = mDom.window.document.createElement('script');
+  s.textContent = mailThemeJs;
+  mDom.window.document.head.appendChild(s);
+  assert.strictEqual(calls.length, 1, 'Should sample top strip from Gmail theme background-image');
+  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: 'rgb(22, 34, 56)' });
+}
+
+{
+  const calls = [];
+  class MockCorsImage {
+    set src(_v) {
+      this.naturalWidth = 64;
+      this.naturalHeight = 64;
+      if (this.onload) this.onload();
+    }
+  }
+  const mDom = new JSDOM('<!DOCTYPE html><html><body style="background-image: url(https://lh3.googleusercontent.com/theme.jpg);"><header role="banner"><svg style="fill: rgb(255, 255, 255);"></svg></header><div role="main"></div></body></html>', {
+    url: 'https://mail.google.com/mail/u/0/#inbox',
+    runScripts: 'dangerously'
+  });
+  mDom.window.__TAURI__ = {
+    core: { invoke: (cmd, args) => { calls.push({ cmd, args }); return Promise.resolve(); } }
+  };
+  mDom.window.Image = MockCorsImage;
+  mDom.window.HTMLCanvasElement.prototype.getContext = () => ({
+    drawImage: () => {},
+    getImageData: () => { throw new Error('SecurityError: tainted canvas'); }
+  });
+  const s = mDom.window.document.createElement('script');
+  s.textContent = mailThemeJs;
+  mDom.window.document.head.appendChild(s);
+  assert.strictEqual(calls.length, 1, 'Should fall back cleanly when canvas getImageData hits CORS');
+  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: '#1f1f1f' });
+}
+
+console.log('PASS: Observers configured with 512x512 high-resolution templates, brand styling, unread extraction, and Mail theme sampling.');

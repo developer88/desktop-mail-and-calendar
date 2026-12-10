@@ -376,6 +376,46 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   }
 }
 
+// Verify Mail titlebar CSS transition & __desktop_shell_set_theme behavior
+{
+  assert(
+    shellCss.includes('#desktop-custom-titlebar.mail-titlebar') && shellCss.includes('transition: background-color 480ms'),
+    'shell.css must animate Mail titlebar background-color transitions'
+  );
+  assert(
+    shellCss.includes('prefers-reduced-motion: reduce'),
+    'shell.css must respect prefers-reduced-motion for titlebar animations'
+  );
+
+  const mailShellHtml = fs.readFileSync(path.join(root, 'apps', 'desktop-mail', 'ui', 'shell.html'), 'utf8');
+  const mailShellDom = new JSDOM(mailShellHtml, {
+    url: 'https://tauri.localhost/shell.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const win = mailShellDom.window;
+  const doc = win.document;
+  win.APP_KIND = 'mail';
+  win.__DESKTOP_APP_KIND__ = 'mail';
+  win.__DESKTOP_SHELL_ONLY__ = true;
+  win.__DESKTOP_FIRST_RUN__ = false;
+  win.__TAURI__ = { core: { invoke: () => Promise.resolve() } };
+  win.eval(titlebarScript);
+
+  const titlebar = doc.getElementById('desktop-custom-titlebar');
+  assert(titlebar, 'Mail shell must render #desktop-custom-titlebar');
+
+  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
+  assert.strictEqual(titlebar.style.backgroundColor, 'rgb(22, 34, 56)', 'Must set background-color on titlebar');
+  assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber transition with documentElement background');
+  assert(titlebar.classList.contains('dark-mode'), 'Dark sampled color must enable .dark-mode');
+  assert(!titlebar.classList.contains('mail-light-mode'), 'Dark sampled color must remove .mail-light-mode');
+
+  win.__desktop_shell_set_theme(false, null);
+  assert.strictEqual(titlebar.style.backgroundColor, '', 'Null bgColor must reset titlebar background-color to default');
+  assert(titlebar.classList.contains('mail-light-mode'), 'Light reset must restore .mail-light-mode');
+}
+
 console.log('PASS: All shell.html, dialog.html, menu.html, and floating menu tests passed.');
 console.log('\nALL DUAL-WEBVIEW SHELL & DIALOG E2E TESTS PASSED!');
 process.exit(0);
