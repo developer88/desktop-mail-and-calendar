@@ -127,8 +127,9 @@
   }
 
   let splashCommitTimer = null;
+  let lastSplashBgColor = null;
 
-  function clearSplashLayer(titlebar) {
+  function clearSplashLayer() {
     if (splashCommitTimer) {
       clearTimeout(splashCommitTimer);
       splashCommitTimer = null;
@@ -147,10 +148,12 @@
     if (bgColor && typeof bgColor === 'string') {
       const currentBg = titlebar.style.backgroundColor;
       if (isCalendar || prefersReduced || currentBg === bgColor) {
-        clearSplashLayer(titlebar);
+        lastSplashBgColor = bgColor;
+        clearSplashLayer();
         titlebar.style.setProperty('background-color', bgColor, 'important');
-      } else {
-        clearSplashLayer(titlebar);
+      } else if (lastSplashBgColor !== bgColor || !splashCommitTimer) {
+        lastSplashBgColor = bgColor;
+        clearSplashLayer();
         const host = document.createElement('div');
         host.id = 'desktop-titlebar-splash-host';
         host.setAttribute('aria-hidden', 'true');
@@ -175,7 +178,8 @@
         }, 1100);
       }
     } else {
-      clearSplashLayer(titlebar);
+      lastSplashBgColor = null;
+      clearSplashLayer();
       titlebar.style.removeProperty('background-color');
     }
 
