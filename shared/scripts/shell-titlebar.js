@@ -191,6 +191,11 @@
         sweep.style.setProperty('--desktop-m1-color', bgColor);
         layer.appendChild(sweep);
 
+        const refl = layer.querySelector('.desktop-titlebar-m1-reflect');
+        if (refl) {
+          refl.style.opacity = '0';
+        }
+
         m1CommitTimer = setTimeout(() => {
           m1CommitTimer = null;
           titlebar.style.setProperty('background-color', bgColor, 'important');

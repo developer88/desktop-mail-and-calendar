@@ -37,7 +37,11 @@
   let reportedLoading = false;
 
   function isCalendarLoaded() {
-    return Boolean(document.body && document.querySelector('header, [role="banner"], [role="main"]'));
+    return Boolean(
+      document.body &&
+      document.querySelector('header, [role="banner"]') &&
+      document.querySelector('[role="main"], [data-view-heading], .t8M5bd')
+    );
   }
 
   function toHex(str) {
@@ -149,6 +153,9 @@
           try {
             observer.disconnect();
             observer.observe(themeTarget, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+            if (document.body && document.body !== themeTarget) {
+              observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+            }
           } catch (_) {}
         }
       });

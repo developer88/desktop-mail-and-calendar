@@ -235,7 +235,7 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
 {
   const calCalls = [];
   const calCmds = [];
-  const cDom = new JSDOM('<!DOCTYPE html><html><body style="background-color: rgb(248, 250, 253);"><header style="background-color: rgb(248, 250, 253);"></header></body></html>', {
+  const cDom = new JSDOM('<!DOCTYPE html><html><body style="background-color: rgb(248, 250, 253);"><header style="background-color: rgb(248, 250, 253);"></header><div role="main"></div></body></html>', {
     url: 'https://calendar.google.com/calendar/u/0/r',
     runScripts: 'dangerously'
   });
