@@ -1,6 +1,6 @@
 {
   "name": "desktop-mail",
-  "version": "1.0.0-rc1",
+  "version": "1.0.0-rc2",
   "description": "Standalone Windows 11 Desktop client for Mail",
   "private": true,
   "scripts": {

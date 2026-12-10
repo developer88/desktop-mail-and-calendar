@@ -744,7 +744,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-apps-core"
-version = "1.0.0-rc1"
+version = "1.0.0-rc2"
 dependencies = [
  "serde",
  "serde_json",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-calendar"
-version = "1.0.0-rc1"
+version = "1.0.0-rc2"
 dependencies = [
  "desktop-apps-core",
  "serde",
@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-mail"
-version = "1.0.0-rc1"
+version = "1.0.0-rc2"
 dependencies = [
  "desktop-apps-core",
  "serde",
