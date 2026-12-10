@@ -162,6 +162,7 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
 
 {
   const calls = [];
+  const cmds = [];
   class MockCorsImage {
     set src(_v) {
       this.naturalWidth = 64;
@@ -176,6 +177,7 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   mDom.window.__TAURI__ = {
     core: { invoke: (cmd, args) => { calls.push({ cmd, args }); return Promise.resolve(); } }
   };
+  mDom.window.__desktop_enqueue_cmd = (cmd) => { cmds.push(cmd); };
   mDom.window.Image = MockCorsImage;
   mDom.window.HTMLCanvasElement.prototype.getContext = () => ({
     drawImage: () => {},
@@ -184,8 +186,14 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   const s = mDom.window.document.createElement('script');
   s.textContent = mailThemeJs;
   mDom.window.document.head.appendChild(s);
-  assert.strictEqual(calls.length, 1, 'Should fall back cleanly when canvas getImageData hits CORS');
-  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: '#1f1f1f' });
+  assert.strictEqual(calls.length, 0, 'CORS-blocked image must defer to Rust theme: command');
+  assert.strictEqual(cmds.length, 1, 'Should enqueue theme: command for Rust image sampling on CORS');
+  assert(cmds[0].startsWith('theme:'), 'Command must use theme: prefix');
+  const decoded = JSON.parse(Buffer.from(cmds[0].slice('theme:'.length), 'hex').toString('utf8'));
+  assert.deepStrictEqual(decoded, {
+    is_dark: true,
+    bg_image_url: 'https://lh3.googleusercontent.com/theme.jpg'
+  });
 }
 
 console.log('PASS: Observers configured with 512x512 high-resolution templates, brand styling, unread extraction, and Mail theme sampling.');

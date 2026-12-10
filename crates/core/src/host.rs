@@ -51,6 +51,28 @@ pub fn is_valid_css_color(color: &str) -> bool {
     false
 }
 
+/// Validates that a Gmail theme background image URL is HTTPS on an allowlisted Google CDN/Mail host.
+pub fn is_allowed_theme_image_url(raw_url: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw_url.trim()) else {
+        return false;
+    };
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return false;
+    }
+    let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()) else {
+        return false;
+    };
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    host == "mail.google.com"
+        || host == "ssl.gstatic.com"
+        || host == "www.gstatic.com"
+        || host == "fonts.gstatic.com"
+        || host.ends_with(".gstatic.com")
+        || host.ends_with(".googleusercontent.com")
+}
+
 /// Extracts unread count from natural Gmail titles, e.g. `"Inbox (66) - ..."`, `"(1,234) Inbox"`,
 /// `"Inbox (99+)"`, `"Inbox (1.2k)"`.
 pub fn parse_unread_count_from_title(title: &str) -> Option<u32> {
@@ -97,7 +119,7 @@ mod windows_host {
         },
         scripts::{
             get_content_bundle, get_dialog_bundle, get_menu_bundle, get_shell_bundle,
-            ProfilePayload,
+            ProfilePayload, ThemePayload,
         },
         AppKind, DesktopAppConfig,
     };
@@ -724,6 +746,55 @@ mod windows_host {
                         return;
                     }
                     if kind == AppKind::Mail {
+                        if let Some(hex_data) = cmd.strip_prefix("theme:") {
+                            if _webview.label() == active_webview_label(&app_cmd) {
+                                if let Some(json_str) = crate::scripts::from_hex(hex_data) {
+                                    if let Ok(payload) =
+                                        serde_json::from_str::<ThemePayload>(&json_str)
+                                    {
+                                        if let Some(bg) = payload.bg_color.as_deref() {
+                                            apply_shell_theme(&app_cmd, payload.is_dark, Some(bg));
+                                        } else if let Some(img_url) = payload.bg_image_url {
+                                            if crate::host::is_allowed_theme_image_url(&img_url) {
+                                                let app_bg = app_cmd.clone();
+                                                let label_bg = _webview.label().to_string();
+                                                let fallback_dark = payload.is_dark;
+                                                std::thread::spawn(move || {
+                                                    let sampled = sample_theme_image_top_color(
+                                                        app_id, &img_url,
+                                                    );
+                                                    if active_webview_label(&app_bg) != label_bg {
+                                                        return;
+                                                    }
+                                                    match sampled {
+                                                        Some((is_dark, rgb)) => {
+                                                            apply_shell_theme(
+                                                                &app_bg,
+                                                                is_dark,
+                                                                Some(&rgb),
+                                                            );
+                                                        }
+                                                        None => {
+                                                            let fallback_bg = if fallback_dark {
+                                                                "#1f1f1f"
+                                                            } else {
+                                                                "#f6f8fc"
+                                                            };
+                                                            apply_shell_theme(
+                                                                &app_bg,
+                                                                fallback_dark,
+                                                                Some(fallback_bg),
+                                                            );
+                                                        }
+                                                    }
+                                                });
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            return;
+                        }
                         if let Some(unread_str) = cmd.strip_prefix("unread:") {
                             if let Ok(count) = unread_str.parse::<u32>() {
                                 update_mail_unread(&app_cmd, &win_cmd, &acc_id_title, count);
@@ -1048,6 +1119,216 @@ mod windows_host {
                 let _ = wv.navigate(parsed);
             }
         }
+    }
+
+    fn dirs_local_data(app_id: &str) -> PathBuf {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join(app_id)
+    }
+
+    fn apply_shell_theme<R: Runtime>(app: &AppHandle<R>, is_dark: bool, bg_color: Option<&str>) {
+        let safe_bg = bg_color
+            .map(str::trim)
+            .filter(|c| crate::host::is_valid_css_color(c));
+        if let Some(shell_wv) = app.get_webview("shell") {
+            let bg_json = serde_json::to_string(&safe_bg).unwrap_or_else(|_| "null".into());
+            let js = format!(
+                "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme({}, {});",
+                is_dark, bg_json
+            );
+            let _ = shell_wv.eval(&js);
+        }
+    }
+
+    fn sample_theme_image_top_color(app_id: &str, image_url: &str) -> Option<(bool, String)> {
+        use std::os::windows::ffi::OsStrExt;
+        use std::os::windows::process::CommandExt;
+
+        if !crate::host::is_allowed_theme_image_url(image_url) {
+            return None;
+        }
+        let parsed = url::Url::parse(image_url.trim()).ok()?;
+        let base_dir = dirs_local_data(app_id);
+        let _ = std::fs::create_dir_all(&base_dir);
+        let tmp = base_dir.join("theme_bg.tmp");
+
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let status = std::process::Command::new("curl.exe")
+            .args([
+                "-sSL",
+                "--proto",
+                "=https",
+                "--max-redirs",
+                "3",
+                "--max-time",
+                "8",
+                "-o",
+                &tmp.to_string_lossy(),
+                "--",
+                parsed.as_str(),
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .ok()?;
+
+        if !status.success() {
+            let _ = std::fs::remove_file(&tmp);
+            return None;
+        }
+
+        let wide_path: Vec<u16> = tmp
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+
+        #[repr(C)]
+        struct GdiplusStartupInput {
+            version: u32,
+            debug_callback: usize,
+            suppress_background_thread: i32,
+            suppress_external_codecs: i32,
+        }
+
+        type StartupFn = unsafe extern "system" fn(
+            *mut usize,
+            *const GdiplusStartupInput,
+            *mut std::ffi::c_void,
+        ) -> i32;
+        type ShutdownFn = unsafe extern "system" fn(usize);
+        type CreateBitmapFromFileFn =
+            unsafe extern "system" fn(*const u16, *mut *mut std::ffi::c_void) -> i32;
+        type GetImageDimFn = unsafe extern "system" fn(*mut std::ffi::c_void, *mut u32) -> i32;
+        type BitmapGetPixelFn =
+            unsafe extern "system" fn(*mut std::ffi::c_void, u32, u32, *mut u32) -> i32;
+        type DisposeImageFn = unsafe extern "system" fn(*mut std::ffi::c_void) -> i32;
+
+        let result = unsafe {
+            let hmod = windows_sys::Win32::System::LibraryLoader::LoadLibraryA(
+                c"gdiplus.dll".as_ptr().cast(),
+            );
+            if hmod.is_null() {
+                None
+            } else {
+                let p_startup = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdiplusStartup".as_ptr().cast(),
+                );
+                let p_shutdown = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdiplusShutdown".as_ptr().cast(),
+                );
+                let p_load = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdipCreateBitmapFromFile".as_ptr().cast(),
+                );
+                let p_width = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdipGetImageWidth".as_ptr().cast(),
+                );
+                let p_height = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdipGetImageHeight".as_ptr().cast(),
+                );
+                let p_pixel = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdipBitmapGetPixel".as_ptr().cast(),
+                );
+                let p_dispose = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    hmod,
+                    c"GdipDisposeImage".as_ptr().cast(),
+                );
+
+                let mut sampled = None;
+                if let (
+                    Some(startup_addr),
+                    Some(shutdown_addr),
+                    Some(load_addr),
+                    Some(width_addr),
+                    Some(height_addr),
+                    Some(pixel_addr),
+                    Some(dispose_addr),
+                ) = (
+                    p_startup, p_shutdown, p_load, p_width, p_height, p_pixel, p_dispose,
+                ) {
+                    let startup: StartupFn = std::mem::transmute(startup_addr);
+                    let shutdown: ShutdownFn = std::mem::transmute(shutdown_addr);
+                    let create_bitmap: CreateBitmapFromFileFn = std::mem::transmute(load_addr);
+                    let get_width: GetImageDimFn = std::mem::transmute(width_addr);
+                    let get_height: GetImageDimFn = std::mem::transmute(height_addr);
+                    let get_pixel: BitmapGetPixelFn = std::mem::transmute(pixel_addr);
+                    let dispose_image: DisposeImageFn = std::mem::transmute(dispose_addr);
+
+                    let mut token: usize = 0;
+                    let input = GdiplusStartupInput {
+                        version: 1,
+                        debug_callback: 0,
+                        suppress_background_thread: 0,
+                        suppress_external_codecs: 0,
+                    };
+                    if startup(&mut token, &input, std::ptr::null_mut()) == 0 {
+                        let mut bmp: *mut std::ffi::c_void = std::ptr::null_mut();
+                        if create_bitmap(wide_path.as_ptr(), &mut bmp) == 0 && !bmp.is_null() {
+                            let mut w: u32 = 0;
+                            let mut h: u32 = 0;
+                            if get_width(bmp, &mut w) == 0
+                                && get_height(bmp, &mut h) == 0
+                                && w > 0
+                                && h > 0
+                            {
+                                let top_h = (h / 12).clamp(1, 24);
+                                let step_x = (w / 24).max(1);
+                                let step_y = (top_h / 4).max(1);
+                                let mut r_sum: u64 = 0;
+                                let mut g_sum: u64 = 0;
+                                let mut b_sum: u64 = 0;
+                                let mut count: u64 = 0;
+
+                                let mut y = 0;
+                                while y < top_h {
+                                    let mut x = 0;
+                                    while x < w {
+                                        let mut argb: u32 = 0;
+                                        if get_pixel(bmp, x, y, &mut argb) == 0 {
+                                            let a = (argb >> 24) & 0xff;
+                                            if a > 16 {
+                                                r_sum += ((argb >> 16) & 0xff) as u64;
+                                                g_sum += ((argb >> 8) & 0xff) as u64;
+                                                b_sum += (argb & 0xff) as u64;
+                                                count += 1;
+                                            }
+                                        }
+                                        x += step_x;
+                                    }
+                                    y += step_y;
+                                }
+
+                                if let (Some(r), Some(g), Some(b)) = (
+                                    r_sum.checked_div(count),
+                                    g_sum.checked_div(count),
+                                    b_sum.checked_div(count),
+                                ) {
+                                    let r = r as u32;
+                                    let g = g as u32;
+                                    let b = b as u32;
+                                    let lum = (r * 299 + g * 587 + b * 114) / 1000;
+                                    sampled =
+                                        Some((lum < 128, format!("rgb({}, {}, {})", r, g, b)));
+                                }
+                            }
+                            let _ = dispose_image(bmp);
+                        }
+                        shutdown(token);
+                    }
+                }
+                sampled
+            }
+        };
+
+        let _ = std::fs::remove_file(&tmp);
+        result
     }
 
     mod commands {
@@ -1511,18 +1792,7 @@ mod windows_host {
             if webview.label() != active_webview_label(&app) {
                 return;
             }
-            let safe_bg = bg_color
-                .as_deref()
-                .map(str::trim)
-                .filter(|c| crate::host::is_valid_css_color(c));
-            if let Some(shell_wv) = app.get_webview("shell") {
-                let bg_json = serde_json::to_string(&safe_bg).unwrap_or_else(|_| "null".into());
-                let js = format!(
-                    "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme({}, {});",
-                    is_dark, bg_json
-                );
-                let _ = shell_wv.eval(&js);
-            }
+            apply_shell_theme(&app, is_dark, bg_color.as_deref());
         }
 
         #[tauri::command]
@@ -2399,6 +2669,25 @@ mod tests {
         assert!(!is_valid_css_color("red; alert(1)"));
         assert!(!is_valid_css_color("url(https://evil.com)"));
         assert!(!is_valid_css_color("#gggggg"));
+    }
+
+    #[test]
+    fn test_is_allowed_theme_image_url() {
+        assert!(is_allowed_theme_image_url(
+            "https://ssl.gstatic.com/ui/v1/icons/mail/themes/space/bg.jpg"
+        ));
+        assert!(is_allowed_theme_image_url(
+            "https://lh3.googleusercontent.com/abc123"
+        ));
+        assert!(is_allowed_theme_image_url(
+            "https://mail.google.com/mail/u/0/theme.png"
+        ));
+        assert!(!is_allowed_theme_image_url("http://ssl.gstatic.com/bg.jpg"));
+        assert!(!is_allowed_theme_image_url("https://evil.com/bg.jpg"));
+        assert!(!is_allowed_theme_image_url("https://127.0.0.1/bg.jpg"));
+        assert!(!is_allowed_theme_image_url(
+            "https://user:pass@ssl.gstatic.com/bg.jpg"
+        ));
     }
 
     #[test]

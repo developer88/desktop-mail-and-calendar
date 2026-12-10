@@ -14,6 +14,23 @@
   let hasLoadedOnce = false;
   let syncGeneration = 0;
 
+  function toHex(str) {
+    try {
+      const bytes = new TextEncoder().encode(str);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch (_) {
+      let hex = '';
+      for (let i = 0; i < str.length; i++) {
+        hex += str.charCodeAt(i).toString(16).padStart(2, '0');
+      }
+      return hex;
+    }
+  }
+
   function parseColorString(cssVal) {
     if (!cssVal || cssVal === 'transparent' || cssVal === 'none') return null;
     const s = String(cssVal).trim();
@@ -86,8 +103,8 @@
         }
       } catch (_) {}
     }
-    const hasBanner = Boolean(document.querySelector('header[role="banner"], [role="banner"]'));
-    const hasWorkspace = Boolean(document.querySelector('[role="main"], a[href*="#inbox"], .ain'));
+    const hasBanner = Boolean(document.querySelector('header[role="banner"], [role="banner"], #gb'));
+    const hasWorkspace = Boolean(document.querySelector('[role="main"], a[href*="#inbox"], .ain, .nH'));
     return hasBanner && hasWorkspace;
   }
 
@@ -101,7 +118,6 @@
         const val = (fill && fill !== 'none' && !fill.startsWith('rgba(0, 0, 0, 0)')) ? fill : color;
         const parsed = parseColorString(val);
         if (parsed) {
-          // Light-colored icons in the banner indicate a dark Gmail background
           return parsed.lum > 130;
         }
       }
@@ -141,7 +157,17 @@
             finish(null);
             return;
           }
-          ctx.drawImage(img, 0, 0, img.naturalWidth || w, Math.min(img.naturalHeight || h, Math.max(h, Math.round((img.naturalHeight || 64) * 0.08))), 0, 0, w, h);
+          ctx.drawImage(
+            img,
+            0,
+            0,
+            img.naturalWidth || w,
+            Math.min(img.naturalHeight || h, Math.max(h, Math.round((img.naturalHeight || 64) * 0.08))),
+            0,
+            0,
+            w,
+            h
+          );
           const data = ctx.getImageData(0, 0, w, h).data;
           let rSum = 0, gSum = 0, bSum = 0, count = 0;
           for (let i = 0; i < data.length; i += 4) {
@@ -175,19 +201,33 @@
     }
   }
 
-  function emitTheme(resolved) {
-    if (!resolved) return;
-    const isDark = resolved.lum < 128;
-    const bgColor = resolved.css;
-    const key = `${isDark}|${bgColor}`;
+  function dispatchThemeToHost(isDark, bgColor, bgImageUrl) {
+    const key = `${isDark}|${bgColor || ''}|${bgImageUrl || ''}`;
     if (key === lastThemeKey) return;
     lastThemeKey = key;
 
     try {
-      if (window.__TAURI__ && window.__TAURI__.core) {
-        window.__TAURI__.core.invoke('sync_shell_theme', { isDark, bgColor }).catch(() => {});
+      const payload = { is_dark: Boolean(isDark) };
+      if (bgColor) payload.bg_color = bgColor;
+      if (bgImageUrl) payload.bg_image_url = bgImageUrl;
+      if (typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('theme:' + toHex(JSON.stringify(payload)), 60);
       }
     } catch (_) {}
+
+    if (bgColor) {
+      try {
+        if (window.__TAURI__ && window.__TAURI__.core) {
+          window.__TAURI__.core.invoke('sync_shell_theme', { isDark: Boolean(isDark), bgColor }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+  }
+
+  function emitTheme(resolved) {
+    if (!resolved) return;
+    const isDark = resolved.lum < 128;
+    dispatchThemeToHost(isDark, resolved.css, null);
   }
 
   function fallbackResolvedTheme(solidCandidate) {
@@ -198,19 +238,45 @@
       : { css: '#f6f8fc', lum: 247 };
   }
 
+  function collectTopCandidates() {
+    const list = [];
+    const seen = new Set();
+    const pushEl = (el) => {
+      if (el && !seen.has(el)) {
+        seen.add(el);
+        list.push(el);
+      }
+    };
+
+    if (typeof document.elementsFromPoint === 'function') {
+      const w = window.innerWidth || 1000;
+      const xs = [Math.floor(w * 0.5), Math.floor(w * 0.2), Math.floor(w * 0.8)];
+      for (let i = 0; i < xs.length; i++) {
+        try {
+          const hit = document.elementsFromPoint(xs[i], 4);
+          for (let j = 0; j < hit.length; j++) {
+            pushEl(hit[j]);
+          }
+        } catch (_) {}
+      }
+    }
+
+    pushEl(document.querySelector('header[role="banner"]'));
+    pushEl(document.querySelector('[role="banner"]'));
+    pushEl(document.querySelector('#gb'));
+    pushEl(document.querySelector('.wl'));
+    pushEl(document.querySelector('#canvas'));
+    pushEl(document.body);
+    pushEl(document.documentElement);
+    return list;
+  }
+
   function syncMailTitlebarTheme() {
     if (!isGmailLoaded()) return;
     hasLoadedOnce = true;
 
     const gen = ++syncGeneration;
-    const candidates = [
-      document.querySelector('header[role="banner"]'),
-      document.querySelector('[role="banner"]'),
-      document.querySelector('.wl'),
-      document.querySelector('#canvas'),
-      document.body,
-      document.documentElement
-    ];
+    const candidates = collectTopCandidates();
 
     let bgImageUrl = null;
     let gradientColor = null;
@@ -219,6 +285,10 @@
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
       if (!el) continue;
+      if (el.tagName === 'IMG' && el.src && !bgImageUrl) {
+        bgImageUrl = el.src;
+        continue;
+      }
       let style;
       try {
         style = window.getComputedStyle(el);
@@ -242,7 +312,14 @@
     if (bgImageUrl) {
       sampleImageTopColor(bgImageUrl, (sampled) => {
         if (gen !== syncGeneration) return;
-        emitTheme(sampled || gradientColor || fallbackResolvedTheme(solidColor));
+        if (sampled) {
+          emitTheme(sampled);
+        } else if (gradientColor) {
+          emitTheme(gradientColor);
+        } else {
+          // Canvas blocked by CORS or failed: let Rust fetch and sample the top strip
+          dispatchThemeToHost(detectHeaderIconIsDark(), null, bgImageUrl);
+        }
       });
       return;
     }
@@ -277,7 +354,6 @@
       const observer = new MutationObserver(() => {
         scheduleSync();
         if (hasLoadedOnce) {
-          // Once Gmail is loaded, switch to lightweight attribute-only observation
           try {
             observer.disconnect();
             observer.observe(rootTarget, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });

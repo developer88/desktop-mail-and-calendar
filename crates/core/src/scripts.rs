@@ -32,6 +32,16 @@ pub struct ProfilePayload {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct ThemePayload {
+    #[serde(default)]
+    pub is_dark: bool,
+    #[serde(default)]
+    pub bg_color: Option<String>,
+    #[serde(default)]
+    pub bg_image_url: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct NotificationPayload {
     pub title: String,
     #[serde(default)]
