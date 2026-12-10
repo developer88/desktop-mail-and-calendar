@@ -751,70 +751,64 @@ mod windows_host {
                         }
                         return;
                     }
-                    if kind == AppKind::Mail {
-                        if let Some(hex_data) = cmd.strip_prefix("theme:") {
-                            if _webview.label() == active_webview_label(&app_cmd) {
-                                if let Some(json_str) = crate::scripts::from_hex(hex_data) {
-                                    if let Ok(payload) =
-                                        serde_json::from_str::<ThemePayload>(&json_str)
-                                    {
-                                        if let Some(bg) = payload.bg_color.as_deref() {
-                                            apply_shell_theme(&app_cmd, payload.is_dark, Some(bg));
-                                        } else if let Some(img_url) = payload.bg_image_url {
-                                            if crate::host::is_allowed_theme_image_url(&img_url) {
-                                                if let Some((is_dark, rgb)) =
-                                                    get_cached_theme_color(app_id, &img_url)
-                                                {
-                                                    apply_shell_theme(
-                                                        &app_cmd,
-                                                        is_dark,
-                                                        Some(&rgb),
+                    if let Some(hex_data) = cmd.strip_prefix("theme:") {
+                        if _webview.label() == active_webview_label(&app_cmd) {
+                            if let Some(json_str) = crate::scripts::from_hex(hex_data) {
+                                if let Ok(payload) = serde_json::from_str::<ThemePayload>(&json_str)
+                                {
+                                    if let Some(bg) = payload.bg_color.as_deref() {
+                                        apply_shell_theme(&app_cmd, payload.is_dark, Some(bg));
+                                    } else if let Some(img_url) = payload.bg_image_url {
+                                        if crate::host::is_allowed_theme_image_url(&img_url) {
+                                            if let Some((is_dark, rgb)) =
+                                                get_cached_theme_color(app_id, &img_url)
+                                            {
+                                                apply_shell_theme(&app_cmd, is_dark, Some(&rgb));
+                                            } else {
+                                                let app_bg = app_cmd.clone();
+                                                let label_bg = _webview.label().to_string();
+                                                let fallback_dark = payload.is_dark;
+                                                std::thread::spawn(move || {
+                                                    let sampled = sample_theme_image_top_color(
+                                                        app_id, &img_url,
                                                     );
-                                                } else {
-                                                    let app_bg = app_cmd.clone();
-                                                    let label_bg = _webview.label().to_string();
-                                                    let fallback_dark = payload.is_dark;
-                                                    std::thread::spawn(move || {
-                                                        let sampled = sample_theme_image_top_color(
-                                                            app_id, &img_url,
-                                                        );
-                                                        if active_webview_label(&app_bg) != label_bg
-                                                        {
-                                                            return;
+                                                    if active_webview_label(&app_bg) != label_bg {
+                                                        return;
+                                                    }
+                                                    match sampled {
+                                                        Some((is_dark, rgb)) => {
+                                                            store_cached_theme_color(
+                                                                app_id, &img_url, is_dark, &rgb,
+                                                            );
+                                                            apply_shell_theme(
+                                                                &app_bg,
+                                                                is_dark,
+                                                                Some(&rgb),
+                                                            );
                                                         }
-                                                        match sampled {
-                                                            Some((is_dark, rgb)) => {
-                                                                store_cached_theme_color(
-                                                                    app_id, &img_url, is_dark, &rgb,
-                                                                );
-                                                                apply_shell_theme(
-                                                                    &app_bg,
-                                                                    is_dark,
-                                                                    Some(&rgb),
-                                                                );
-                                                            }
-                                                            None => {
-                                                                let fallback_bg = if fallback_dark {
-                                                                    "#1f1f1f"
-                                                                } else {
-                                                                    "#f6f8fc"
-                                                                };
-                                                                apply_shell_theme(
-                                                                    &app_bg,
-                                                                    fallback_dark,
-                                                                    Some(fallback_bg),
-                                                                );
-                                                            }
+                                                        None => {
+                                                            let fallback_bg = if fallback_dark {
+                                                                "#1f1f1f"
+                                                            } else {
+                                                                "#f6f8fc"
+                                                            };
+                                                            apply_shell_theme(
+                                                                &app_bg,
+                                                                fallback_dark,
+                                                                Some(fallback_bg),
+                                                            );
                                                         }
-                                                    });
-                                                }
+                                                    }
+                                                });
                                             }
                                         }
                                     }
                                 }
                             }
-                            return;
                         }
+                        return;
+                    }
+                    if kind == AppKind::Mail {
                         if let Some(unread_str) = cmd.strip_prefix("unread:") {
                             if let Ok(count) = unread_str.parse::<u32>() {
                                 update_mail_unread(&app_cmd, &win_cmd, &acc_id_title, count);

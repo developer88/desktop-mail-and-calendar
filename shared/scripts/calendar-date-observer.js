@@ -37,7 +37,24 @@
   let reportedLoading = false;
 
   function isCalendarLoaded() {
-    return Boolean(document.body && document.querySelector('header, [role="banner"]'));
+    return Boolean(document.body && document.querySelector('header, [role="banner"], [role="main"]'));
+  }
+
+  function toHex(str) {
+    try {
+      const bytes = new TextEncoder().encode(str);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch (_) {
+      let hex = '';
+      for (let i = 0; i < str.length; i++) {
+        hex += str.charCodeAt(i).toString(16).padStart(2, '0');
+      }
+      return hex;
+    }
   }
 
   function notifyCalendarLoading() {
@@ -99,6 +116,12 @@
     const key = `${isDark}|${bgColor}`;
     if (key === lastThemeKey) return;
     lastThemeKey = key;
+
+    try {
+      if (typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('theme:' + toHex(JSON.stringify({ is_dark: isDark, bg_color: bgColor })), 60);
+      }
+    } catch (_) {}
 
     try {
       if (window.__TAURI__ && window.__TAURI__.core) {

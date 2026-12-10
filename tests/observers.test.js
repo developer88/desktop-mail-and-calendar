@@ -234,17 +234,25 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
 
 {
   const calCalls = [];
+  const calCmds = [];
   const cDom = new JSDOM('<!DOCTYPE html><html><body style="background-color: rgb(248, 250, 253);"><header style="background-color: rgb(248, 250, 253);"></header></body></html>', {
     url: 'https://calendar.google.com/calendar/u/0/r',
     runScripts: 'dangerously'
   });
   cDom.window.__TAURI__ = { core: { invoke: (cmd, args) => { calCalls.push({ cmd, args }); return Promise.resolve(); } } };
+  cDom.window.__desktop_enqueue_cmd = (cmd) => { calCmds.push(cmd); };
   const s = cDom.window.document.createElement('script');
   s.textContent = calJs;
   cDom.window.document.head.appendChild(s);
   const themeCall = calCalls.find((c) => c.cmd === 'sync_shell_theme');
   assert(themeCall, 'Calendar observer must invoke sync_shell_theme once header loads');
   assert.deepStrictEqual({ ...themeCall.args }, { isDark: false, bgColor: 'rgb(248, 250, 253)' });
+  const themeCmd = calCmds.find((c) => c.startsWith('theme:'));
+  assert(themeCmd, 'Calendar observer must also enqueue theme: command over cmd-bus');
+  assert.deepStrictEqual(
+    JSON.parse(Buffer.from(themeCmd.slice('theme:'.length), 'hex').toString('utf8')),
+    { is_dark: false, bg_color: 'rgb(248, 250, 253)' }
+  );
   cDom.window.close();
 }
 
