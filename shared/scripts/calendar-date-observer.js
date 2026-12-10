@@ -86,6 +86,30 @@
     };
   }
 
+  function detectCalendarIsDark() {
+    if (
+      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
+      (document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark') ||
+      (document.body && (document.body.classList.contains('dark-mode') || document.body.classList.contains('dark-theme')))
+    ) {
+      return true;
+    }
+    try {
+      const headerIcons = document.querySelectorAll('header svg, [role="banner"] svg');
+      for (let i = 0; i < headerIcons.length; i++) {
+        const style = window.getComputedStyle(headerIcons[i]);
+        const fill = style.fill || '';
+        const color = style.color || '';
+        const val = (fill && fill !== 'none' && !fill.startsWith('rgba(0, 0, 0, 0)')) ? fill : color;
+        const parsed = parseOpaqueColor(val);
+        if (parsed) {
+          return parsed.lum > 130;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function syncCalendarTitlebarTheme() {
     if (!isCalendarLoaded()) {
       notifyCalendarLoading();
@@ -93,30 +117,8 @@
     }
     hasLoadedOnce = true;
 
-    const candidates = [
-      document.querySelector('header'),
-      document.querySelector('[role="banner"]'),
-      document.body,
-      document.documentElement
-    ];
-    let resolved = null;
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (!el) continue;
-      const bg = window.getComputedStyle(el).backgroundColor;
-      const parsed = parseOpaqueColor(bg);
-      if (parsed) {
-        resolved = parsed;
-        break;
-      }
-    }
-    const prefersDark = Boolean(
-      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
-      (document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark') ||
-      (document.body && (document.body.classList.contains('dark-mode') || document.body.classList.contains('dark-theme')))
-    );
-    const bgColor = resolved ? resolved.css : (prefersDark ? '#131314' : '#f8fafd');
-    const isDark = resolved ? resolved.lum < 128 : prefersDark;
+    const isDark = detectCalendarIsDark();
+    const bgColor = isDark ? '#131314' : '#f8fafd';
     const key = `${isDark}|${bgColor}`;
     if (key === lastThemeKey) return;
     lastThemeKey = key;
