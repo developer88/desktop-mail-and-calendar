@@ -1003,6 +1003,7 @@ async function main() {
             reflAnim: reflStyle ? reflStyle.animationName : null,
             sweepAnim: sweepStyle ? sweepStyle.animationName : null,
             sweepDur: sweepStyle ? sweepStyle.animationDuration : null,
+            sweepBgPos: sweepStyle ? sweepStyle.backgroundPosition : null,
             sweepColor: sweepEl ? sweepEl.style.getPropertyValue('--desktop-m1-color') : null,
             isDarkMode: tb.classList.contains('dark-mode'),
             isLightMode: tb.classList.contains('mail-light-mode'),
@@ -1146,6 +1147,7 @@ async function main() {
   assert.strictEqual(mtCheck.reflAnim, 'desktop-titlebar-m1-glide', 'M1 loading state must run glass reflection glide');
   assert.strictEqual(mtCheck.sweepAnim, 'desktop-titlebar-m1-fill', 'M1 color reveal must run diagonal sweep');
   assert.strictEqual(mtCheck.sweepDur, '1.8s', 'M1 diagonal sweep must animate over 1.8s');
+  assert(mtCheck.sweepBgPos.startsWith('100%'), `M1 sweep must start at 100% (got ${mtCheck.sweepBgPos})`);
   assert.strictEqual(mtCheck.sweepColor, 'rgb(22, 34, 56)', 'M1 sweep must use sampled Gmail top color');
   assert.strictEqual(mtCheck.isDarkMode, true, 'Dark sampled Gmail color must enable .dark-mode');
   assert.strictEqual(mtCheck.isLightMode, false, 'Dark sampled Gmail color must clear .mail-light-mode');
