@@ -1,6 +1,6 @@
 /**
- * Observes Gmail's loaded state and top background (solid, gradient, or theme image)
- * and syncs the top edge color to the independent 32px Shell WebView titlebar.
+ * Observes Gmail's loading/loaded state and top background (solid, gradient, or theme image)
+ * and syncs loading state + true top edge color to the independent 32px Shell WebView titlebar.
  * Strictly read-only: zero DOM mutation, zero innerHTML, zero auth-flow execution.
  */
 (function initMailThemeObserver() {
@@ -12,6 +12,7 @@
 
   let lastThemeKey = '';
   let hasLoadedOnce = false;
+  let reportedLoading = false;
   let syncGeneration = 0;
 
   function toHex(str) {
@@ -31,7 +32,7 @@
     }
   }
 
-  function parseColorString(cssVal) {
+  function parseColorRgba(cssVal) {
     if (!cssVal || cssVal === 'transparent' || cssVal === 'none') return null;
     const s = String(cssVal).trim();
 
@@ -48,6 +49,10 @@
       const g = Math.min(255, Math.max(0, parseInt(rgbMatch[2], 10)));
       const b = Math.min(255, Math.max(0, parseInt(rgbMatch[3], 10)));
       return {
+        r,
+        g,
+        b,
+        a: Math.min(1, alpha),
         css: `rgb(${r}, ${g}, ${b})`,
         lum: (r * 299 + g * 587 + b * 114) / 1000
       };
@@ -68,8 +73,13 @@
         b = parseInt(hex.slice(4, 6), 16);
         if (hex.length === 8) a = parseInt(hex.slice(6, 8), 16);
       }
-      if (a / 255 <= 0.05) return null;
+      const alpha = a / 255;
+      if (alpha <= 0.05) return null;
       return {
+        r,
+        g,
+        b,
+        a: alpha,
         css: `rgb(${r}, ${g}, ${b})`,
         lum: (r * 299 + g * 587 + b * 114) / 1000
       };
@@ -78,18 +88,45 @@
     return null;
   }
 
-  function extractGradientTopColor(bgImage) {
-    if (!bgImage || bgImage === 'none' || !bgImage.includes('gradient(')) return null;
-    const stopMatch = bgImage.match(/rgba?\([^)]+\)|#[0-9a-f]{3,8}/i);
-    if (!stopMatch) return null;
-    return parseColorString(stopMatch[0]);
+  function blendScrim(bg, scrim) {
+    if (!bg) return null;
+    if (!scrim || scrim.a >= 0.85) return bg;
+    const a = scrim.a;
+    const r = Math.round(scrim.r * a + bg.r * (1 - a));
+    const g = Math.round(scrim.g * a + bg.g * (1 - a));
+    const b = Math.round(scrim.b * a + bg.b * (1 - a));
+    return {
+      r,
+      g,
+      b,
+      a: 1,
+      css: `rgb(${r}, ${g}, ${b})`,
+      lum: (r * 299 + g * 587 + b * 114) / 1000
+    };
+  }
+
+  function extractGradientInfo(bgImage) {
+    if (!bgImage || bgImage === 'none' || !bgImage.includes('gradient(')) return { opaque: null, scrim: null };
+    const matches = bgImage.match(/rgba?\([^)]+\)|#[0-9a-f]{3,8}/gi);
+    if (!matches || matches.length === 0) return { opaque: null, scrim: null };
+    for (let i = 0; i < matches.length; i++) {
+      const parsed = parseColorRgba(matches[i]);
+      if (!parsed) continue;
+      if (parsed.a >= 0.85) return { opaque: parsed, scrim: null };
+      return { opaque: null, scrim: parsed };
+    }
+    return { opaque: null, scrim: null };
   }
 
   function extractUrlFromBg(bgImage) {
     if (!bgImage || bgImage === 'none') return null;
     const match = bgImage.match(/url\(\s*(['"]?)(.*?)\1\s*\)/i);
     if (!match || !match[2] || match[2].startsWith('data:image/svg')) return null;
-    return match[2];
+    try {
+      return new URL(match[2], window.location.href).href;
+    } catch (_) {
+      return match[2];
+    }
   }
 
   function isGmailLoaded() {
@@ -108,6 +145,16 @@
     return hasBanner && hasWorkspace;
   }
 
+  function notifyLoadingState() {
+    if (reportedLoading || hasLoadedOnce) return;
+    reportedLoading = true;
+    try {
+      if (typeof window.__desktop_enqueue_cmd === 'function') {
+        window.__desktop_enqueue_cmd('theme_loading:1', 40);
+      }
+    } catch (_) {}
+  }
+
   function detectHeaderIconIsDark() {
     try {
       const headerIcons = document.querySelectorAll('header svg, [role="banner"] svg, .gb_d svg');
@@ -116,7 +163,7 @@
         const fill = style.fill || '';
         const color = style.color || '';
         const val = (fill && fill !== 'none' && !fill.startsWith('rgba(0, 0, 0, 0)')) ? fill : color;
-        const parsed = parseColorString(val);
+        const parsed = parseColorRgba(val);
         if (parsed) {
           return parsed.lum > 130;
         }
@@ -162,7 +209,7 @@
             0,
             0,
             img.naturalWidth || w,
-            Math.min(img.naturalHeight || h, Math.max(h, Math.round((img.naturalHeight || 64) * 0.08))),
+            Math.min(img.naturalHeight || h, Math.max(h, Math.round((img.naturalHeight || 64) * 0.15))),
             0,
             0,
             w,
@@ -186,6 +233,10 @@
           const g = Math.round(gSum / count);
           const b = Math.round(bSum / count);
           finish({
+            r,
+            g,
+            b,
+            a: 1,
             css: `rgb(${r}, ${g}, ${b})`,
             lum: (r * 299 + g * 587 + b * 114) / 1000
           });
@@ -230,12 +281,12 @@
     dispatchThemeToHost(isDark, resolved.css, null);
   }
 
-  function fallbackResolvedTheme(solidCandidate) {
-    if (solidCandidate) return solidCandidate;
+  function fallbackResolvedTheme(solidCandidate, scrim) {
+    if (solidCandidate) return blendScrim(solidCandidate, scrim);
     const isDark = detectHeaderIconIsDark();
     return isDark
-      ? { css: '#1f1f1f', lum: 31 }
-      : { css: '#f6f8fc', lum: 247 };
+      ? { r: 31, g: 31, b: 31, a: 1, css: '#1f1f1f', lum: 31 }
+      : { r: 246, g: 248, b: 252, a: 1, css: '#f6f8fc', lum: 247 };
   }
 
   function collectTopCandidates() {
@@ -272,7 +323,10 @@
   }
 
   function syncMailTitlebarTheme() {
-    if (!isGmailLoaded()) return;
+    if (!isGmailLoaded()) {
+      notifyLoadingState();
+      return;
+    }
     hasLoadedOnce = true;
 
     const gen = ++syncGeneration;
@@ -281,12 +335,17 @@
     let bgImageUrl = null;
     let gradientColor = null;
     let solidColor = null;
+    let scrim = null;
 
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
       if (!el) continue;
       if (el.tagName === 'IMG' && el.src && !bgImageUrl) {
-        bgImageUrl = el.src;
+        try {
+          bgImageUrl = new URL(el.src, window.location.href).href;
+        } catch (_) {
+          bgImageUrl = el.src;
+        }
         continue;
       }
       let style;
@@ -300,12 +359,16 @@
         if (url) bgImageUrl = url;
       }
       if (!gradientColor) {
-        const grad = extractGradientTopColor(style.backgroundImage);
-        if (grad) gradientColor = grad;
+        const grad = extractGradientInfo(style.backgroundImage);
+        if (grad.opaque) gradientColor = grad.opaque;
+        else if (grad.scrim && !scrim) scrim = grad.scrim;
       }
       if (!solidColor) {
-        const parsed = parseColorString(style.backgroundColor);
-        if (parsed) solidColor = parsed;
+        const parsed = parseColorRgba(style.backgroundColor);
+        if (parsed) {
+          if (parsed.a >= 0.85) solidColor = parsed;
+          else if (!scrim) scrim = parsed;
+        }
       }
     }
 
@@ -313,18 +376,17 @@
       sampleImageTopColor(bgImageUrl, (sampled) => {
         if (gen !== syncGeneration) return;
         if (sampled) {
-          emitTheme(sampled);
+          emitTheme(blendScrim(sampled, scrim));
         } else if (gradientColor) {
-          emitTheme(gradientColor);
+          emitTheme(blendScrim(gradientColor, scrim));
         } else {
-          // Canvas blocked by CORS or failed: let Rust fetch and sample the top strip
           dispatchThemeToHost(detectHeaderIconIsDark(), null, bgImageUrl);
         }
       });
       return;
     }
 
-    emitTheme(gradientColor || fallbackResolvedTheme(solidColor));
+    emitTheme(blendScrim(gradientColor, scrim) || fallbackResolvedTheme(solidColor, scrim));
   }
 
   window.__desktop_sync_theme = function(force) {

@@ -405,7 +405,11 @@ for (const app of ['desktop-calendar', 'desktop-mail']) {
   const titlebar = doc.getElementById('desktop-custom-titlebar');
   assert(titlebar, 'Mail shell must render #desktop-custom-titlebar');
 
-  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
+  win.__desktop_shell_set_theme(false, null, true);
+  assert(titlebar.classList.contains('mail-loading'), 'Loading state must add .mail-loading animation class');
+
+  win.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
+  assert(!titlebar.classList.contains('mail-loading'), 'Loaded state must clear .mail-loading animation class');
   assert.strictEqual(titlebar.style.backgroundColor, 'rgb(22, 34, 56)', 'Must set background-color on titlebar');
   assert.strictEqual(doc.documentElement.style.background, '', 'Must not clobber transition with documentElement background');
   assert(titlebar.classList.contains('dark-mode'), 'Dark sampled color must enable .dark-mode');

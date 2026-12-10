@@ -987,22 +987,24 @@ async function main() {
           var beforeBg = beforeStyle.backgroundColor;
           var transProp = beforeStyle.transitionProperty;
           var transDur = beforeStyle.transitionDuration;
-          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)');
-          setTimeout(function() {
-            var afterStyle = window.getComputedStyle(tb);
-            var minBtn = document.getElementById('desktop-caption-min');
-            var btnStyle = window.getComputedStyle(minBtn);
-            document.documentElement.setAttribute('data-mail-theme-check', JSON.stringify({
-              beforeBg: beforeBg,
-              transProp: transProp,
-              transDur: transDur,
-              afterBg: afterStyle.backgroundColor,
-              isDarkMode: tb.classList.contains('dark-mode'),
-              isLightMode: tb.classList.contains('mail-light-mode'),
-              captionColor: btnStyle.color,
-              scrollH: Math.round(document.documentElement.scrollHeight)
-            }));
-          }, 600);
+          window.__desktop_shell_set_theme(true, 'rgb(22, 34, 56)', false);
+          var inlineBg = tb.style.backgroundColor;
+          tb.style.setProperty('transition', 'none', 'important');
+          void tb.offsetWidth;
+          var afterStyle = window.getComputedStyle(tb);
+          var minBtn = document.getElementById('desktop-caption-min');
+          var btnStyle = window.getComputedStyle(minBtn);
+          document.documentElement.setAttribute('data-mail-theme-check', JSON.stringify({
+            beforeBg: beforeBg,
+            transProp: transProp,
+            transDur: transDur,
+            inlineBg: inlineBg,
+            afterBg: afterStyle.backgroundColor,
+            isDarkMode: tb.classList.contains('dark-mode'),
+            isLightMode: tb.classList.contains('mail-light-mode'),
+            captionColor: btnStyle.color,
+            scrollH: Math.round(document.documentElement.scrollHeight)
+          }));
         });
       </script>
     </body>
@@ -1040,7 +1042,7 @@ async function main() {
     ]),
     execFileAsync(browserPath, [
       '--headless=new',
-      '--virtual-time-budget=1500',
+      '--virtual-time-budget=2000',
       '--dump-dom',
       '--window-size=1280,32',
       toFileUrl(mailThemeGeomPath)

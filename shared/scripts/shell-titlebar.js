@@ -126,16 +126,18 @@
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateAdaptiveTheme);
   }
 
-  window.__desktop_shell_set_theme = function(isDark, bgColor) {
+  window.__desktop_shell_set_theme = function(isDark, bgColor, isLoading) {
     const titlebar = document.getElementById('desktop-custom-titlebar');
-    if (titlebar) {
-      if (bgColor && typeof bgColor === 'string') {
-        titlebar.style.setProperty('background-color', bgColor, 'important');
-      } else {
-        titlebar.style.removeProperty('background-color');
-      }
-    }
     if (!titlebar) return;
+    if (!isCalendar) {
+      titlebar.classList.toggle('mail-loading', Boolean(isLoading));
+    }
+    if (isLoading) return;
+    if (bgColor && typeof bgColor === 'string') {
+      titlebar.style.setProperty('background-color', bgColor, 'important');
+    } else {
+      titlebar.style.removeProperty('background-color');
+    }
     if (isCalendar) {
       titlebar.classList.toggle('dark-mode', Boolean(isDark));
     } else {

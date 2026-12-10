@@ -79,14 +79,32 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
   return mDom;
 }
 
-// 5a. Pre-load gate: #loading visible -> must NOT call sync_shell_theme
+// 5a. Pre-load gate: #loading visible -> must emit theme_loading:1 and NOT call sync_shell_theme
+{
+  const calls = [];
+  const cmds = [];
+  const mDom = new JSDOM('<!DOCTYPE html><html><body style="background-color: rgb(18, 24, 38);"><div id="loading" style="display: block;">Loading...</div><header role="banner"></header><div role="main"></div></body></html>', {
+    url: 'https://mail.google.com/mail/u/0/#inbox',
+    runScripts: 'dangerously'
+  });
+  mDom.window.__TAURI__ = { core: { invoke: (cmd, args) => { calls.push({ cmd, args }); return Promise.resolve(); } } };
+  mDom.window.__desktop_enqueue_cmd = (cmd) => { cmds.push(cmd); };
+  const s = mDom.window.document.createElement('script');
+  s.textContent = mailThemeJs;
+  mDom.window.document.head.appendChild(s);
+  assert.strictEqual(calls.length, 0, 'Must keep default titlebar color while Gmail #loading is visible');
+  assert.deepStrictEqual(cmds, ['theme_loading:1'], 'Must signal theme_loading:1 while Gmail is loading');
+}
+
+// 5b. Translucent dark scrim (rgba(0,0,0,0.3)) must NOT produce pure black rgb(0,0,0); must blend over underlying color
 {
   const calls = [];
   createMailThemeHarness({
-    html: '<!DOCTYPE html><html><body style="background-color: rgb(18, 24, 38);"><div id="loading" style="display: block;">Loading...</div><header role="banner"></header><div role="main"></div></body></html>',
+    html: '<!DOCTYPE html><html><body style="background-color: rgb(24, 42, 72);"><header role="banner" style="background-color: rgba(0, 0, 0, 0.3);"></header><div role="main"></div></body></html>',
     invokeCalls: calls
   });
-  assert.strictEqual(calls.length, 0, 'Must keep default titlebar color while Gmail #loading is visible');
+  assert.strictEqual(calls.length, 1, 'Should blend translucent scrim over underlying background');
+  assert.deepStrictEqual({ ...calls[0].args }, { isDark: true, bgColor: 'rgb(17, 29, 50)' });
 }
 
 // 5b. Pre-load gate: missing banner/main -> must NOT call sync_shell_theme

@@ -746,6 +746,12 @@ mod windows_host {
                         return;
                     }
                     if kind == AppKind::Mail {
+                        if cmd == "theme_loading:1" {
+                            if _webview.label() == active_webview_label(&app_cmd) {
+                                apply_shell_theme_loading(&app_cmd, true);
+                            }
+                            return;
+                        }
                         if let Some(hex_data) = cmd.strip_prefix("theme:") {
                             if _webview.label() == active_webview_label(&app_cmd) {
                                 if let Some(json_str) = crate::scripts::from_hex(hex_data) {
@@ -1128,6 +1134,16 @@ mod windows_host {
             .join(app_id)
     }
 
+    fn apply_shell_theme_loading<R: Runtime>(app: &AppHandle<R>, is_loading: bool) {
+        if let Some(shell_wv) = app.get_webview("shell") {
+            let js = format!(
+                "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme(false, null, {});",
+                is_loading
+            );
+            let _ = shell_wv.eval(&js);
+        }
+    }
+
     fn apply_shell_theme<R: Runtime>(app: &AppHandle<R>, is_dark: bool, bg_color: Option<&str>) {
         let safe_bg = bg_color
             .map(str::trim)
@@ -1135,7 +1151,7 @@ mod windows_host {
         if let Some(shell_wv) = app.get_webview("shell") {
             let bg_json = serde_json::to_string(&safe_bg).unwrap_or_else(|_| "null".into());
             let js = format!(
-                "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme({}, {});",
+                "window.__desktop_shell_set_theme && window.__desktop_shell_set_theme({}, {}, false);",
                 is_dark, bg_json
             );
             let _ = shell_wv.eval(&js);
@@ -1164,6 +1180,8 @@ mod windows_host {
                 "3",
                 "--max-time",
                 "8",
+                "-H",
+                "Referer: https://mail.google.com/",
                 "-o",
                 &tmp.to_string_lossy(),
                 "--",
