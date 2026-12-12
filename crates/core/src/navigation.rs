@@ -133,7 +133,7 @@ pub fn validate_external_url(raw_url: &str) -> Result<Url, String> {
     }
 }
 
-fn is_auth_host_or_path(host: &str, path: &str) -> bool {
+pub(crate) fn is_auth_host_or_path(host: &str, path: &str) -> bool {
     host == "accounts.google.com"
         || host.starts_with("accounts.google.")
         || host == "accounts.youtube.com"

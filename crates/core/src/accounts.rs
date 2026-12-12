@@ -58,6 +58,10 @@ pub struct AccountsState {
     pub global_hotkey_enabled: bool,
     #[serde(default)]
     pub global_hotkey_shortcut: Option<String>,
+    #[serde(default = "default_true")]
+    pub tasks_hotkey_enabled: bool,
+    #[serde(default)]
+    pub tasks_hotkey_shortcut: Option<String>,
 }
 
 impl Default for AccountsState {
@@ -75,6 +79,8 @@ impl AccountsState {
             show_unread_badge: true,
             global_hotkey_enabled: true,
             global_hotkey_shortcut: None,
+            tasks_hotkey_enabled: true,
+            tasks_hotkey_shortcut: None,
         }
     }
 
@@ -88,6 +94,20 @@ impl AccountsState {
             .to_string();
         crate::hotkey::HotkeyConfig {
             enabled: self.global_hotkey_enabled,
+            shortcut,
+        }
+    }
+
+    pub fn effective_tasks_hotkey(&self) -> crate::hotkey::HotkeyConfig {
+        let shortcut = self
+            .tasks_hotkey_shortcut
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(crate::hotkey::DEFAULT_CALENDAR_TASKS_HOTKEY)
+            .to_string();
+        crate::hotkey::HotkeyConfig {
+            enabled: self.tasks_hotkey_enabled,
             shortcut,
         }
     }
@@ -577,5 +597,30 @@ mod tests {
         assert!(!has_valid_image_magic_bytes(b"MZ\x90\x00"));
         assert!(!has_valid_image_magic_bytes(&[]));
         assert!(!has_valid_image_magic_bytes(b"RIFF\x10\x00\x00\x00AVI "));
+    }
+
+    #[test]
+    fn test_tasks_hotkey_defaults_and_backward_compat_deserialization() {
+        let legacy_json = r#"{
+            "active_account_id": "default",
+            "accounts": [{"id": "default", "email": null, "name": null, "avatar_url": null, "unread_count": 0}],
+            "notifications_enabled": true,
+            "show_unread_badge": true,
+            "global_hotkey_enabled": true,
+            "global_hotkey_shortcut": "Win+Alt+C"
+        }"#;
+        let state: AccountsState = serde_json::from_str(legacy_json).unwrap();
+        assert!(state.tasks_hotkey_enabled);
+        assert_eq!(state.tasks_hotkey_shortcut, None);
+        let cfg = state.effective_tasks_hotkey();
+        assert!(cfg.enabled);
+        assert_eq!(cfg.shortcut, "Win+Alt+T");
+
+        let mut custom = state;
+        custom.tasks_hotkey_enabled = false;
+        custom.tasks_hotkey_shortcut = Some("  Ctrl+Shift+T  ".to_string());
+        let custom_cfg = custom.effective_tasks_hotkey();
+        assert!(!custom_cfg.enabled);
+        assert_eq!(custom_cfg.shortcut, "Ctrl+Shift+T");
     }
 }
