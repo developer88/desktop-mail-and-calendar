@@ -1028,6 +1028,9 @@ mod windows_host {
                 .inner_size(w, h)
                 .resizable(false)
                 .decorations(false)
+                // Prevent Windows 11 DWM from painting an accent-colored 1px top line
+                // in tao's WM_NCCALCSIZE top_inset non-client strip.
+                .transparent(true)
                 .shadow(true)
                 .visible(show_immediately)
                 .focused(show_immediately)
@@ -1085,6 +1088,9 @@ mod windows_host {
                 .inner_size(268.0, 250.0)
                 .resizable(false)
                 .decorations(false)
+                // Prevent Windows 11 DWM from painting an accent-colored 1px top line
+                // in tao's WM_NCCALCSIZE top_inset non-client strip.
+                .transparent(true)
                 .shadow(true)
                 .visible(false)
                 .skip_taskbar(true)
@@ -2833,5 +2839,27 @@ mod tests {
 
         // Should be a no-op if already absent
         remove_dir_all_with_retry(&tmp, 2, Duration::from_millis(10));
+    }
+
+    #[test]
+    fn test_frameless_child_windows_enable_transparency() {
+        let src = include_str!("host.rs");
+        for label in ["\"dialog\"", "\"menu\""] {
+            let marker = format!("WebviewWindowBuilder::new(app, {},", label);
+            let start = src
+                .find(&marker)
+                .unwrap_or_else(|| panic!("Missing builder for {}", label));
+            let block = &src[start..start + 500.min(src.len() - start)];
+            assert!(
+                block.contains(".decorations(false)"),
+                "{} builder must disable decorations",
+                label
+            );
+            assert!(
+                block.contains(".transparent(true)"),
+                "{} builder must enable transparency to suppress DWM 1px top accent line",
+                label
+            );
+        }
     }
 }
