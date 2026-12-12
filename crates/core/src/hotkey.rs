@@ -10,6 +10,50 @@ pub const MOD_NOREPEAT: u32 = 0x4000;
 
 pub const DEFAULT_MAIL_HOTKEY: &str = "Win+Alt+M";
 pub const DEFAULT_CALENDAR_HOTKEY: &str = "Win+Alt+C";
+pub const DEFAULT_CALENDAR_TASKS_HOTKEY: &str = "Win+Alt+T";
+
+/// Determines whether pressing a Calendar global hotkey should navigate the active webview
+/// to switch between the Calendar view (`/r`) and the Tasks view (`/r/tasks`), preserving
+/// the `/calendar/u/<idx>` account prefix when present. Returns `None` if the webview is
+/// already showing the requested view or is currently in an authentication flow.
+pub fn calendar_view_target_url(current_url: Option<&str>, tasks_view: bool) -> Option<String> {
+    let mut account_prefix = "u/0".to_string();
+    let mut on_calendar_host = false;
+    let mut on_tasks_path = false;
+
+    if let Some(raw) = current_url {
+        if let Ok(parsed) = url::Url::parse(raw) {
+            if let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()) {
+                if crate::navigation::is_auth_host_or_path(&host, parsed.path()) {
+                    return None;
+                }
+                if host == "calendar.google.com" || host.starts_with("calendar.google.") {
+                    on_calendar_host = true;
+                    let path_lower = parsed.path().to_ascii_lowercase();
+                    on_tasks_path = path_lower.contains("/r/tasks");
+                    let mut segs = parsed.path().split('/').filter(|s| !s.is_empty());
+                    if segs.next() == Some("calendar") && segs.next() == Some("u") {
+                        if let Some(idx) = segs.next() {
+                            if !idx.is_empty() && idx.bytes().all(|b| b.is_ascii_digit()) {
+                                account_prefix = format!("u/{}", idx);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if on_calendar_host && on_tasks_path == tasks_view {
+        return None;
+    }
+
+    let suffix = if tasks_view { "r/tasks" } else { "r" };
+    Some(format!(
+        "https://calendar.google.com/calendar/{}/{}",
+        account_prefix, suffix
+    ))
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HotkeyConfig {
@@ -498,5 +542,72 @@ mod tests {
         });
         assert!(updated.enabled);
         assert_eq!(updated.shortcut, "Ctrl+Shift+F9");
+    }
+
+    #[test]
+    fn test_calendar_view_target_url() {
+        assert_eq!(DEFAULT_CALENDAR_TASKS_HOTKEY, "Win+Alt+T");
+
+        // Switching from Tasks -> Calendar view preserves account index
+        assert_eq!(
+            calendar_view_target_url(
+                Some("https://calendar.google.com/calendar/u/0/r/tasks"),
+                false
+            )
+            .as_deref(),
+            Some("https://calendar.google.com/calendar/u/0/r")
+        );
+        assert_eq!(
+            calendar_view_target_url(
+                Some("https://calendar.google.com/calendar/u/2/r/tasks"),
+                false
+            )
+            .as_deref(),
+            Some("https://calendar.google.com/calendar/u/2/r")
+        );
+
+        // Already on Calendar view -> no navigation needed
+        assert_eq!(
+            calendar_view_target_url(
+                Some("https://calendar.google.com/calendar/u/0/r/week"),
+                false
+            ),
+            None
+        );
+
+        // Switching from Calendar -> Tasks view preserves account index
+        assert_eq!(
+            calendar_view_target_url(
+                Some("https://calendar.google.com/calendar/u/1/r/week"),
+                true
+            )
+            .as_deref(),
+            Some("https://calendar.google.com/calendar/u/1/r/tasks")
+        );
+
+        // Already on Tasks view -> no navigation needed
+        assert_eq!(
+            calendar_view_target_url(
+                Some("https://calendar.google.com/calendar/u/0/r/tasks"),
+                true
+            ),
+            None
+        );
+
+        // Auth flow must never be interrupted
+        assert_eq!(
+            calendar_view_target_url(Some("https://accounts.google.com/v3/signin"), true),
+            None
+        );
+
+        // Unknown / empty URL falls back to u/0 target
+        assert_eq!(
+            calendar_view_target_url(None, false).as_deref(),
+            Some("https://calendar.google.com/calendar/u/0/r")
+        );
+        assert_eq!(
+            calendar_view_target_url(None, true).as_deref(),
+            Some("https://calendar.google.com/calendar/u/0/r/tasks")
+        );
     }
 }

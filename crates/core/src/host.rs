@@ -136,6 +136,7 @@ mod windows_host {
 
     struct AppAccounts(Mutex<AccountsState>);
     struct AppHotkey(Mutex<Option<crate::hotkey::GlobalHotkeyManager>>);
+    struct AppTasksHotkey(Mutex<Option<crate::hotkey::GlobalHotkeyManager>>);
     struct AppUpdater(Mutex<crate::updater::UpdateState>);
 
     fn lock_hotkey(
@@ -183,16 +184,36 @@ mod windows_host {
         }
     }
 
-    fn bring_calendar_to_foreground<R: Runtime>(app: &AppHandle<R>) {
+    fn bring_calendar_to_foreground_view<R: Runtime>(app: &AppHandle<R>, tasks_view: bool) {
         if let Some(w) = app.get_window("main") {
             let _ = w.show();
             let _ = w.unminimize();
             let _ = w.set_focus();
         }
+        if app.get_webview("subview").is_some() {
+            close_subview(app);
+        }
         let label = active_webview_label(app);
         if let Some(wv) = app.get_webview(&label) {
+            let current_url = wv.url().ok().map(|u| u.to_string());
+            if let Some(target_url) =
+                crate::hotkey::calendar_view_target_url(current_url.as_deref(), tasks_view)
+            {
+                if let Ok(parsed) = target_url.parse::<tauri::Url>() {
+                    update_shell_back_state(app, parsed.as_str());
+                    let _ = wv.navigate(parsed);
+                }
+            }
             let _ = wv.set_focus();
         }
+    }
+
+    fn bring_calendar_to_foreground<R: Runtime>(app: &AppHandle<R>) {
+        bring_calendar_to_foreground_view(app, false);
+    }
+
+    fn bring_calendar_tasks_to_foreground<R: Runtime>(app: &AppHandle<R>) {
+        bring_calendar_to_foreground_view(app, true);
     }
 
     struct AppHostState {
@@ -1764,39 +1785,33 @@ mod windows_host {
             crate::get_windows_accent_color()
         }
 
-        #[tauri::command]
-        pub fn get_global_hotkey_status<R: Runtime>(
-            app: AppHandle<R>,
+        fn hotkey_status_from_slot(
+            mutex: &Mutex<Option<crate::hotkey::GlobalHotkeyManager>>,
+            fallback_cfg: crate::hotkey::HotkeyConfig,
         ) -> crate::hotkey::HotkeyStatus {
-            let hk_state = app.state::<AppHotkey>();
-            let guard = lock_hotkey(&hk_state.0);
+            let guard = lock_hotkey(mutex);
             if let Some(ref mgr) = *guard {
                 return mgr.status();
             }
-            let kind = app.state::<AppHostState>().config.kind;
-            let acc_state = app.state::<AppAccounts>();
-            let acc_guard = lock_accounts(&acc_state.0);
-            let cfg = acc_guard.effective_global_hotkey(kind);
             crate::hotkey::HotkeyStatus {
-                enabled: cfg.enabled,
-                shortcut: cfg.shortcut,
+                enabled: fallback_cfg.enabled,
+                shortcut: fallback_cfg.shortcut,
                 registered: false,
                 error: None,
             }
         }
 
-        #[tauri::command]
-        pub fn set_global_hotkey<R: Runtime>(
-            app: AppHandle<R>,
+        fn update_hotkey_slot<R: Runtime>(
+            app: &AppHandle<R>,
+            mutex: &Mutex<Option<crate::hotkey::GlobalHotkeyManager>>,
+            default_shortcut: &str,
             enabled: bool,
             shortcut: String,
+            save_to_accounts: impl FnOnce(&mut crate::accounts::AccountsState, &str),
         ) -> Result<crate::hotkey::HotkeyStatus, String> {
-            let host = app.state::<AppHostState>();
-            let kind = host.config.kind;
-            let app_id = host.app_id();
-
+            let app_id = app.state::<AppHostState>().app_id();
             let canonical_shortcut = if shortcut.trim().is_empty() {
-                crate::hotkey::default_shortcut_for_app(kind).to_string()
+                default_shortcut.to_string()
             } else if enabled {
                 crate::hotkey::parse_hotkey(&shortcut)?.canonical
             } else {
@@ -1807,8 +1822,7 @@ mod windows_host {
             {
                 let acc_state = app.state::<AppAccounts>();
                 let mut acc_guard = lock_accounts(&acc_state.0);
-                acc_guard.global_hotkey_enabled = enabled;
-                acc_guard.global_hotkey_shortcut = Some(canonical_shortcut.clone());
+                save_to_accounts(&mut acc_guard, &canonical_shortcut);
                 let _ = acc_guard.save(app_id);
             }
 
@@ -1817,8 +1831,7 @@ mod windows_host {
                 shortcut: canonical_shortcut.clone(),
             };
             let status = {
-                let hk_state = app.state::<AppHotkey>();
-                let guard = lock_hotkey(&hk_state.0);
+                let guard = lock_hotkey(mutex);
                 if let Some(ref mgr) = *guard {
                     mgr.update_config(cfg)
                 } else {
@@ -1831,8 +1844,73 @@ mod windows_host {
                 }
             };
 
-            broadcast_accounts_state(&app);
+            broadcast_accounts_state(app);
             Ok(status)
+        }
+
+        #[tauri::command]
+        pub fn get_global_hotkey_status<R: Runtime>(
+            app: AppHandle<R>,
+        ) -> crate::hotkey::HotkeyStatus {
+            let kind = app.state::<AppHostState>().config.kind;
+            let cfg = {
+                let acc_state = app.state::<AppAccounts>();
+                let acc_guard = lock_accounts(&acc_state.0);
+                acc_guard.effective_global_hotkey(kind)
+            };
+            hotkey_status_from_slot(&app.state::<AppHotkey>().0, cfg)
+        }
+
+        #[tauri::command]
+        pub fn set_global_hotkey<R: Runtime>(
+            app: AppHandle<R>,
+            enabled: bool,
+            shortcut: String,
+        ) -> Result<crate::hotkey::HotkeyStatus, String> {
+            let kind = app.state::<AppHostState>().config.kind;
+            let default_shortcut = crate::hotkey::default_shortcut_for_app(kind);
+            update_hotkey_slot(
+                &app,
+                &app.state::<AppHotkey>().0,
+                default_shortcut,
+                enabled,
+                shortcut,
+                |acc, canonical| {
+                    acc.global_hotkey_enabled = enabled;
+                    acc.global_hotkey_shortcut = Some(canonical.to_string());
+                },
+            )
+        }
+
+        #[tauri::command]
+        pub fn get_tasks_hotkey_status<R: Runtime>(
+            app: AppHandle<R>,
+        ) -> crate::hotkey::HotkeyStatus {
+            let cfg = {
+                let acc_state = app.state::<AppAccounts>();
+                let acc_guard = lock_accounts(&acc_state.0);
+                acc_guard.effective_tasks_hotkey()
+            };
+            hotkey_status_from_slot(&app.state::<AppTasksHotkey>().0, cfg)
+        }
+
+        #[tauri::command]
+        pub fn set_tasks_hotkey<R: Runtime>(
+            app: AppHandle<R>,
+            enabled: bool,
+            shortcut: String,
+        ) -> Result<crate::hotkey::HotkeyStatus, String> {
+            update_hotkey_slot(
+                &app,
+                &app.state::<AppTasksHotkey>().0,
+                crate::hotkey::DEFAULT_CALENDAR_TASKS_HOTKEY,
+                enabled,
+                shortcut,
+                |acc, canonical| {
+                    acc.tasks_hotkey_enabled = enabled;
+                    acc.tasks_hotkey_shortcut = Some(canonical.to_string());
+                },
+            )
         }
 
         #[tauri::command]
@@ -2322,6 +2400,7 @@ mod windows_host {
             }))
             .manage(AppAccounts(Mutex::new(initial_accounts)))
             .manage(AppHotkey(Mutex::new(None)))
+            .manage(AppTasksHotkey(Mutex::new(None)))
             .manage(AppUpdater(Mutex::new(crate::updater::UpdateState::idle(
                 env!("CARGO_PKG_VERSION"),
             ))))
@@ -2365,6 +2444,8 @@ mod windows_host {
                 commands::get_shell_theme_state,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
+                commands::get_tasks_hotkey_status,
+                commands::set_tasks_hotkey,
                 commands::get_update_state,
                 commands::check_for_updates,
                 commands::restart_to_update
@@ -2402,6 +2483,8 @@ mod windows_host {
                 commands::get_shell_theme_state,
                 commands::get_global_hotkey_status,
                 commands::set_global_hotkey,
+                commands::get_tasks_hotkey_status,
+                commands::set_tasks_hotkey,
                 commands::get_update_state,
                 commands::check_for_updates,
                 commands::restart_to_update
@@ -2588,6 +2671,25 @@ mod windows_host {
                     }),
                 );
                 *lock_hotkey(&app.state::<AppHotkey>().0) = Some(hotkey_mgr);
+
+                if kind == AppKind::Calendar {
+                    let initial_tasks_hotkey = {
+                        let state = app.state::<AppAccounts>();
+                        let guard = lock_accounts(&state.0);
+                        guard.effective_tasks_hotkey()
+                    };
+                    let app_for_tasks_hotkey = app.handle().clone();
+                    let tasks_hotkey_mgr = crate::hotkey::GlobalHotkeyManager::start(
+                        initial_tasks_hotkey,
+                        std::sync::Arc::new(move || {
+                            let app_inner = app_for_tasks_hotkey.clone();
+                            let _ = app_for_tasks_hotkey.run_on_main_thread(move || {
+                                bring_calendar_tasks_to_foreground(&app_inner);
+                            });
+                        }),
+                    );
+                    *lock_hotkey(&app.state::<AppTasksHotkey>().0) = Some(tasks_hotkey_mgr);
+                }
 
                 // Spawn child webviews on a worker thread to avoid WebView2 synchronous deadlock on Windows
                 let app_setup = app.handle().clone();

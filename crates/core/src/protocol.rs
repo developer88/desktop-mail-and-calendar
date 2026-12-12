@@ -1223,6 +1223,15 @@ END:VCALENDAR";
                 .unwrap(),
             "https://calendar.google.com/calendar/u/0/r/month"
         );
+        assert_eq!(
+            resolve_calendar_target_url("--tasks").unwrap(),
+            "https://calendar.google.com/calendar/u/0/r/tasks"
+        );
+        assert_eq!(
+            resolve_calendar_target_url("--url=https://calendar.google.com/calendar/u/0/r/tasks")
+                .unwrap(),
+            "https://calendar.google.com/calendar/u/0/r/tasks"
+        );
     }
 
     #[test]

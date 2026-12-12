@@ -678,7 +678,9 @@
     notifications_enabled: true,
     show_unread_badge: true,
     global_hotkey_enabled: true,
-    global_hotkey_shortcut: null
+    global_hotkey_shortcut: null,
+    tasks_hotkey_enabled: true,
+    tasks_hotkey_shortcut: null
   };
   let activeAccountsRerender = null;
 
@@ -780,6 +782,12 @@
     }
     if (typeof newState.global_hotkey_shortcut === 'string' && newState.global_hotkey_shortcut.trim()) {
       setPref('global_hotkey_shortcut', newState.global_hotkey_shortcut.trim());
+    }
+    if (typeof newState.tasks_hotkey_enabled === 'boolean') {
+      setPref('tasks_hotkey_enabled', newState.tasks_hotkey_enabled);
+    }
+    if (typeof newState.tasks_hotkey_shortcut === 'string' && newState.tasks_hotkey_shortcut.trim()) {
+      setPref('tasks_hotkey_shortcut', newState.tasks_hotkey_shortcut.trim());
     }
     NS.renderTitlebarAccountStack();
     if (typeof activeAccountsRerender === 'function') {

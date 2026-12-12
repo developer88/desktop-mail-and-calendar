@@ -4,7 +4,7 @@
  * Verification suite for Taskbar Jump Lists for Windows 11 (Taskbar Right-Click Menu):
  * 1. Win32 ICustomDestinationList / IShellLinkW / IPropertyStore data structures.
  * 2. Desktop Mail Jump List tasks: "New Message", "Inbox", "Starred", "Sent".
- * 3. Desktop Calendar Jump List tasks: "New Event", "Go to Today", "Day View", "Week View".
+ * 3. Desktop Calendar Jump List tasks: "New Event", "Go to Today", "Day View", "Week View", "Tasks".
  * 4. Direct CLI argument resolution to destination URLs.
  * 5. Rust module & Tauri command registration.
  */
@@ -43,6 +43,8 @@ assert(jumplistRs.includes('/r/day'), 'Calendar "Go to Today" must route to /r/d
 assert(jumplistRs.includes('"Day View"'), 'Calendar jumplist must include "Day View"');
 assert(jumplistRs.includes('"Week View"'), 'Calendar jumplist must include "Week View"');
 assert(jumplistRs.includes('/r/week'), 'Calendar "Week View" must route to /r/week');
+assert(jumplistRs.includes('"Tasks"'), 'Calendar jumplist must include "Tasks"');
+assert(jumplistRs.includes('/r/tasks'), 'Calendar "Tasks" must route to /r/tasks');
 console.log('✓ Desktop Calendar Jump List tasks verified in Rust');
 
 // Verify Win32 COM APIs in Rust
