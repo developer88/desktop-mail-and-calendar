@@ -108,10 +108,7 @@ pub fn remove_dir_all_with_retry(path: &Path, attempts: usize, delay: Duration) 
 
 #[cfg(target_os = "windows")]
 mod windows_host {
-    use super::{
-        dialog_window_spec, lock_accounts, parse_unread_count_from_title,
-        remove_dir_all_with_retry, AppAssets,
-    };
+    use super::{dialog_window_spec, lock_accounts, remove_dir_all_with_retry, AppAssets};
     use crate::{
         accounts::{
             account_id_from_webview_label, avatar_cache_path, download_avatar_to_cache,
@@ -814,10 +811,6 @@ mod windows_host {
                                 update_mail_unread(&app_cmd, &win_cmd, &acc_id_title, count);
                             }
                         }
-                    }
-                } else if kind == AppKind::Mail {
-                    if let Some(count) = parse_unread_count_from_title(&title) {
-                        update_mail_unread(&app_cmd, &win_cmd, &acc_id_title, count);
                     }
                 }
             })

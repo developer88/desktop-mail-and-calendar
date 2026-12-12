@@ -45,11 +45,59 @@ assert.strictEqual(runExtract(document, -1), 2000000, 'Should parse M suffix');
 document.title = '__desktop_cmd__:open_settings';
 assert.strictEqual(runExtract(document, 7), 7, 'Should preserve lastReportedCount during __desktop_cmd__');
 document.title = 'Inbox - user@example.com';
-const badge = document.createElement('div');
-badge.className = 'bsU';
-badge.textContent = '19';
-document.body.appendChild(badge);
-assert.strictEqual(runExtract(document, 7), 19, 'Should fall back to sidebar .bsU badge');
+// Stray .bsU outside top-level Inbox link (e.g. Drafts, Spam, Labels) must NOT count as Inbox unread
+const strayBadge = document.createElement('div');
+strayBadge.className = 'bsU';
+strayBadge.textContent = '1';
+document.body.appendChild(strayBadge);
+assert.strictEqual(runExtract(document, 7), 0, 'Stray .bsU badge outside Inbox link must return 0');
+
+// Build realistic Gmail left navigation rail with Drafts (1) and Inbox (empty)
+const nav = document.createElement('nav');
+nav.setAttribute('role', 'navigation');
+const inboxRow = document.createElement('div');
+inboxRow.className = 'TN';
+const inboxAio = document.createElement('div');
+inboxAio.className = 'aio';
+const inboxLink = document.createElement('a');
+inboxLink.href = 'https://mail.google.com/mail/u/0/#inbox';
+inboxLink.textContent = 'Inbox';
+inboxAio.appendChild(inboxLink);
+inboxRow.appendChild(inboxAio);
+
+const draftsRow = document.createElement('div');
+draftsRow.className = 'TN';
+const draftsAio = document.createElement('div');
+draftsAio.className = 'aio';
+const draftsLink = document.createElement('a');
+draftsLink.href = 'https://mail.google.com/mail/u/0/#drafts';
+draftsLink.textContent = 'Drafts';
+draftsAio.appendChild(draftsLink);
+const draftsBadge = document.createElement('div');
+draftsBadge.className = 'bsU';
+draftsBadge.textContent = '1';
+draftsRow.appendChild(draftsAio);
+draftsRow.appendChild(draftsBadge);
+
+nav.appendChild(inboxRow);
+nav.appendChild(draftsRow);
+document.body.appendChild(nav);
+
+// Even if user is viewing Drafts (1), top-level Inbox link has no .bsU -> must return 0
+document.title = 'Drafts (1) - user@example.com';
+assert.strictEqual(runExtract(document, 7), 0, 'Must return 0 when top-level Inbox link has no .bsU even if Drafts has 1');
+
+// When top-level Inbox link has .bsU = 19, must return 19
+const inboxBadge = document.createElement('div');
+inboxBadge.className = 'bsU';
+inboxBadge.textContent = '19';
+inboxRow.appendChild(inboxBadge);
+assert.strictEqual(runExtract(document, 7), 19, 'Should read unread count from top-level Inbox link row .bsU');
+
+inboxBadge.textContent = '1,250';
+assert.strictEqual(runExtract(document, 7), 1250, 'Should parse comma-separated .bsU count on Inbox row');
+inboxBadge.textContent = '2K';
+assert.strictEqual(runExtract(document, 7), 2000, 'Should parse K suffix .bsU count on Inbox row');
 
 // 5. Behavioral tests: mail-theme-observer.js (load gate, solid/gradient/image sampling, CORS fallback)
 const mailThemeJs = fs.readFileSync(path.join(root, 'shared/scripts/mail-theme-observer.js'), 'utf8');
@@ -254,6 +302,72 @@ function createMailThemeHarness({ html, invokeCalls, mockImage }) {
     { is_dark: false, bg_color: '#f8fafd' }
   );
   cDom.window.close();
+}
+
+// 7. Behavioral test: unread-observer.js startup notification suppression & top-level Inbox isolation
+{
+  const uDom = new JSDOM(
+    '<!DOCTYPE html><html><head><title>Gmail</title></head><body>' +
+    '<div id="loading" style="display: block;">Loading...</div>' +
+    '</body></html>',
+    {
+      url: 'https://mail.google.com/mail/u/0/#inbox',
+      runScripts: 'dangerously'
+    }
+  );
+  const cmds = [];
+  const invokeCalls = [];
+  const notifs = [];
+  uDom.window.__desktop_enqueue_cmd = (cmd) => cmds.push(cmd);
+  uDom.window.__TAURI__ = {
+    core: {
+      invoke: (cmd, args) => {
+        invokeCalls.push({ cmd, args });
+        return Promise.resolve();
+      }
+    }
+  };
+  uDom.window.Notification = function (title, opts) {
+    notifs.push({ title, opts });
+  };
+
+  const s = uDom.window.document.createElement('script');
+  s.textContent = unreadJs;
+  uDom.window.document.head.appendChild(s);
+
+  // While #loading is visible, unread-observer must NOT report 0 or establish baseline
+  assert.strictEqual(cmds.length, 0, 'Must not emit unread command while #loading is visible');
+  assert.strictEqual(invokeCalls.length, 0, 'Must not invoke update_unread_badge while #loading is visible');
+
+  // Simulate Gmail finishing load with 5 existing unread messages in top-level Inbox
+  uDom.window.document.getElementById('loading').style.display = 'none';
+  const nav = uDom.window.document.createElement('nav');
+  nav.setAttribute('role', 'navigation');
+  const row = uDom.window.document.createElement('div');
+  row.className = 'TN';
+  const link = uDom.window.document.createElement('a');
+  link.href = 'https://mail.google.com/mail/u/0/#inbox';
+  link.textContent = 'Inbox';
+  const badge = uDom.window.document.createElement('div');
+  badge.className = 'bsU';
+  badge.textContent = '5';
+  row.appendChild(link);
+  row.appendChild(badge);
+  nav.appendChild(row);
+  uDom.window.document.body.appendChild(nav);
+  uDom.window.document.title = 'Inbox (5) - user@example.com';
+
+  // Trigger focus to run inspectAndReport immediately
+  uDom.window.dispatchEvent(new uDom.window.Event('focus'));
+
+  setTimeout(() => {}, 0);
+  assert(cmds.includes('unread:5'), 'Must report unread:5 once Gmail finishes loading');
+  assert(
+    invokeCalls.some((c) => c.cmd === 'update_unread_badge' && c.args.count === 5),
+    'Must invoke update_unread_badge(5) once Gmail finishes loading'
+  );
+  assert.strictEqual(notifs.length, 0, 'Must NOT fire push notification for pre-existing unread messages at startup');
+  uDom.window.close();
 }
 
 console.log('PASS: Observers configured with 512x512 high-resolution templates, brand styling, unread extraction, and Mail theme sampling.');
