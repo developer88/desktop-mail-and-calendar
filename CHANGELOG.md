@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-rc3] - 2026-12-12
+
+### Added
+- **Desktop Calendar Tasks Shortcut & Global Hotkey:** Added a **Tasks** shortcut to the Desktop Calendar taskbar right-click Jump List and a dedicated global keyboard shortcut (`Win+Alt+T`, customizable in Settings) to jump directly to your Tasks view.
+- **Adaptive Titlebar Theme & Loading Shimmer:** Desktop Mail and Desktop Calendar now synchronize their titlebar colors with your active light, dark, or custom Gmail background theme and display a subtle Fluent loading shimmer while pages load.
+
+### Fixed
+- **Frameless Dialog & Menu Borders:** Enabled window transparency on frameless Settings, About, Welcome, and floating menu windows to eliminate the thin Windows 11 DWM 1px top accent line.
+- **Desktop Mail Unread Count & Startup Notifications:** Isolated unread count tracking to the top-level Inbox (ignoring other folders/labels) and suppressed noisy startup notification bursts when opening the app.
+- **Pre-Release Update Detection:** Fixed SemVer pre-release version ordering in the update checker so newer release candidates and `1.0.0` releases are detected accurately.
+
+## [1.0.0-rc2] - 2026-12-10
+
+### Changed
+- **HiDPI Avatars & Dialog Polish:** Upgraded titlebar account avatars for crisp high-DPI rendering, refined Mail unread indicator dots, and increased Settings/About dialog height with cleaner corner and close-button spacing.
+- **Workspace Version Sync & Documentation:** Added `npm run version:sync` (`scripts/sync-version.js`) to keep all workspace manifests in sync and updated `README.md` authentication and legal documentation.
+
+### Fixed
+- **External Link Routing:** Improved external link interception and routing to the user's default web browser.
+
+## [1.0.0-rc1] - 2026-12-08
+
+### Added
+- **Background Auto-Updater:** Added silent background installer staging with SHA-256 verification and a one-click **Restart to Update** titlebar pill.
+- **Global Keyboard Hotkeys:** Added system-wide global hotkeys (`Win+Alt+M` for Mail compose, `Win+Alt+C` for Calendar) with enable/disable toggles and custom shortcut configuration in Settings.
+- **Windows 11 Fluent 2 Settings & Floating Menu:** Redesigned Settings into a 4-tab Fluent 2 dialog (`General`, `Accounts`, `Privacy & permissions`, `About`), added modal window locking, and replaced the native Win32 popup menu with a custom floating WebView menu.
+- **In-Window Overlay Subviews & Jump Lists:** Added single-instance enforcement, contextual titlebar Back / `Alt+Left` navigation for standalone subviews, and Windows 11 taskbar Jump Lists (`New Message`, `New Event`).
+- **Taskbar Unread Badge Toggle:** Added a Settings toggle to show or hide the Desktop Mail taskbar unread badge.
+
+### Changed
+- **Architecture & Security Hardening:** Deduplicated Mail and Calendar Rust hosts into `crates/core`, split `titlebar.js` into modular scripts with Rust GDI+ icon rendering, serialized `document.title` IPC via `cmd-bus.js`, and tightened Tauri capability boundaries.
+
 ## [0.9.0] - 2026-11-27
 
 ### Added
