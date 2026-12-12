@@ -1,6 +1,6 @@
 {
   "name": "desktop-calendar",
-  "version": "1.0.0-rc2",
+  "version": "1.0.0-rc3",
   "description": "Standalone Windows 11 Desktop client for Calendar",
   "private": true,
   "scripts": {
