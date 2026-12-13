@@ -400,4 +400,13 @@ public class CoreTests
         photoBmp.Save(photoMs, System.Drawing.Imaging.ImageFormat.Png);
         Assert.True(TitleBarAccountStack.IsOpaqueAvatarImage(photoMs.ToArray()));
     }
+
+    [Fact]
+    public void ComputeTitleBarHeightDip_SubtractsOnePhysicalPixelAcrossDpis()
+    {
+        Assert.Equal(31.0, MainWindow.ComputeTitleBarHeightDip(32, 1.0), 3);
+        Assert.Equal(31.2, MainWindow.ComputeTitleBarHeightDip(40, 1.25), 3);
+        Assert.Equal(47.0 / 1.5, MainWindow.ComputeTitleBarHeightDip(48, 1.5), 3);
+        Assert.Equal(31.5, MainWindow.ComputeTitleBarHeightDip(64, 2.0), 3);
+    }
 }

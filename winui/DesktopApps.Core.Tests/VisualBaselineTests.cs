@@ -95,6 +95,10 @@ public class VisualBaselineTests
             {
                 VerifyTitlebarAvatarRendering(actualBmp);
             }
+            else if (name == "03-mail-titlebar-shell.png")
+            {
+                VerifyTitlebarFlushHeight(actualBmp);
+            }
             else if (name == "11-mail-settings-accounts.png")
             {
                 VerifyActivePillAlignment(actualBmp);
@@ -203,6 +207,23 @@ public class VisualBaselineTests
         Assert.True(
             Math.Abs(dotCenterY - textCenterY) <= 1.0,
             $"Active pill dot (centerY={dotCenterY:F1}) is misaligned with 'Active' text (centerY={textCenterY:F1}).");
+    }
+
+    private static void VerifyTitlebarFlushHeight(Bitmap bmp)
+    {
+        // DWMWA_EXTENDED_FRAME_BOUNDS includes the 1px top window border (y=0).
+        // With Row 0 set to (TitleBar.Height - 1px), the 31px titlebar ends at y=31 and body starts at y=32 (not y=33).
+        var transitionY = -1;
+        for (var y = 25; y < 38 && y < bmp.Height; y++)
+        {
+            var c = bmp.GetPixel(200, y);
+            if (c.R < 248 && c.G < 248 && c.B < 248)
+            {
+                transitionY = y;
+                break;
+            }
+        }
+        Assert.True(transitionY is >= 30 and <= 32, $"Expected flush titlebar transition at y<=32 (zero 1px line below X button), got y={transitionY}.");
     }
 
     private static string ResolveWinuiDirectory()

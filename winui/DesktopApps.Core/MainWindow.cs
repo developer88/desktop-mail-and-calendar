@@ -459,6 +459,14 @@ public sealed class MainWindow : Window
         AddAccel(VirtualKey.Number0, VirtualKeyModifiers.Control, () => SetZoom(1.0));
     }
 
+    public static double ComputeTitleBarHeightDip(int titleBarHeightPx, double rasterizationScale)
+    {
+        if (rasterizationScale <= 0) rasterizationScale = 1.0;
+        // Native Windows 11 caption buttons paint 1 physical pixel shorter than AppWindowTitleBar.Height;
+        // subtracting 1 physical pixel keeps Row 0 / WebView2 flush with the bottom of the X button.
+        return Math.Max(28.0, (titleBarHeightPx - 1.0) / rasterizationScale);
+    }
+
     private void UpdateCaptionButtonsInset()
     {
         if (_appWindow is null || _rootGrid.XamlRoot is null) return;
@@ -467,7 +475,7 @@ public sealed class MainWindow : Window
         var rightInsetDip = _appWindow.TitleBar.RightInset / scale;
         _captionSpacerCol.Width = new GridLength(rightInsetDip > 40 ? rightInsetDip : 138);
 
-        var titleHeightDip = _appWindow.TitleBar.Height / scale;
+        var titleHeightDip = ComputeTitleBarHeightDip(_appWindow.TitleBar.Height, scale);
         if (titleHeightDip >= 28 && titleHeightDip <= 44 && _rootGrid.RowDefinitions.Count > 0)
         {
             _rootGrid.RowDefinitions[0].Height = new GridLength(titleHeightDip);
