@@ -88,10 +88,19 @@ public static class NavigationPolicy
         }
 
         var host = uri.Host.ToLowerInvariant();
-        return host == "accounts.google.com"
+        if (host.StartsWith("accounts.google.", StringComparison.Ordinal)
             || host.EndsWith(".accounts.google.com", StringComparison.Ordinal)
-            || host == "myaccount.google.com"
-            || host == "accounts.youtube.com";
+            || host.StartsWith("myaccount.google.", StringComparison.Ordinal)
+            || host == "accounts.youtube.com"
+            || host == "gds.google.com"
+            || host.StartsWith("consent.google.", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Google sign-in & cookie-sync redirects (e.g. www.google.de/accounts/SetSID)
+        return IsGoogleHost(host)
+            && uri.AbsolutePath.StartsWith("/accounts", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string? ExtractRedirectTarget(Uri uri)

@@ -49,6 +49,46 @@ public static class BrandAssets
         return path;
     }
 
+    public static string EnsureAppIcoPath(DesktopAppConfig config)
+    {
+        var bundled = Path.Combine(AppContext.BaseDirectory, "app.ico");
+        if (File.Exists(bundled))
+        {
+            return bundled;
+        }
+
+        Directory.CreateDirectory(config.DataDirectory);
+        var icoPath = Path.Combine(config.DataDirectory, config.Kind == AppKind.Calendar ? "calendar_app.ico" : "mail_app.ico");
+        if (File.Exists(icoPath))
+        {
+            return icoPath;
+        }
+
+        const int size = 64;
+        using var bmp = config.Kind == AppKind.Calendar
+            ? RenderCalendarLogoBitmap(size, EffectiveCalendarDay)
+            : RenderMailLogoBitmap(size);
+        using var pngStream = new MemoryStream();
+        bmp.Save(pngStream, ImageFormat.Png);
+        var pngBytes = pngStream.ToArray();
+
+        using var fs = File.Create(icoPath);
+        using var bw = new BinaryWriter(fs);
+        bw.Write((ushort)0); // reserved
+        bw.Write((ushort)1); // ICO type
+        bw.Write((ushort)1); // 1 image
+        bw.Write((byte)size);
+        bw.Write((byte)size);
+        bw.Write((byte)0); // palette
+        bw.Write((byte)0); // reserved
+        bw.Write((ushort)1); // color planes
+        bw.Write((ushort)32); // bpp
+        bw.Write((uint)pngBytes.Length);
+        bw.Write((uint)22); // offset
+        bw.Write(pngBytes);
+        return icoPath;
+    }
+
     public static string EnsureKofiBadgePng(DesktopAppConfig config)
     {
         Directory.CreateDirectory(config.DataDirectory);

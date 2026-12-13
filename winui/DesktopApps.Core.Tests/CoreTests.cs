@@ -290,6 +290,53 @@ public class CoreTests
         Assert.Contains("com.andrey.desktop-mail", iconPath);
     }
 
+    [Theory]
+    [InlineData("https://accounts.google.com/v3/signin")]
+    [InlineData("https://accounts.google.de/accounts/SetSID?ssdc=1")]
+    [InlineData("https://www.google.de/accounts/SetSID?ssdc=1")]
+    [InlineData("https://www.google.com/accounts/CheckCookie")]
+    [InlineData("https://gds.google.com/web/chip")]
+    [InlineData("https://consent.google.com/m")]
+    public void NavigationPolicy_KeepsAllGoogleAuthAndRedirectFlowsInApp(string url)
+    {
+        Assert.True(NavigationPolicy.IsAuthFlow(url));
+        Assert.Equal(UrlCategory.Auth, NavigationPolicy.ClassifyUrl(url, AppKind.Mail));
+        Assert.Equal(UrlCategory.Auth, NavigationPolicy.ClassifyUrl(url, AppKind.Calendar));
+    }
+
+    [Fact]
+    public void AvatarStructureSignature_IsInvariantAcrossActiveSwitchAndUnreadChanges()
+    {
+        var state = new AccountsState
+        {
+            ActiveAccountId = "default",
+            Accounts =
+            [
+                new AccountInfo { Id = "default", Email = "a@example.com", UnreadCount = 5 },
+                new AccountInfo { Id = "acc-2", Email = "b@example.com", UnreadCount = 0 },
+            ],
+        };
+        var s1 = MainWindow.ComputeAvatarStructureSignature(state, isDarkBar: false);
+        state.ActiveAccountId = "acc-2";
+        state.Accounts[0].UnreadCount = 0;
+        state.Accounts[1].UnreadCount = 9;
+        var s2 = MainWindow.ComputeAvatarStructureSignature(state, isDarkBar: false);
+        Assert.Equal(s1, s2);
+    }
+
+    [Fact]
+    public void BrandAssets_EnsureAppIcoPath_CreatesValidIcoFile()
+    {
+        var icoPath = BrandAssets.EnsureAppIcoPath(DesktopAppConfig.ForMail());
+        Assert.True(File.Exists(icoPath));
+        var bytes = File.ReadAllBytes(icoPath);
+        Assert.True(bytes.Length > 100);
+        Assert.Equal(0, bytes[0]);
+        Assert.Equal(0, bytes[1]);
+        Assert.Equal(1, bytes[2]); // ICO type
+        Assert.Equal(0, bytes[3]);
+    }
+
     [Fact]
     public void UpdateChecker_ComparesVersionsAndParsesSha256()
     {

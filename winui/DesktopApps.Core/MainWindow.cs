@@ -53,7 +53,7 @@ public sealed class MainWindow : Window
     {
         Orientation = Orientation.Horizontal,
         VerticalAlignment = VerticalAlignment.Center,
-        Spacing = -5,
+        Spacing = -6,
         Margin = new Thickness(4, 0, 8, 0),
     };
     private readonly Button _menuButton;
@@ -81,6 +81,8 @@ public sealed class MainWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
     private string? _lastAvatarStackSignature;
+    private string? _lastAvatarStructureSignature;
+    private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _avatarItemRefs = new();
 
     public MainWindow(DesktopAppConfig config, SingleInstanceManager singleInstance, string[] initialArgs)
     {
@@ -466,6 +468,7 @@ public sealed class MainWindow : Window
 
     private void ConfigureIcons()
     {
+        _appWindow?.SetIcon(BrandAssets.EnsureAppIcoPath(_config));
         if (_config.Kind == AppKind.Calendar)
         {
             UpdateCalendarDayIcon();
@@ -821,6 +824,18 @@ public sealed class MainWindow : Window
         return string.Join(";", parts);
     }
 
+    public static string ComputeAvatarStructureSignature(AccountsState state, bool isDarkBar)
+    {
+        if (state.Accounts.Count <= 1) return "collapsed";
+        var parts = new List<string>(state.Accounts.Count + 1) { isDarkBar ? "dark" : "light" };
+        for (var i = 0; i < state.Accounts.Count; i++)
+        {
+            var a = state.Accounts[i];
+            parts.Add($"{a.Id}|{a.Email}|{a.Name}|{a.AvatarUrl}");
+        }
+        return string.Join(";", parts);
+    }
+
     private void RefreshAccountSwitcher()
     {
         var isDarkBar = _currentTitleBarFg == Colors.White;
@@ -830,6 +845,29 @@ public sealed class MainWindow : Window
             return;
         }
         _lastAvatarStackSignature = sig;
+
+        var structSig = ComputeAvatarStructureSignature(_accountsState, isDarkBar);
+        if (string.Equals(_lastAvatarStructureSignature, structSig, StringComparison.Ordinal)
+            && _accountsState.Accounts.Count > 1
+            && _avatarItemRefs.Count == _accountsState.Accounts.Count)
+        {
+            for (var i = 0; i < _accountsState.Accounts.Count; i++)
+            {
+                var acc = _accountsState.Accounts[i];
+                if (_avatarItemRefs.TryGetValue(acc.Id, out var refs))
+                {
+                    var isActive = acc.Id == _accountsState.ActiveAccountId;
+                    var hasUnread = _config.Kind == AppKind.Mail && acc.UnreadCount > 0;
+                    refs.AccentRing.Opacity = isActive ? 1.0 : 0.0;
+                    refs.UnreadDot.Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed;
+                    var unreadTip = hasUnread ? $" ({acc.UnreadCount} unread)" : "";
+                    ToolTipService.SetToolTip(refs.Btn, $"{acc.DisplayLabel}{unreadTip}");
+                }
+            }
+            return;
+        }
+        _lastAvatarStructureSignature = structSig;
+        _avatarItemRefs.Clear();
 
         _avatarStack.Children.Clear();
         if (_accountsState.Accounts.Count <= 1)
@@ -857,15 +895,14 @@ public sealed class MainWindow : Window
 
             var avatarContent = new Grid
             {
-                Width = 22,
-                Height = 22,
+                Width = 26,
+                Height = 26,
             };
 
             var accentRing = new Ellipse
             {
                 Width = 24,
                 Height = 24,
-                Margin = new Thickness(-1),
                 Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
                 StrokeThickness = 2,
                 Opacity = isActive ? 1.0 : 0.0,
@@ -876,8 +913,8 @@ public sealed class MainWindow : Window
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 22,
-                Height = 22,
+                Width = 20,
+                Height = 20,
                 Fill = new SolidColorBrush(ringSeparator),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -923,32 +960,26 @@ public sealed class MainWindow : Window
                 });
             }
 
-            if (hasUnread)
+            var dot = new Ellipse
             {
-                var dot = new Ellipse
-                {
-                    Width = 7,
-                    Height = 7,
-                    Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
-                    Stroke = new SolidColorBrush(ringSeparator),
-                    StrokeThickness = 1.5,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(0, -1, -1, 0),
-                };
-                Canvas.SetZIndex(dot, 10);
-                avatarContent.Children.Add(dot);
-            }
-
-            var scale = new ScaleTransform { ScaleX = 1.0, ScaleY = 1.0 };
-            avatarContent.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-            avatarContent.RenderTransform = scale;
+                Width = 7,
+                Height = 7,
+                Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
+                Stroke = new SolidColorBrush(ringSeparator),
+                StrokeThickness = 1.5,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1, 1, 0),
+                Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed,
+            };
+            Canvas.SetZIndex(dot, 10);
+            avatarContent.Children.Add(dot);
 
             var btn = new Button
             {
                 Content = avatarContent,
-                Width = 22,
-                Height = 22,
+                Width = 26,
+                Height = 26,
                 MinWidth = 0,
                 MinHeight = 0,
                 Padding = new Thickness(0),
@@ -958,25 +989,24 @@ public sealed class MainWindow : Window
             FluentStyles.ApplyButtonStateBrushes(btn, Colors.Transparent, Colors.Transparent, Colors.Transparent, Colors.White, Colors.White, Colors.Transparent, Colors.Transparent);
             var baseZ = 20 - i;
             Canvas.SetZIndex(btn, baseZ);
+            var id = acc.Id;
             btn.PointerEntered += (_, _) =>
             {
-                scale.ScaleX = 1.07;
-                scale.ScaleY = 1.07;
-                accentRing.Opacity = isActive ? 1.0 : 0.85;
+                var currentlyActive = id == _accountsState.ActiveAccountId;
+                accentRing.Opacity = currentlyActive ? 1.0 : 0.75;
                 Canvas.SetZIndex(btn, 50);
             };
             btn.PointerExited += (_, _) =>
             {
-                scale.ScaleX = 1.0;
-                scale.ScaleY = 1.0;
-                accentRing.Opacity = isActive ? 1.0 : 0.0;
+                var currentlyActive = id == _accountsState.ActiveAccountId;
+                accentRing.Opacity = currentlyActive ? 1.0 : 0.0;
                 Canvas.SetZIndex(btn, baseZ);
             };
-            var id = acc.Id;
             btn.Click += (_, _) => SwitchAccount(id);
 
             var unreadTip = hasUnread ? $" ({acc.UnreadCount} unread)" : "";
             ToolTipService.SetToolTip(btn, $"{acc.DisplayLabel}{unreadTip}");
+            _avatarItemRefs[id] = (accentRing, dot, btn);
             _avatarStack.Children.Add(btn);
         }
     }
@@ -1154,6 +1184,13 @@ public sealed class MainWindow : Window
             }
             else if (cat == UrlCategory.External)
             {
+                // Never kick Google SSO / 2FA / passkey redirects out to the external browser while signing in
+                if (NavigationPolicy.IsAuthFlow(core.Source)
+                    && Uri.TryCreate(args.Uri, UriKind.Absolute, out var targetUri)
+                    && NavigationPolicy.IsGoogleHost(targetUri.Host))
+                {
+                    return;
+                }
                 args.Cancel = true;
                 AutostartAndAssociationHelper.OpenExternalUrl(args.Uri);
             }
@@ -1293,16 +1330,7 @@ public sealed class MainWindow : Window
             _activeUpdate = res;
             DispatcherQueue.TryEnqueue(() =>
             {
-                var pillRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                pillRow.Children.Add(BrandAssets.CreateSvgIcon("update", Colors.White, 11));
-                pillRow.Children.Add(new TextBlock
-                {
-                    Text = "Update",
-                    FontSize = 11.5,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Colors.White),
-                });
-                _updatePill.Content = pillRow;
+                _updatePill.Content = BuildUpdatePillContent();
                 ToolTipService.SetToolTip(_updatePill, !string.IsNullOrEmpty(res.StagedInstallerPath)
                     ? $"Restart to update (v{res.LatestVersion})"
                     : $"Update available (v{res.LatestVersion})");
@@ -1384,6 +1412,32 @@ public sealed class MainWindow : Window
         _offlineOverlay.Visibility = Visibility.Visible;
     }
 
+    private static StackPanel BuildUpdatePillContent()
+    {
+        var icon = BrandAssets.CreateSvgIcon("update", Colors.White, 11);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.Margin = new Thickness(0, 1, 0, 0);
+
+        var label = new TextBlock
+        {
+            Text = "Update",
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Colors.White),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var pillRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        pillRow.Children.Add(icon);
+        pillRow.Children.Add(label);
+        return pillRow;
+    }
+
     public void SetUpdatePillPreview(bool visible, string version = "1.1.0")
     {
         if (!visible)
@@ -1391,16 +1445,7 @@ public sealed class MainWindow : Window
             _updatePill.Visibility = Visibility.Collapsed;
             return;
         }
-        var pillRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-        pillRow.Children.Add(BrandAssets.CreateSvgIcon("update", Colors.White, 11));
-        pillRow.Children.Add(new TextBlock
-        {
-            Text = "Update",
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Colors.White),
-        });
-        _updatePill.Content = pillRow;
+        _updatePill.Content = BuildUpdatePillContent();
         ToolTipService.SetToolTip(_updatePill, $"Update available (v{version})");
         _updatePill.Visibility = Visibility.Visible;
     }

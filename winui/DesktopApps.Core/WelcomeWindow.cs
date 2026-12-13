@@ -17,7 +17,6 @@ public sealed class WelcomeWindow : Window
     {
         Title = $"Welcome to {config.Title}";
         ExtendsContentIntoTitleBar = true;
-        SystemBackdrop = new MicaBackdrop();
 
         var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
         var bgPage = isDark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Color.FromArgb(255, 0xF9, 0xF9, 0xF9);
@@ -31,6 +30,7 @@ public sealed class WelcomeWindow : Window
 
         var hwnd = WindowNative.GetWindowHandle(this);
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
+        appWindow.SetIcon(BrandAssets.EnsureAppIcoPath(config));
         appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, 520, 560));
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -54,7 +54,7 @@ public sealed class WelcomeWindow : Window
 
         var outer = new Grid
         {
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(bgPage),
         };
         outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
         outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });

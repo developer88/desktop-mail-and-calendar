@@ -91,10 +91,10 @@ public sealed class SettingsWindow : Window
 
         Title = $"{config.Title} — Settings";
         ExtendsContentIntoTitleBar = true;
-        SystemBackdrop = new MicaBackdrop();
 
         var hwnd = WindowNative.GetWindowHandle(this);
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
+        appWindow.SetIcon(BrandAssets.EnsureAppIcoPath(config));
         appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, 740, 620));
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -115,7 +115,7 @@ public sealed class SettingsWindow : Window
     {
         var root = new Grid
         {
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(_bgSidebar),
         };
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -124,7 +124,7 @@ public sealed class SettingsWindow : Window
         {
             Padding = new Thickness(8, 12, 8, 14),
             Spacing = 2,
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = new SolidColorBrush(_bgSidebar),
         };
 
         var brandRow = new StackPanel
