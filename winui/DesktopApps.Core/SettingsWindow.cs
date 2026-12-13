@@ -471,7 +471,7 @@ public sealed class SettingsWindow : Window
             isRecording = false;
             if (restoreText)
             {
-                shortcutBtn.Content = getCurrentShortcut();
+                FluentStyles.SetButtonText(shortcutBtn, getCurrentShortcut());
             }
             FluentStyles.ApplyButtonStateBrushes(
                 shortcutBtn,
@@ -487,7 +487,7 @@ public sealed class SettingsWindow : Window
         shortcutBtn.Click += (_, _) =>
         {
             isRecording = true;
-            shortcutBtn.Content = "Press keys...";
+            FluentStyles.SetButtonText(shortcutBtn, "Press keys...");
             var focusBorder = FluentStyles.Win11Blue;
             FluentStyles.ApplyButtonStateBrushes(
                 shortcutBtn,
@@ -519,7 +519,7 @@ public sealed class SettingsWindow : Window
             setShortcut(parsed.Canonical);
             AccountsStore.Save(_config, _state);
             isRecording = false;
-            shortcutBtn.Content = parsed.Canonical;
+            FluentStyles.SetButtonText(shortcutBtn, parsed.Canonical);
             StopRecording(restoreText: false);
             resetBtn.Visibility = string.Equals(parsed.Canonical, defaultShortcut, StringComparison.OrdinalIgnoreCase)
                 ? Visibility.Collapsed
@@ -867,7 +867,7 @@ public sealed class SettingsWindow : Window
             }
 
             updateBtn.IsEnabled = false;
-            updateBtn.Content = "Checking for updates...";
+            FluentStyles.SetButtonText(updateBtn, "Checking for updates...");
             var res = await UpdateChecker.CheckForUpdatesAsync(_config, version, stageInstaller: true);
             if (res.UpdateAvailable)
             {
@@ -879,20 +879,20 @@ public sealed class SettingsWindow : Window
                 if (!string.IsNullOrEmpty(res.StagedInstallerPath))
                 {
                     stagedInstaller = res.StagedInstallerPath;
-                    updateBtn.Content = $"Restart to update (v{res.LatestVersion})";
+                    FluentStyles.SetButtonText(updateBtn, $"Restart to update (v{res.LatestVersion})");
                 }
                 else
                 {
                     releaseUrl = res.ReleaseUrl ?? "https://github.com/developer88/desktop-mail-and-calendar/releases/latest";
-                    updateBtn.Content = $"Download v{res.LatestVersion} ↗";
+                    FluentStyles.SetButtonText(updateBtn, $"Download v{res.LatestVersion} ↗");
                 }
                 return;
             }
 
-            updateBtn.Content = $"You are on the latest version (v{version})";
+            FluentStyles.SetButtonText(updateBtn, $"You are on the latest version (v{version})");
             await Task.Delay(3200);
             updateBtn.IsEnabled = true;
-            updateBtn.Content = "Check for Updates";
+            FluentStyles.SetButtonText(updateBtn, "Check for Updates");
         };
 
         var verGrid = new Grid();
@@ -920,35 +920,23 @@ public sealed class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         kofiContent.Children.Add((FrameworkElement)Microsoft.UI.Xaml.Markup.XamlReader.Load(kofiCupXaml));
-        kofiContent.Children.Add(new TextBlock
-        {
-            Text = "Buy me a coffee",
-            FontSize = 13.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Colors.White),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var kofiLabel = FluentStyles.CreateButtonLabel("Buy me a coffee");
+        kofiLabel.FontSize = 13.5;
+        kofiLabel.FontWeight = FontWeights.SemiBold;
+        kofiLabel.Foreground = new SolidColorBrush(Colors.White);
+        kofiContent.Children.Add(kofiLabel);
 
-        var kofiBtn = new Button
-        {
-            Height = 36,
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(14, 0, 16, 0),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(18),
-            VerticalAlignment = VerticalAlignment.Center,
-            Content = kofiContent,
-        };
-        FluentStyles.ApplyButtonStateBrushes(
-            kofiBtn,
-            bgNormal: Color.FromArgb(255, 0x9A, 0x74, 0xF7),
-            bgHover: Color.FromArgb(255, 0x8B, 0x5C, 0xF6),
-            bgPressed: Color.FromArgb(255, 0x7C, 0x3A, 0xED),
-            fgNormal: Colors.White,
-            fgHover: Colors.White,
-            borderNormal: Colors.Transparent,
-            borderHover: Colors.Transparent);
+        var kofiBtn = FluentStyles.CreateAccentButton(
+            kofiContent,
+            accent: Color.FromArgb(255, 0x9A, 0x74, 0xF7),
+            accentHover: Color.FromArgb(255, 0x8B, 0x5C, 0xF6),
+            accentPressed: Color.FromArgb(255, 0x7C, 0x3A, 0xED),
+            height: 36,
+            cornerRadius: 18);
+        kofiBtn.MinWidth = 0;
+        kofiBtn.MinHeight = 0;
+        kofiBtn.Padding = new Thickness(15, 0, 17, 0);
+        kofiBtn.VerticalAlignment = VerticalAlignment.Center;
         kofiBtn.Click += (_, _) => AutostartAndAssociationHelper.OpenExternalUrl("https://ko-fi.com/O5K12AQJGT");
         ToolTipService.SetToolTip(kofiBtn, "Buy Me a Coffee at ko-fi.com");
 

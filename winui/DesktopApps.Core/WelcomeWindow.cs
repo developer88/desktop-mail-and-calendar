@@ -138,8 +138,8 @@ public sealed class WelcomeWindow : Window
             btnAccent,
             btnHover,
             btnPressed,
-            height: 34,
-            cornerRadius: 5);
+            height: 36,
+            cornerRadius: 6);
         getStartedBtn.MinWidth = 140;
         getStartedBtn.HorizontalAlignment = HorizontalAlignment.Right;
         getStartedBtn.Margin = new Thickness(0, 12, 0, 0);

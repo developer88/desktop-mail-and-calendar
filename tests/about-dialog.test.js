@@ -13,7 +13,7 @@ assert(settings.includes('Review Welcome & Privacy Notice'), 'SettingsWindow.cs 
 // 2. Native vector Ko-fi pill button (no broken raster badge)
 assert(settings.includes('Buy me a coffee'), 'SettingsWindow.cs must render Buy me a coffee button');
 assert(settings.includes('https://ko-fi.com/O5K12AQJGT'), 'SettingsWindow.cs must link to Ko-fi support page');
-assert(settings.includes('CornerRadius = new CornerRadius(18)'), 'Buy me a coffee button must use crisp 18px pill radius');
+assert(settings.includes('cornerRadius: 18'), 'Buy me a coffee button must use crisp 18px pill radius via CreateAccentButton');
 
 // 3. Debug Visual Preview links inside About dialog
 assert(settings.includes('DesktopAppConfig.IsDebugPreviewMode'), 'SettingsWindow.cs must gate Debug Visual Preview on IsDebugPreviewMode');

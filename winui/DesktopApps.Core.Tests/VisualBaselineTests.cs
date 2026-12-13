@@ -102,6 +102,17 @@ public class VisualBaselineTests
             else if (name == "11-mail-settings-accounts.png")
             {
                 VerifyActivePillAlignment(actualBmp);
+                VerifyColoredButtonCentering(actualBmp, 580, 98, 710, 140, "Add account button");
+                VerifyLightButtonTextCentering(actualBmp, 610, 162, 705, 206, "Remove button");
+            }
+            else if (name == "07-mail-welcome.png" || name == "08-calendar-welcome.png")
+            {
+                VerifyColoredButtonCentering(actualBmp, 345, 495, 500, 546, $"{name} Get Started button");
+            }
+            else if (name == "13-mail-settings-about.png" || name == "14-calendar-settings-about.png")
+            {
+                VerifyColoredButtonCentering(actualBmp, 530, 175, 705, 225, $"{name} Buy me a coffee button");
+                VerifyLightButtonTextCentering(actualBmp, 550, 102, 705, 145, $"{name} Check for Updates button");
             }
 
             var baselinePath = Path.Combine(baselinesDir, name);
@@ -224,6 +235,98 @@ public class VisualBaselineTests
             }
         }
         Assert.True(transitionY is >= 30 and <= 32, $"Expected flush titlebar transition at y<=32 (zero 1px line below X button), got y={transitionY}.");
+    }
+
+    private static void VerifyColoredButtonCentering(Bitmap bmp, int x1, int y1, int x2, int y2, string label)
+    {
+        var bMinY = int.MaxValue;
+        var bMaxY = int.MinValue;
+        for (var y = y1; y <= y2 && y < bmp.Height; y++)
+        {
+            for (var x = x1; x <= x2 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R < 235 || c.G < 235 || c.B < 235)
+                {
+                    if (y < bMinY) bMinY = y;
+                    if (y > bMaxY) bMaxY = y;
+                }
+            }
+        }
+
+        Assert.True(bMinY <= bMaxY, $"Could not locate {label} bounds.");
+        var btnHeight = bMaxY - bMinY + 1;
+        Assert.True(btnHeight >= 30, $"{label} height too small: {btnHeight}px.");
+
+        var tMinY = int.MaxValue;
+        var tMaxY = int.MinValue;
+        for (var y = bMinY + 4; y <= bMaxY - 4 && y < bmp.Height; y++)
+        {
+            for (var x = x1; x <= x2 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R > 200 && c.G > 200 && c.B > 200)
+                {
+                    if (y < tMinY) tMinY = y;
+                    if (y > tMaxY) tMaxY = y;
+                }
+            }
+        }
+
+        Assert.True(tMinY <= tMaxY, $"Could not locate white label pixels inside {label}.");
+        var btnCenterY = (bMinY + bMaxY) / 2.0;
+        var textCenterY = (tMinY + tMaxY) / 2.0;
+        Assert.True(
+            Math.Abs(textCenterY - btnCenterY) <= 1.0,
+            $"{label} text is vertically off-center: btnCenter={btnCenterY:F1}, textCenter={textCenterY:F1}, delta={textCenterY - btnCenterY:+0.0;-0.0;0.0}px.");
+    }
+
+    private static void VerifyLightButtonTextCentering(Bitmap bmp, int x1, int y1, int x2, int y2, string label)
+    {
+        // Locate the top and bottom horizontal border lines of a white/light Fluent button (>= 20 neutral gray border pixels on the row)
+        var bMinY = int.MaxValue;
+        var bMaxY = int.MinValue;
+        for (var y = y1; y <= y2 && y < bmp.Height; y++)
+        {
+            var borderHits = 0;
+            for (var x = x1; x <= x2 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R <= 249 && c.G <= 249 && c.B <= 249 && c.R >= 180 && Math.Abs(c.R - c.G) <= 4 && Math.Abs(c.G - c.B) <= 4)
+                {
+                    borderHits++;
+                }
+            }
+            if (borderHits >= 20)
+            {
+                if (y < bMinY) bMinY = y;
+                if (y > bMaxY) bMaxY = y;
+            }
+        }
+
+        Assert.True(bMinY <= bMaxY && (bMaxY - bMinY + 1) >= 28, $"Could not locate {label} border bounds ({bMinY}..{bMaxY}).");
+
+        var tMinY = int.MaxValue;
+        var tMaxY = int.MinValue;
+        for (var y = bMinY + 5; y <= bMaxY - 5 && y < bmp.Height; y++)
+        {
+            for (var x = x1 + 6; x <= x2 - 6 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R < 185 || c.G < 185 || c.B < 185)
+                {
+                    if (y < tMinY) tMinY = y;
+                    if (y > tMaxY) tMaxY = y;
+                }
+            }
+        }
+
+        Assert.True(tMinY <= tMaxY, $"Could not locate text pixels inside {label}.");
+        var btnCenterY = (bMinY + bMaxY) / 2.0;
+        var textCenterY = (tMinY + tMaxY) / 2.0;
+        Assert.True(
+            Math.Abs(textCenterY - btnCenterY) <= 1.5,
+            $"{label} text is vertically off-center: btnCenter={btnCenterY:F1}, textCenter={textCenterY:F1}, delta={textCenterY - btnCenterY:+0.0;-0.0;0.0}px.");
     }
 
     private static string ResolveWinuiDirectory()

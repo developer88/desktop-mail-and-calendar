@@ -113,7 +113,7 @@ public static class FluentStyles
     }
 
     /// <summary>
-    /// Windows 11 AccentControlElevationBorderBrush: crisp inner highlight + bottom bevel on colored accent buttons.
+    /// Windows 11 AccentControlElevationBorderBrush: crisp hairline rim + subtle bottom bevel on colored accent buttons.
     /// </summary>
     public static Brush CreateAccentElevationBrush()
     {
@@ -123,25 +123,58 @@ public static class FluentStyles
             EndPoint = new Windows.Foundation.Point(0, 1),
             GradientStops =
             {
-                new GradientStop { Color = Color.FromArgb(46, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = Color.FromArgb(20, 0, 0, 0), Offset = 0.85 },
-                new GradientStop { Color = Color.FromArgb(64, 0, 0, 0), Offset = 1.0 },
+                new GradientStop { Color = Color.FromArgb(18, 0, 0, 0), Offset = 0.0 },
+                new GradientStop { Color = Color.FromArgb(22, 0, 0, 0), Offset = 0.90 },
+                new GradientStop { Color = Color.FromArgb(48, 0, 0, 0), Offset = 1.0 },
             }
         };
+    }
+
+    /// <summary>
+    /// Creates an optically vertically centered TextBlock label for buttons (compensating for Segoe UI Variable ascender/descender metrics).
+    /// Leaves FontSize/FontWeight/Foreground unset by default so the parent Button's visual state brushes and typography inherit cleanly.
+    /// </summary>
+    public static TextBlock CreateButtonLabel(string text, double bottomOffset = 1.5)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 0, 0, bottomOffset),
+        };
+    }
+
+    /// <summary>
+    /// Updates the text of a button created by FluentStyles while preserving its optical vertical alignment.
+    /// </summary>
+    public static void SetButtonText(Button btn, string text)
+    {
+        if (btn.Content is TextBlock tb)
+        {
+            tb.Text = text;
+        }
+        else
+        {
+            btn.Content = CreateButtonLabel(text);
+        }
     }
 
     public static Button CreateStandardButton(string text, bool isDark, Color fgPrimary, double minWidth = 0)
     {
         var btn = new Button
         {
-            Content = text,
+            Content = CreateButtonLabel(text),
             MinWidth = minWidth,
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
+            BackgroundSizing = BackgroundSizing.InnerBorderEdge,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
 
         if (isDark)
@@ -180,13 +213,16 @@ public static class FluentStyles
     {
         var btn = new Button
         {
-            Content = text,
+            Content = CreateButtonLabel(text),
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
+            BackgroundSizing = BackgroundSizing.InnerBorderEdge,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
 
         var red = isDark ? Color.FromArgb(255, 0xF8, 0x71, 0x71) : DangerRed;
@@ -207,17 +243,24 @@ public static class FluentStyles
         return btn;
     }
 
-    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 34, double cornerRadius = 5)
+    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 34, double cornerRadius = 6)
     {
+        var resolvedContent = content is string text
+            ? CreateButtonLabel(text)
+            : content;
+
         var btn = new Button
         {
-            Content = content,
+            Content = resolvedContent,
             Height = height,
             Padding = new Thickness(18, 0, 18, 0),
-            FontSize = 13,
+            FontSize = 13.5,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             CornerRadius = new CornerRadius(cornerRadius),
             BorderThickness = new Thickness(1),
+            BackgroundSizing = BackgroundSizing.InnerBorderEdge,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
 
         ApplyButtonStateBrushes(
@@ -248,26 +291,19 @@ public static class FluentStyles
         Color accentPressed,
         double iconSize = 13,
         double height = 34,
-        double cornerRadius = 5)
+        double cornerRadius = 6)
     {
         var icon = BrandAssets.CreateSvgIcon(iconName, Colors.White, iconSize);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        icon.Margin = new Thickness(0, 1, 0, 0);
 
-        var label = new TextBlock
-        {
-            Text = text,
-            FontSize = 13,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Colors.White),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var label = CreateButtonLabel(text);
 
         var row = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 7,
             VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         row.Children.Add(icon);
         row.Children.Add(label);

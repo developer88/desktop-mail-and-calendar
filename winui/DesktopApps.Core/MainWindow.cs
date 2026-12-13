@@ -46,6 +46,9 @@ public sealed class MainWindow : Window
         MinHeight = 0,
         CornerRadius = new CornerRadius(11),
         BorderThickness = new Thickness(1),
+        BackgroundSizing = BackgroundSizing.InnerBorderEdge,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 6, 0),
         VerticalAlignment = VerticalAlignment.Center,
     };
@@ -1552,22 +1555,18 @@ public sealed class MainWindow : Window
     {
         var icon = BrandAssets.CreateSvgIcon("update", Colors.White, 11);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        icon.Margin = new Thickness(0, 1, 0, 0);
 
-        var label = new TextBlock
-        {
-            Text = "Update",
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Colors.White),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var label = FluentStyles.CreateButtonLabel("Update", bottomOffset: 1.0);
+        label.FontSize = 11.5;
+        label.FontWeight = FontWeights.SemiBold;
+        label.Foreground = new SolidColorBrush(Colors.White);
 
         var pillRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 4,
             VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         pillRow.Children.Add(icon);
         pillRow.Children.Add(label);
