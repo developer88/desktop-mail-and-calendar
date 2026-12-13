@@ -29,11 +29,13 @@ const mailScript = buildInjectedBridgeScript('mail');
   dom.window.close();
 
   const titleMsgs = posted.filter((m) => m.type === 'title_changed');
+  const readyMsgs = posted.filter((m) => m.type === 'mail_ready');
   const themeMsgs = posted.filter((m) => m.type === 'theme_changed');
   const accMsgs = posted.filter((m) => m.type === 'account_detected');
 
   assert(titleMsgs.length >= 1, 'Must post title_changed on mail.google.com');
   assert.strictEqual(titleMsgs[0].payload.title, 'Inbox (12) - user@gmail.com - Gmail');
+  assert.strictEqual(readyMsgs.length, 1, 'Must post mail_ready once header is present');
   assert(themeMsgs.length >= 1, 'Must post theme_changed');
   assert(accMsgs.length >= 1, 'Must post account_detected');
   assert.strictEqual(accMsgs[0].payload.email, 'user@gmail.com');

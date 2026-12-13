@@ -43,11 +43,17 @@ public static class ContentScriptLoader
             }
 
             // Read-only Gmail/Calendar header theme sampling for adaptive titlebar
+            let headerReadySent = false;
             let lastBg = '';
+            let lastBgImage = '';
             function reportTheme() {
                 try {
                     const header = document.querySelector('header[role="banner"]') || document.querySelector('header');
                     if (!header) return;
+                    if (!headerReadySent) {
+                        headerReadySent = true;
+                        postToHost('mail_ready', { url: location.href });
+                    }
                     let el = header;
                     let bg = '';
                     while (el && el !== document.documentElement) {
@@ -61,9 +67,11 @@ public static class ContentScriptLoader
                     if (!bg) {
                         bg = getComputedStyle(document.body).backgroundColor || '';
                     }
-                    if (bg && bg !== lastBg) {
-                        lastBg = bg;
-                        postToHost('theme_changed', { backgroundColor: bg });
+                    const bodyBgImg = (document.body && getComputedStyle(document.body).backgroundImage) || '';
+                    if ((bg && bg !== lastBg) || (bodyBgImg && bodyBgImg !== 'none' && bodyBgImg !== lastBgImage)) {
+                        if (bg) lastBg = bg;
+                        lastBgImage = bodyBgImg;
+                        postToHost('theme_changed', { backgroundColor: bg || lastBg || 'transparent' });
                     }
                 } catch (_) {}
             }

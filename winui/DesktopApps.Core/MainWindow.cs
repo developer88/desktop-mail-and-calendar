@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Web.WebView2.Core;
@@ -72,6 +73,21 @@ public sealed class MainWindow : Window
     private Button? _zoomResetButton;
     private UpdateCheckResult? _activeUpdate;
     private readonly SolidColorBrush _titleBarBgBrush = new(Colors.White);
+    private readonly Grid _titleBarEffectsHost = new() { IsHitTestVisible = false };
+    private readonly Rectangle _titleBarShimmerBand = new()
+    {
+        Width = 4200,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Stretch,
+        Visibility = Visibility.Collapsed,
+        IsHitTestVisible = false,
+    };
+    private readonly TranslateTransform _shimmerTransform = new();
+    private Storyboard? _shimmerStoryboard;
+    private Storyboard? _splashStoryboard;
+    private readonly Dictionary<string, Color> _accountTitleBarColors = new();
+    private CancellationTokenSource? _mailTitleBarSampleCts;
+    private bool _pendingNewEventDialog;
     private Win32InteropHelper.SubclassProc? _subclassProc;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
@@ -114,10 +130,7 @@ public sealed class MainWindow : Window
         _appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
         BuildLayout();
-        var initialDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        ApplyTitleBarColors(config.Kind == AppKind.Calendar
-            ? (initialDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Color.FromArgb(255, 0xF8, 0xFA, 0xFD))
-            : (initialDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Colors.White));
+        ApplyTitleBarColors(GetDefaultTitleBarColor());
         ConfigureIcons();
         ConfigureMenu();
         RefreshAccountSwitcher();
@@ -179,6 +192,10 @@ public sealed class MainWindow : Window
         }
         else if (!isCaptureHarness)
         {
+            if (config.Kind == AppKind.Calendar && ProtocolHandler.IsNewEventRequest(initialArgs))
+            {
+                _pendingNewEventDialog = true;
+            }
             _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId, initialArgs);
         }
         if (OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
@@ -273,6 +290,10 @@ public sealed class MainWindow : Window
         _titleBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 4: Avatar stack
         _titleBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 5: Menu
         _titleBarGrid.ColumnDefinitions.Add(_captionSpacerCol); // 6: System caption buttons inset
+
+        ConfigureTitleBarEffects();
+        Grid.SetColumnSpan(_titleBarEffectsHost, 7);
+        _titleBarGrid.Children.Add(_titleBarEffectsHost);
 
         _backButton.Visibility = Visibility.Collapsed;
         _backButton.Click += (_, _) => CloseSubview();
@@ -863,6 +884,11 @@ public sealed class MainWindow : Window
             return;
         }
 
+        if (_config.Kind == AppKind.Mail && accountId == _accountsState.ActiveAccountId && !_accountTitleBarColors.ContainsKey(accountId))
+        {
+            SetTitleBarLoading(true);
+        }
+
         var account = _accountsState.Accounts.Find(a => a.Id == accountId) ?? _accountsState.ActiveAccount;
         var profileDir = _accountsState.GetProfileDirectory(_config, account);
         Directory.CreateDirectory(profileDir);
@@ -1045,10 +1071,24 @@ public sealed class MainWindow : Window
                 or CoreWebView2WebErrorStatus.CannotConnect)
             {
                 _offlineOverlay.Visibility = Visibility.Visible;
+                if (_config.Kind == AppKind.Mail)
+                {
+                    _mailTitleBarSampleCts?.Cancel();
+                    SetTitleBarLoading(false);
+                    StopSplashWave();
+                    ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+                }
             }
             else if (args.IsSuccess)
             {
                 _offlineOverlay.Visibility = Visibility.Collapsed;
+                if (_config.Kind == AppKind.Mail && NavigationPolicy.ClassifyUrl(core.Source, _config.Kind) != UrlCategory.InApp)
+                {
+                    _mailTitleBarSampleCts?.Cancel();
+                    SetTitleBarLoading(false);
+                    StopSplashWave();
+                    ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+                }
             }
         };
 
@@ -1093,16 +1133,35 @@ public sealed class MainWindow : Window
                     UpdateUnreadBadge();
                 }
             }
-            else if (type == "theme_changed" && _config.Kind == AppKind.Calendar && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
+            else if (type == "mail_ready" && accountId == _accountsState.ActiveAccountId)
             {
-                var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
-                if (TryParseCssRgb(bgStr, out var bgColor))
+                if (_config.Kind == AppKind.Mail)
                 {
-                    var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
-                    var fixedCalBg = lum < 0.55
-                        ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F)
-                        : Color.FromArgb(255, 0xF8, 0xFA, 0xFD);
-                    ApplyTitleBarColors(fixedCalBg, animate: true);
+                    ScheduleMailTitleBarSample(accountId);
+                }
+                else if (_config.Kind == AppKind.Calendar && _pendingNewEventDialog)
+                {
+                    _pendingNewEventDialog = false;
+                    _ = TriggerCalendarNewEventDialogAsync();
+                }
+            }
+            else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
+            {
+                if (_config.Kind == AppKind.Mail)
+                {
+                    ScheduleMailTitleBarSample(accountId);
+                }
+                else if (_config.Kind == AppKind.Calendar)
+                {
+                    var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
+                    if (TryParseCssRgb(bgStr, out var bgColor))
+                    {
+                        var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
+                        var fixedCalBg = lum < 0.55
+                            ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F)
+                            : Color.FromArgb(255, 0xF8, 0xFA, 0xFD);
+                        ApplyTitleBarColors(fixedCalBg, animate: true);
+                    }
                 }
             }
             else if (type == "account_detected" && account is not null && root.TryGetProperty("payload", out var accPayload))
@@ -1172,6 +1231,233 @@ public sealed class MainWindow : Window
         }
     }
 
+    private void ConfigureTitleBarEffects()
+    {
+        var gradient = new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.RelativeToBoundingBox,
+            SpreadMethod = GradientSpreadMethod.Pad,
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 0),
+        };
+        for (var k = 0; k < 3; k++)
+        {
+            var b = k / 3.0;
+            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(14, 0xEA, 0x58, 0x0C), Offset = b + 0.0 / 3.0 });
+            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(32, 0xF9, 0x73, 0x16), Offset = b + 0.2 / 3.0 });
+            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(28, 0xEC, 0x48, 0x99), Offset = b + 0.4 / 3.0 });
+            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(34, 0x63, 0x66, 0xF1), Offset = b + 0.6 / 3.0 });
+            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(28, 0x0E, 0xA5, 0xE9), Offset = b + 0.8 / 3.0 });
+        }
+        gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(14, 0xEA, 0x58, 0x0C), Offset = 1.0 });
+
+        _titleBarShimmerBand.Fill = gradient;
+        _titleBarShimmerBand.RenderTransform = _shimmerTransform;
+        _titleBarEffectsHost.Children.Add(_titleBarShimmerBand);
+        _titleBarGrid.SizeChanged += (_, e) =>
+        {
+            _titleBarEffectsHost.Clip = new RectangleGeometry
+            {
+                Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height)
+            };
+        };
+    }
+
+    private void SetTitleBarLoading(bool loading)
+    {
+        if (_config.Kind != AppKind.Mail || !string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
+        {
+            _titleBarShimmerBand.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (loading)
+        {
+            if (_titleBarShimmerBand.Visibility == Visibility.Visible && _shimmerStoryboard is not null)
+            {
+                return;
+            }
+            _titleBarShimmerBand.Visibility = Visibility.Visible;
+            _shimmerStoryboard?.Stop();
+            var anim = new DoubleAnimation
+            {
+                From = 0,
+                To = -1400,
+                Duration = new Duration(TimeSpan.FromMilliseconds(2200)),
+                AutoReverse = true,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                RepeatBehavior = RepeatBehavior.Forever,
+            };
+            var sb = new Storyboard();
+            Storyboard.SetTarget(anim, _shimmerTransform);
+            Storyboard.SetTargetProperty(anim, "X");
+            sb.Children.Add(anim);
+            _shimmerStoryboard = sb;
+            sb.Begin();
+        }
+        else
+        {
+            _shimmerStoryboard?.Stop();
+            _shimmerStoryboard = null;
+            _titleBarShimmerBand.Visibility = Visibility.Collapsed;
+            _shimmerTransform.X = 0;
+        }
+    }
+
+    private void StopSplashWave()
+    {
+        _splashStoryboard?.Stop();
+        _splashStoryboard = null;
+        for (var i = _titleBarEffectsHost.Children.Count - 1; i >= 0; i--)
+        {
+            if (_titleBarEffectsHost.Children[i] is Ellipse)
+            {
+                _titleBarEffectsHost.Children.RemoveAt(i);
+            }
+        }
+    }
+
+    private void PlayTitleBarSplashWave(Color targetColor)
+    {
+        if (!string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride) || _titleBarGrid.ActualWidth <= 0)
+        {
+            SetTitleBarLoading(false);
+            ApplyTitleBarColors(targetColor, animate: false);
+            return;
+        }
+
+        StopSplashWave();
+        UpdateTitleBarForeground(targetColor);
+
+        const double dotSize = 18.0;
+        var maxScale = Math.Max(40.0, (_titleBarGrid.ActualWidth / dotSize) * 1.15);
+
+        var fillScale = new ScaleTransform { ScaleX = 0, ScaleY = 0 };
+        var fillEllipse = new Ellipse
+        {
+            Width = dotSize,
+            Height = dotSize,
+            Fill = new SolidColorBrush(targetColor),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+            RenderTransform = fillScale,
+            IsHitTestVisible = false,
+        };
+
+        var waveScale = new ScaleTransform { ScaleX = 0, ScaleY = 0 };
+        var waveRing = new Ellipse
+        {
+            Width = dotSize,
+            Height = dotSize,
+            Stroke = new SolidColorBrush(Color.FromArgb(128, 255, 255, 255)),
+            StrokeThickness = 1.5,
+            Opacity = 0.85,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+            RenderTransform = waveScale,
+            IsHitTestVisible = false,
+        };
+
+        _titleBarEffectsHost.Children.Add(fillEllipse);
+        _titleBarEffectsHost.Children.Add(waveRing);
+
+        var sb = new Storyboard();
+        var easeFill = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var easeWave = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        var fillX = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(750)), EasingFunction = easeFill };
+        var fillY = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(750)), EasingFunction = easeFill };
+        var waveX = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
+        var waveY = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
+        var waveOp = new DoubleAnimation { From = 0.85, To = 0.0, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
+
+        Storyboard.SetTarget(fillX, fillScale);
+        Storyboard.SetTargetProperty(fillX, "ScaleX");
+        Storyboard.SetTarget(fillY, fillScale);
+        Storyboard.SetTargetProperty(fillY, "ScaleY");
+        Storyboard.SetTarget(waveX, waveScale);
+        Storyboard.SetTargetProperty(waveX, "ScaleX");
+        Storyboard.SetTarget(waveY, waveScale);
+        Storyboard.SetTargetProperty(waveY, "ScaleY");
+        Storyboard.SetTarget(waveOp, waveRing);
+        Storyboard.SetTargetProperty(waveOp, "Opacity");
+
+        sb.Children.Add(fillX);
+        sb.Children.Add(fillY);
+        sb.Children.Add(waveX);
+        sb.Children.Add(waveY);
+        sb.Children.Add(waveOp);
+
+        sb.Completed += (_, _) =>
+        {
+            if (_splashStoryboard != sb) return;
+            _splashStoryboard = null;
+            SetTitleBarLoading(false);
+            ApplyTitleBarColors(targetColor, animate: false);
+            _titleBarEffectsHost.Children.Remove(fillEllipse);
+            _titleBarEffectsHost.Children.Remove(waveRing);
+        };
+
+        _splashStoryboard = sb;
+        sb.Begin();
+    }
+
+    private Color GetDefaultTitleBarColor()
+    {
+        var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
+        return _config.Kind == AppKind.Calendar
+            ? (isDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Color.FromArgb(255, 0xF8, 0xFA, 0xFD))
+            : (isDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Colors.White);
+    }
+
+    private void ScheduleMailTitleBarSample(string accountId)
+    {
+        if (_config.Kind != AppKind.Mail || accountId != _accountsState.ActiveAccountId) return;
+        _mailTitleBarSampleCts?.Cancel();
+        _mailTitleBarSampleCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _mailTitleBarSampleCts = cts;
+        _ = SampleAndApplyMailTitleBarAsync(accountId, cts.Token);
+    }
+
+    private async Task SampleAndApplyMailTitleBarAsync(string accountId, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(450, ct);
+            if (ct.IsCancellationRequested || accountId != _accountsState.ActiveAccountId) return;
+            if (_offlineOverlay.Visibility == Visibility.Visible) return;
+            if (!_accountWebViews.TryGetValue(accountId, out var wv) || wv.CoreWebView2 is not { } core) return;
+
+            if (NavigationPolicy.ClassifyUrl(core.Source, _config.Kind) != UrlCategory.InApp) return;
+
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            if (ct.IsCancellationRequested || accountId != _accountsState.ActiveAccountId) return;
+
+            using var netStream = stream.AsStreamForRead();
+            var sampled = ThemeAndBadgeHelper.SampleTopLineAverageColor(netStream);
+            if (sampled is { } color)
+            {
+                _accountTitleBarColors[accountId] = color;
+                PlayTitleBarSplashWave(color);
+            }
+            else
+            {
+                SetTitleBarLoading(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
+            // Ignore transient capture errors
+        }
+    }
+
     private void ApplyTitleBarColors(Color bgColor, bool animate = false)
     {
         if (animate)
@@ -1183,6 +1469,11 @@ public sealed class MainWindow : Window
             _titleBarBgBrush.Color = bgColor;
         }
 
+        UpdateTitleBarForeground(bgColor);
+    }
+
+    private void UpdateTitleBarForeground(Color bgColor)
+    {
         var luminance = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
         var fg = luminance < 0.55 ? Colors.White : Color.FromArgb(255, 0x1F, 0x1F, 0x1F);
         var fgChanged = _currentTitleBarFg != fg;
@@ -1349,6 +1640,24 @@ public sealed class MainWindow : Window
         _accountsState.ActiveAccountId = accountId;
         AccountsStore.Save(_config, _accountsState);
         RefreshAccountSwitcher();
+        if (_config.Kind == AppKind.Mail)
+        {
+            _mailTitleBarSampleCts?.Cancel();
+            StopSplashWave();
+            var isAuth = _accountWebViews.TryGetValue(accountId, out var targetWv)
+                && targetWv.CoreWebView2 is { } targetCore
+                && NavigationPolicy.ClassifyUrl(targetCore.Source, _config.Kind) == UrlCategory.Auth;
+            if (!isAuth && _accountTitleBarColors.TryGetValue(accountId, out var cachedColor))
+            {
+                SetTitleBarLoading(false);
+                ApplyTitleBarColors(cachedColor, animate: false);
+            }
+            else
+            {
+                ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+                SetTitleBarLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
+            }
+        }
         _ = ActivateAccountWebViewAsync(accountId);
     }
 
@@ -1357,12 +1666,83 @@ public sealed class MainWindow : Window
         _accountsState.AddAccount();
         AccountsStore.Save(_config, _accountsState);
         RefreshAccountSwitcher();
+        if (_config.Kind == AppKind.Mail)
+        {
+            _mailTitleBarSampleCts?.Cancel();
+            StopSplashWave();
+            SetTitleBarLoading(false);
+            ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+        }
         _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);
+    }
+
+    private async Task TriggerCalendarNewEventDialogAsync()
+    {
+        if (_config.Kind != AppKind.Calendar) return;
+        if (ActiveWebView?.CoreWebView2 is not { } core
+            || NavigationPolicy.ClassifyUrl(core.Source, AppKind.Calendar) != UrlCategory.InApp)
+        {
+            _pendingNewEventDialog = true;
+            return;
+        }
+
+        if (core.Source.Contains("/eventedit", StringComparison.OrdinalIgnoreCase))
+        {
+            _pendingNewEventDialog = true;
+            core.Navigate(_config.InitialUrl);
+            return;
+        }
+
+        const string script = """
+        (function() {
+            const existingInput = document.querySelector('[role="dialog"] input[aria-label="Add title"], [role="dialog"] input[placeholder*="Add title"]');
+            if (existingInput) {
+                existingInput.focus();
+                return 'focused';
+            }
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+            const opts = { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true, cancelable: true };
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keydown', opts));
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keypress', opts));
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keyup', opts));
+
+            setTimeout(() => {
+                if (document.querySelector('[role="dialog"]')) return;
+                const createBtn = document.querySelector('button[aria-label="Create"], [role="button"][aria-label="Create"], [data-is-create-button]');
+                if (createBtn) {
+                    createBtn.click();
+                    setTimeout(() => {
+                        const eventItem = Array.from(document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]'))
+                            .find(el => (el.textContent || '').trim().toLowerCase() === 'event');
+                        if (eventItem) eventItem.click();
+                    }, 80);
+                }
+            }, 140);
+            return 'triggered';
+        })();
+        """;
+
+        try
+        {
+            await core.ExecuteScriptAsync(script);
+        }
+        catch
+        {
+            // Ignore transient script errors
+        }
     }
 
     private void HandleActivation(string[] args)
     {
         FocusMainWindow();
+
+        if (_config.Kind == AppKind.Calendar && ProtocolHandler.IsNewEventRequest(args))
+        {
+            _ = TriggerCalendarNewEventDialogAsync();
+            return;
+        }
 
         var url = ProtocolHandler.ResolveActivationUrl(args, _config.Kind);
         if (!string.IsNullOrWhiteSpace(url) && ActiveWebView is { } activeWv)

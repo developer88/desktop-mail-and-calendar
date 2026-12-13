@@ -182,6 +182,9 @@ public static class ProtocolHandler
     private static string UnescapeIcsText(string s) =>
         s.Replace("\\n", "\n").Replace("\\N", "\n").Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
 
+    public static bool IsNewEventRequest(string[] args) =>
+        Array.Exists(args, a => a.Trim().Trim('"').Equals("--new-event", StringComparison.OrdinalIgnoreCase));
+
     public static string? ResolveActivationUrl(string[] args, AppKind kind)
     {
         foreach (var rawArg in args)
@@ -211,7 +214,6 @@ public static class ProtocolHandler
             {
                 switch (trimmed.ToLowerInvariant())
                 {
-                    case "--new-event": return "https://calendar.google.com/calendar/u/0/r/eventedit";
                     case "--today":
                     case "--day": return "https://calendar.google.com/calendar/u/0/r/day";
                     case "--week": return "https://calendar.google.com/calendar/u/0/r/week";

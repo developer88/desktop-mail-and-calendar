@@ -183,6 +183,7 @@ public class CoreTests
         Assert.Contains("isAuthFlow()", script);
         Assert.Contains("accounts.google.com", script);
         Assert.Contains("theme_changed", script);
+        Assert.Contains("mail_ready", script);
         Assert.Contains("account_detected", script);
         Assert.Contains("avatarUrl", script);
     }
@@ -408,5 +409,60 @@ public class CoreTests
         Assert.Equal(31.2, MainWindow.ComputeTitleBarHeightDip(40, 1.25), 3);
         Assert.Equal(47.0 / 1.5, MainWindow.ComputeTitleBarHeightDip(48, 1.5), 3);
         Assert.Equal(31.5, MainWindow.ComputeTitleBarHeightDip(64, 2.0), 3);
+    }
+
+    [Fact]
+    public void SampleTopLineAverageColor_AveragesTopRowsOnly()
+    {
+        using var bmp = new System.Drawing.Bitmap(4, 4, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        for (var y = 0; y < 2; y++)
+        {
+            bmp.SetPixel(0, y, System.Drawing.Color.FromArgb(255, 100, 150, 200));
+            bmp.SetPixel(1, y, System.Drawing.Color.FromArgb(255, 100, 150, 200));
+            bmp.SetPixel(2, y, System.Drawing.Color.FromArgb(255, 200, 50, 100));
+            bmp.SetPixel(3, y, System.Drawing.Color.FromArgb(255, 200, 50, 100));
+        }
+        for (var y = 2; y < 4; y++)
+        {
+            for (var x = 0; x < 4; x++)
+            {
+                bmp.SetPixel(x, y, System.Drawing.Color.FromArgb(255, 255, 0, 0));
+            }
+        }
+
+        using var ms = new MemoryStream();
+        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+        ms.Position = 0;
+
+        var sampled = ThemeAndBadgeHelper.SampleTopLineAverageColor(ms, rowCount: 2);
+        Assert.NotNull(sampled);
+        Assert.Equal(255, sampled.Value.A);
+        Assert.Equal(150, sampled.Value.R);
+        Assert.Equal(100, sampled.Value.G);
+        Assert.Equal(150, sampled.Value.B);
+    }
+
+    [Fact]
+    public void SampleTopLineAverageColor_HandlesTransparentAndInvalidStream()
+    {
+        using var transparentBmp = new System.Drawing.Bitmap(4, 4, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = System.Drawing.Graphics.FromImage(transparentBmp))
+        {
+            g.Clear(System.Drawing.Color.Transparent);
+        }
+        Assert.Null(ThemeAndBadgeHelper.SampleTopLineAverageColor(transparentBmp));
+
+        using var invalidStream = new MemoryStream(new byte[] { 1, 2, 3, 4 });
+        Assert.Null(ThemeAndBadgeHelper.SampleTopLineAverageColor(invalidStream));
+    }
+
+    [Fact]
+    public void NewEventJumpListTask_UsesInPageDialogFlag()
+    {
+        var tasks = JumpListHelper.GetCalendarTasks();
+        Assert.Contains(tasks, t => t.Title == "New Event" && t.Arguments == "--new-event");
+        Assert.True(ProtocolHandler.IsNewEventRequest(["desktop-calendar.exe", "--new-event"]));
+        Assert.False(ProtocolHandler.IsNewEventRequest(["desktop-calendar.exe", "--today"]));
+        Assert.Null(ProtocolHandler.ResolveActivationUrl(["--new-event"], AppKind.Calendar));
     }
 }

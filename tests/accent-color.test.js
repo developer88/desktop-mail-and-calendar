@@ -11,6 +11,9 @@ assert(fluentStyles.includes('Win11Blue'), 'FluentStyles.cs must define Windows 
 assert(fluentStyles.includes('CreateToggleSwitch'), 'FluentStyles.cs must style ToggleSwitch controls');
 assert(fluentStyles.includes('ApplyButtonStateBrushes'), 'FluentStyles.cs must apply PointerOver/Pressed button brushes');
 assert(mainWindow.includes('ApplyTitleBarColors'), 'MainWindow.cs must adapt titlebar foreground/background to page theme');
+assert(mainWindow.includes('SetTitleBarLoading'), 'MainWindow.cs must display loading shimmer while Mail loads');
+assert(mainWindow.includes('PlayTitleBarSplashWave'), 'MainWindow.cs must play center-dot splash wave on sampled Mail color');
+assert(mainWindow.includes('SampleTopLineAverageColor'), 'MainWindow.cs must sample top pixel line for Mail titlebar');
 assert(win32.includes('GetDpiScale') && win32.includes('SetTaskbarOverlayIcon'), 'Win32InteropHelper.cs must provide DPI scaling and taskbar overlay interop');
 
 console.log('PASS: WinUI 3 Fluent styles, adaptive titlebar theme, and Win32 DWM integration verified.');
