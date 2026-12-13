@@ -89,6 +89,9 @@ The following terms are presented in the setup installers ([`shared/installer/di
 ## 🛠️ Building & Testing from Source
 
 ### Prerequisites
+* **Windows 11** with the **Windows App Runtime** (WinUI 3 framework-dependent deployment assumes the Windows App Runtime 1.8+ is already present on the machine—typically installed via Windows 11/Microsoft Store inbox apps, though it is **not** guaranteed on every minimal/clean Windows 11 image; if missing, install the [Windows App Runtime redistributable](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads))
+* **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11)
+* **.NET 8 SDK** (for building the WinUI 3 apps under `winui/`)
 * **Rust 1.80+** (`rustup default stable`, target `x86_64-pc-windows-msvc`)
 * **Node.js 18+ & NPM** (run inside WSL per developer guidelines)
 * **NSIS** (`makensis` installed for packaging setup installers)
@@ -130,6 +133,15 @@ The compiled portable executables and setup installers are staged in `dist/`:
 * `dist/desktop-mail.exe` & `dist/desktop-mail-setup.exe`
 * `dist/desktop-calendar.exe` & `dist/desktop-calendar-setup.exe`
 * `dist/SHA256SUMS.txt` & `dist/release-manifest.json`
+
+### 4. Build & Test WinUI 3 Apps (Windows 11)
+The WinUI 3 solution under `winui/` uses framework-dependent deployment (assuming the **Windows App Runtime** 1.8+ is present on the Windows 11 machine):
+```powershell
+cd winui
+dotnet build DesktopMail\DesktopMail.csproj -p:Platform=x64 -c Release
+dotnet build DesktopCalendar\DesktopCalendar.csproj -p:Platform=x64 -c Release
+dotnet test DesktopApps.Core.Tests\DesktopApps.Core.Tests.csproj -p:Platform=x64 -c Release
+```
 
 ---
 

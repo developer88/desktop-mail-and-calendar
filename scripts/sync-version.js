@@ -67,6 +67,23 @@ if (cargoNext === cargoRaw) {
   updated.push('Cargo.toml');
 }
 
+// Sync <Version> in WinUI 3 .csproj manifests if present
+for (const relCsproj of [
+  'winui/DesktopApps.Core/DesktopApps.Core.csproj',
+  'winui/DesktopMail/DesktopMail.csproj',
+  'winui/DesktopCalendar/DesktopCalendar.csproj'
+]) {
+  const fullCsproj = path.join(root, relCsproj);
+  if (fs.existsSync(fullCsproj)) {
+    const rawCs = fs.readFileSync(fullCsproj, 'utf8');
+    const nextCs = rawCs.replace(/<Version>[^<]+<\/Version>/, `<Version>${version}</Version>`);
+    if (nextCs !== rawCs) {
+      fs.writeFileSync(fullCsproj, nextCs, 'utf8');
+      updated.push(relCsproj);
+    }
+  }
+}
+
 if (updated.length > 0) {
   console.log(`Synced version ${version} to: ${updated.join(', ')}`);
 } else {

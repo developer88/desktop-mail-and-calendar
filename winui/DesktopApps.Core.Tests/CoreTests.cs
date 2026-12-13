@@ -1,0 +1,205 @@
+using System;
+using DesktopApps.Core;
+using Xunit;
+
+namespace DesktopApps.Core.Tests;
+
+public class CoreTests
+{
+    [Fact]
+    public void AppConfig_MailDefaults_AreValid()
+    {
+        var cfg = DesktopAppConfig.ForMail();
+        Assert.Equal(AppKind.Mail, cfg.Kind);
+        Assert.Equal("Desktop Mail", cfg.Title);
+        Assert.StartsWith("https://mail.google.com", cfg.InitialUrl);
+        Assert.Equal("com.andrey.desktop-mail", cfg.AppId);
+        Assert.Equal("DesktopMail", cfg.AutostartRegValue);
+        Assert.Equal("#ea580c", cfg.DefaultAccentHex);
+    }
+
+    [Fact]
+    public void AppConfig_CalendarDefaults_AreValid()
+    {
+        var cfg = DesktopAppConfig.ForCalendar();
+        Assert.Equal(AppKind.Calendar, cfg.Kind);
+        Assert.Equal("Desktop Calendar", cfg.Title);
+        Assert.StartsWith("https://calendar.google.com", cfg.InitialUrl);
+        Assert.Equal("com.andrey.desktop-calendar", cfg.AppId);
+        Assert.Equal("DesktopCalendar", cfg.AutostartRegValue);
+        Assert.Equal("#15803d", cfg.DefaultAccentHex);
+    }
+
+    [Theory]
+    [InlineData("mail.google.com", AppKind.Mail, UrlCategory.InApp)]
+    [InlineData("calendar.google.com", AppKind.Calendar, UrlCategory.InApp)]
+    [InlineData("accounts.google.com", AppKind.Mail, UrlCategory.Auth)]
+    [InlineData("myaccount.google.com", AppKind.Calendar, UrlCategory.Auth)]
+    [InlineData("example.com", AppKind.Mail, UrlCategory.External)]
+    public void NavigationPolicy_ClassifiesUrls(string host, AppKind kind, UrlCategory expected)
+    {
+        var cat = NavigationPolicy.ClassifyUrl($"https://{host}/test", kind);
+        Assert.Equal(expected, cat);
+    }
+
+    [Fact]
+    public void NavigationPolicy_UnwrapsGoogleRedirector()
+    {
+        var target = NavigationPolicy.GetExternalBrowserTarget("https://www.google.com/url?q=https://example.org/page");
+        Assert.Equal("https://example.org/page", target);
+    }
+
+    [Fact]
+    public void ProtocolHandler_ParsesMailtoAndCliFlags()
+    {
+        var data = ProtocolHandler.ParseMailtoUrl("mailto:alice@example.com?subject=Hello%20World&body=Test");
+        Assert.NotNull(data);
+        Assert.Equal("alice@example.com", data!.To);
+        Assert.Equal("Hello World", data.Subject);
+        Assert.Equal("Test", data.Body);
+
+        var composeUrl = ProtocolHandler.ToMailComposeUrl(data);
+        Assert.StartsWith("https://mail.google.com/mail/?view=cm&fs=1&tf=1", composeUrl);
+        Assert.Contains("to=alice%40example.com", composeUrl);
+
+        Assert.Equal(
+            "https://mail.google.com/mail/u/0/#inbox?compose=new",
+            ProtocolHandler.ResolveActivationUrl(["desktop-mail.exe", "--compose"], AppKind.Mail));
+        Assert.Equal(
+            "https://calendar.google.com/calendar/u/0/r/tasks",
+            ProtocolHandler.ResolveActivationUrl(["desktop-calendar.exe", "--tasks"], AppKind.Calendar));
+    }
+
+    [Fact]
+    public void ProtocolHandler_ParsesSingleEventIcs()
+    {
+        const string ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            SUMMARY:Team Sync
+            DTSTART:20261213T100000Z
+            DTEND:20261213T110000Z
+            LOCATION:Room 101
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var ev = ProtocolHandler.ParseIcsContent(ics);
+        Assert.NotNull(ev);
+        Assert.Equal("Team Sync", ev!.Summary);
+        var url = ProtocolHandler.ToCalendarEventUrl(ev);
+        Assert.Contains("eventedit?", url);
+        Assert.Contains("text=Team%20Sync", url);
+    }
+
+    [Fact]
+    public void ProtocolHandler_ConvertsWebcalToSubscribeUrl()
+    {
+        var sub = ProtocolHandler.ToCalendarSubscribeUrl("webcals://example.com/cal.ics");
+        Assert.StartsWith("https://calendar.google.com/calendar/u/0/r/settings/addcalendar?cid=", sub);
+        Assert.Contains("https%3A%2F%2Fexample.com%2Fcal.ics", sub);
+    }
+
+    [Theory]
+    [InlineData("Inbox (66) - user@gmail.com - Desktop Mail", 66u)]
+    [InlineData("(1,234) Inbox", 1234u)]
+    [InlineData("Inbox (99+)", 99u)]
+    [InlineData("Inbox (1.5k)", 1500u)]
+    [InlineData("Inbox", null)]
+    public void ThemeAndBadgeHelper_ParsesUnreadCounts(string title, uint? expected)
+    {
+        Assert.Equal(expected, ThemeAndBadgeHelper.ParseUnreadCountFromTitle(title));
+    }
+
+    [Fact]
+    public void ThemeAndBadgeHelper_And_BrandAssets_RenderIconsAndLogos()
+    {
+        var hiconCal = ThemeAndBadgeHelper.CreateCalendarDayHIcon(13);
+        Assert.NotEqual(IntPtr.Zero, hiconCal);
+        ThemeAndBadgeHelper.DestroyIcon(hiconCal);
+
+        var hiconMail = ThemeAndBadgeHelper.CreateMailUnreadOverlayHIcon(42);
+        Assert.NotEqual(IntPtr.Zero, hiconMail);
+        ThemeAndBadgeHelper.DestroyIcon(hiconMail);
+
+        using var mailLogo = BrandAssets.RenderMailLogoBitmap(128);
+        Assert.Equal(128, mailLogo.Width);
+        using var calLogo = BrandAssets.RenderCalendarLogoBitmap(128, 13);
+        Assert.Equal(128, calLogo.Width);
+    }
+
+    [Fact]
+    public void HotkeyParser_ParsesShortcutsAndCalendarTarget()
+    {
+        Assert.True(HotkeyParser.TryParse("win+alt+m", out var parsed, out var err));
+        Assert.Empty(err);
+        Assert.Equal("Win+Alt+M", parsed!.Canonical);
+
+        Assert.False(HotkeyParser.TryParse("M", out _, out var modErr));
+        Assert.Contains("modifier", modErr, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(
+            "https://calendar.google.com/calendar/u/2/r/tasks",
+            HotkeyParser.CalendarViewTargetUrl("https://calendar.google.com/calendar/u/2/r/week", tasksView: true));
+        Assert.Null(HotkeyParser.CalendarViewTargetUrl("https://calendar.google.com/calendar/u/0/r/tasks", tasksView: true));
+    }
+
+    [Fact]
+    public void AccountsState_AddRemoveAndResetPermissions_Works()
+    {
+        var state = new AccountsState { PermMic = true, PermCamera = true, PermLocation = true };
+        Assert.Single(state.Accounts);
+        Assert.False(state.RemoveAccount("default")); // Cannot remove the sole account
+
+        var added = state.AddAccount("work@example.com", "Work");
+        Assert.Equal(2, state.Accounts.Count);
+        Assert.Equal(added.Id, state.ActiveAccountId);
+        Assert.True(state.RemoveAccount(added.Id));
+        Assert.Single(state.Accounts);
+        Assert.Equal("default", state.ActiveAccountId);
+
+        state.ResetStoredPermissions();
+        Assert.False(state.PermMic);
+        Assert.False(state.PermCamera);
+        Assert.False(state.PermLocation);
+    }
+
+    [Fact]
+    public void ToastBridge_ExtractsVideoCallUrlAndFormatsContent()
+    {
+        var url = ToastBridge.ExtractVideoCallUrl("Meeting starting now: (https://meet.google.com/abc-defg-hij).");
+        Assert.Equal("https://meet.google.com/abc-defg-hij", url);
+
+        var (title, _, attr) = ToastBridge.FormatToastContent("Desktop Mail", "Desktop Mail", "Notifications are working!");
+        Assert.Equal("Notifications Enabled", title);
+        Assert.Equal("Mail", attr);
+    }
+
+    [Fact]
+    public void ContentScriptLoader_IncludesAuthGuard()
+    {
+        var script = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail);
+        Assert.Contains("isAuthFlow()", script);
+        Assert.Contains("accounts.google.com", script);
+        Assert.Contains("theme_changed", script);
+        Assert.Contains("account_detected", script);
+    }
+
+    [Fact]
+    public void UpdateChecker_ComparesVersionsAndParsesSha256()
+    {
+        Assert.Equal("1.0.0-rc3", DesktopAppConfig.GetVersionString());
+        Assert.True(UpdateChecker.IsNewerVersion("1.1.0", "1.0.0"));
+        Assert.True(UpdateChecker.IsNewerVersion("1.0.0", "1.0.0-rc3"));
+        Assert.True(UpdateChecker.IsNewerVersion("1.0.0-rc3", "1.0.0-rc2"));
+        Assert.False(UpdateChecker.IsNewerVersion("1.0.0-rc3", "1.0.0-rc3"));
+        Assert.False(UpdateChecker.IsNewerVersion("1.0.0-rc2", "1.0.0-rc3"));
+        Assert.False(UpdateChecker.IsNewerVersion("0.9.0", "1.0.0-rc3"));
+
+        var sums = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  *desktop-mail-setup.exe\n";
+        Assert.Equal(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            UpdateChecker.ParseSha256ForAsset(sums, "desktop-mail-setup.exe"));
+    }
+}
