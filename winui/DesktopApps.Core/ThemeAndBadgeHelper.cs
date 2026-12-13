@@ -41,29 +41,42 @@ public static partial class ThemeAndBadgeHelper
     }
 
     /// <summary>
-    /// Renders a Telegram-style vivid red pill unread counter badge (#eb4034) on a 32x32 overlay icon.
+    /// Renders a Telegram-style vivid red pill unread counter badge (#eb4034) at exact per-window DPI icon dimensions.
     /// </summary>
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int nIndex);
 
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int nIndex, uint dpi);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(IntPtr hwnd);
+
     private const int SM_CXSMICON = 49;
 
-    public static IntPtr CreateMailUnreadOverlayHIcon(uint count)
+    public static uint GetWindowDpi(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return 0;
+        return GetDpiForWindow(hwnd);
+    }
+
+    public static IntPtr CreateMailUnreadOverlayHIcon(uint count, uint dpi = 0)
     {
         if (count == 0) return IntPtr.Zero;
         var text = FormatUnreadBadgeText(count);
 
-        var iconSize = Math.Clamp(GetSystemMetrics(SM_CXSMICON), 16, 48);
+        var rawSize = dpi > 0 ? GetSystemMetricsForDpi(SM_CXSMICON, dpi) : GetSystemMetrics(SM_CXSMICON);
+        var iconSize = Math.Clamp(rawSize, 16, 48);
         using var bmp = new Bitmap(iconSize, iconSize, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = SmoothingMode.HighQuality;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.None;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
         g.Clear(Color.Transparent);
 
         var scale = iconSize / 16f;
         var padX = 0.5f * scale;
-        var padY = 2.0f * scale;
+        var padY = 1.75f * scale;
         var rect = new RectangleF(padX, padY, iconSize - padX * 2f, iconSize - padY * 2f);
         var radius = Math.Min(rect.Height / 2f, 5.5f * scale);
 
@@ -71,7 +84,7 @@ public static partial class ThemeAndBadgeHelper
         using var path = CreateRoundedRectPath(rect, radius);
         g.FillPath(brush, path);
 
-        var fontSize = (text.Length >= 3 ? 6.2f : text.Length == 2 ? 7.4f : 8.5f) * scale;
+        var fontSize = (text.Length >= 3 ? 6.4f : text.Length == 2 ? 7.8f : 9.0f) * scale;
         using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
         using var white = new SolidBrush(Color.White);
         using var sf = new StringFormat

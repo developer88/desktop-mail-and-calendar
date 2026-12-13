@@ -353,4 +353,27 @@ public class CoreTests
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             UpdateChecker.ParseSha256ForAsset(sums, "desktop-mail-setup.exe"));
     }
+
+    [Fact]
+    public void CreateMailUnreadOverlayHIcon_ScalesWithWindowDpi()
+    {
+        var h144 = ThemeAndBadgeHelper.CreateMailUnreadOverlayHIcon(17, 144);
+        var h192 = ThemeAndBadgeHelper.CreateMailUnreadOverlayHIcon(17, 192);
+        try
+        {
+            Assert.NotEqual(IntPtr.Zero, h144);
+            Assert.NotEqual(IntPtr.Zero, h192);
+            using var icon144 = System.Drawing.Icon.FromHandle(h144);
+            using var icon192 = System.Drawing.Icon.FromHandle(h192);
+            Assert.Equal(24, icon144.Width);
+            Assert.Equal(24, icon144.Height);
+            Assert.Equal(32, icon192.Width);
+            Assert.Equal(32, icon192.Height);
+        }
+        finally
+        {
+            if (h144 != IntPtr.Zero) ThemeAndBadgeHelper.DestroyIcon(h144);
+            if (h192 != IntPtr.Zero) ThemeAndBadgeHelper.DestroyIcon(h192);
+        }
+    }
 }

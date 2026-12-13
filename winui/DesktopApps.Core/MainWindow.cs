@@ -1325,7 +1325,8 @@ public sealed class MainWindow : Window
         var titleSuffix = total > 0 ? $" ({total})" : "";
         Title = $"{_config.Title}{titleSuffix}";
 
-        var newOverlay = total > 0 ? ThemeAndBadgeHelper.CreateMailUnreadOverlayHIcon(total) : IntPtr.Zero;
+        var dpi = ThemeAndBadgeHelper.GetWindowDpi(_hwnd);
+        var newOverlay = total > 0 ? ThemeAndBadgeHelper.CreateMailUnreadOverlayHIcon(total, dpi) : IntPtr.Zero;
         Win32InteropHelper.SetTaskbarOverlayIcon(_hwnd, newOverlay, total > 0 ? $"{total} unread" : null);
         if (_currentOverlayIcon != IntPtr.Zero)
         {
