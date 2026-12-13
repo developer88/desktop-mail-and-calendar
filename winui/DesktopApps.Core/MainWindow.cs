@@ -51,7 +51,7 @@ public sealed class MainWindow : Window
     {
         Orientation = Orientation.Horizontal,
         VerticalAlignment = VerticalAlignment.Center,
-        Spacing = -5,
+        Spacing = -3,
         Margin = new Thickness(2, 0, 6, 0),
     };
     private readonly Button _menuButton;
@@ -85,6 +85,13 @@ public sealed class MainWindow : Window
         _singleInstance = singleInstance;
         _initialArgs = initialArgs;
         _accountsState = AccountsStore.Load(config);
+        if (string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
+        {
+            foreach (var acc in _accountsState.Accounts)
+            {
+                acc.UnreadCount = 0;
+            }
+        }
 
         _backButton = CreateCaptionButton("back", "Back (Alt+Left)", 38);
         _addAccountButton = CreateCaptionButton("plus", "Add Google account", 46);
@@ -807,29 +814,44 @@ public sealed class MainWindow : Window
 
             var avatarContent = new Grid
             {
-                Width = 26,
-                Height = 26,
+                Width = 28,
+                Height = 28,
             };
 
-            if (isActive)
+            var accentRing = new Ellipse
             {
-                avatarContent.Children.Add(new Border
-                {
-                    Width = 26,
-                    Height = 26,
-                    CornerRadius = new CornerRadius(13),
-                    BorderBrush = new SolidColorBrush(FluentStyles.Win11Blue),
-                    BorderThickness = new Thickness(2),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                });
-            }
+                Width = 24,
+                Height = 24,
+                Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
+                StrokeThickness = 1.5,
+                Opacity = isActive ? 1.0 : 0.0,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            avatarContent.Children.Add(accentRing);
 
-            var innerGrid = new Grid();
-            innerGrid.Children.Add(new TextBlock
+            avatarContent.Children.Add(new Ellipse
+            {
+                Width = 21,
+                Height = 21,
+                Fill = new SolidColorBrush(ringSeparator),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            avatarContent.Children.Add(new Ellipse
+            {
+                Width = 19,
+                Height = 19,
+                Fill = new SolidColorBrush(palette[i % palette.Length]),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            avatarContent.Children.Add(new TextBlock
             {
                 Text = initials,
-                FontSize = 9,
+                FontSize = 8.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Colors.White),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -839,72 +861,71 @@ public sealed class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(acc.AvatarUrl) && Uri.TryCreate(acc.AvatarUrl, UriKind.Absolute, out var avatarUri)
                 && (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
             {
-                innerGrid.Children.Add(new Ellipse
+                avatarContent.Children.Add(new Ellipse
                 {
                     Width = 19,
                     Height = 19,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Fill = new ImageBrush
                     {
-                        ImageSource = new BitmapImage(avatarUri),
+                        ImageSource = new BitmapImage(avatarUri)
+                        {
+                            DecodePixelWidth = 48,
+                            DecodePixelHeight = 48,
+                        },
                         Stretch = Stretch.UniformToFill,
                     },
                 });
             }
 
-            avatarContent.Children.Add(new Border
-            {
-                Width = 22,
-                Height = 22,
-                CornerRadius = new CornerRadius(11),
-                Background = new SolidColorBrush(palette[i % palette.Length]),
-                BorderBrush = new SolidColorBrush(ringSeparator),
-                BorderThickness = new Thickness(1.5),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = innerGrid,
-            });
-
             if (hasUnread)
             {
-                var dot = new Border
+                var dot = new Ellipse
                 {
                     Width = 8,
                     Height = 8,
-                    CornerRadius = new CornerRadius(4),
-                    Background = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
-                    BorderBrush = new SolidColorBrush(ringSeparator),
-                    BorderThickness = new Thickness(1.5),
+                    Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
+                    Stroke = new SolidColorBrush(ringSeparator),
+                    StrokeThickness = 1.5,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(0, 2, 2, 0),
                 };
                 Canvas.SetZIndex(dot, 10);
                 avatarContent.Children.Add(dot);
             }
 
-            var lift = new TranslateTransform();
+            var scale = new ScaleTransform { ScaleX = 1.0, ScaleY = 1.0 };
+            avatarContent.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            avatarContent.RenderTransform = scale;
+
             var btn = new Button
             {
                 Content = avatarContent,
-                Width = 26,
-                Height = 26,
+                Width = 28,
+                Height = 28,
                 MinWidth = 0,
                 MinHeight = 0,
                 Padding = new Thickness(0),
                 BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(13),
-                RenderTransform = lift,
+                CornerRadius = new CornerRadius(0),
             };
             FluentStyles.ApplyButtonStateBrushes(btn, Colors.Transparent, Colors.Transparent, Colors.Transparent, Colors.White, Colors.White, Colors.Transparent, Colors.Transparent);
             var baseZ = 20 - i;
             Canvas.SetZIndex(btn, baseZ);
             btn.PointerEntered += (_, _) =>
             {
-                lift.Y = -1.5;
+                scale.ScaleX = 1.07;
+                scale.ScaleY = 1.07;
+                accentRing.Opacity = isActive ? 1.0 : 0.85;
                 Canvas.SetZIndex(btn, 50);
             };
             btn.PointerExited += (_, _) =>
             {
-                lift.Y = 0;
+                scale.ScaleX = 1.0;
+                scale.ScaleY = 1.0;
+                accentRing.Opacity = isActive ? 1.0 : 0.0;
                 Canvas.SetZIndex(btn, baseZ);
             };
             var id = acc.Id;
@@ -1060,6 +1081,17 @@ public sealed class MainWindow : Window
         core.NavigationStarting += (_, args) =>
         {
             var cat = NavigationPolicy.ClassifyUrl(args.Uri, _config.Kind);
+            if (cat == UrlCategory.Auth && !isSubview && _config.Kind == AppKind.Mail)
+            {
+                var authAccount = _accountsState.Accounts.Find(a => a.Id == accountId);
+                if (authAccount is not null && authAccount.UnreadCount != 0)
+                {
+                    authAccount.UnreadCount = 0;
+                    AccountsStore.Save(_config, _accountsState);
+                    RefreshAccountSwitcher();
+                    UpdateUnreadBadge();
+                }
+            }
             if (cat == UrlCategory.Mailto && _config.Kind == AppKind.Mail)
             {
                 var mailto = ProtocolHandler.ParseMailtoUrl(args.Uri);
