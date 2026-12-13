@@ -55,6 +55,7 @@ public static partial class ScreenshotHarness
 
         DesktopAppConfig.DataDirectoryOverride = tempDataRoot;
         DesktopAppConfig.DeterministicVersionOverride = "1.0.0-rc3";
+        DesktopAppConfig.DebugPreviewOverride = false;
         BrandAssets.DeterministicDayOverride = 25;
         SettingsWindow.DeterministicAutostartOverride = false;
 

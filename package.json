@@ -23,6 +23,8 @@
     "build:calendar": "cargo build --target x86_64-pc-windows-msvc --package desktop-calendar --bin desktop-calendar --release",
     "ci": "bash scripts/ci.sh",
     "build:installers": "node scripts/build-installers.js",
+    "dist:winui": "node scripts/build-winui-dist.js",
+    "dist:winui:debug": "node scripts/build-winui-dist.js --debug",
     "release:prepare": "node scripts/prepare-release.js",
     "version:sync": "node scripts/sync-version.js",
     "version": "node scripts/sync-version.js"

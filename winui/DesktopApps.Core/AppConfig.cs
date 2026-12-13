@@ -26,6 +26,28 @@ public sealed record DesktopAppConfig(
 
     public static string? DeterministicVersionOverride { get; set; }
     public static string? DataDirectoryOverride { get; set; }
+    public static bool? DebugPreviewOverride { get; set; }
+
+    public static bool IsDebugPreviewMode =>
+        DebugPreviewOverride ?? (
+#if DEBUG
+            string.IsNullOrWhiteSpace(DataDirectoryOverride)
+#else
+            false
+#endif
+        );
+
+    public static void ConfigureDebugPreviewFromArgs(string[] args)
+    {
+        foreach (var arg in args)
+        {
+            if (string.Equals(arg.Trim(), "--debug-preview", StringComparison.OrdinalIgnoreCase))
+            {
+                DebugPreviewOverride = true;
+                return;
+            }
+        }
+    }
 
     public static string GetVersionString()
     {

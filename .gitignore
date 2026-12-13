@@ -16,6 +16,7 @@ yarn-error.log*
 
 # Tauri & Distribution
 /dist/
+/dist-debug/
 /releases/
 **/src-tauri/target/
 

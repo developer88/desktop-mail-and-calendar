@@ -1,0 +1,476 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execSync, exec } = require('child_process');
+
+function execAsync(cmd) {
+  return new Promise((resolve, reject) => {
+    exec(cmd, { maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (stdout) process.stdout.write(stdout);
+      if (stderr) process.stderr.write(stderr);
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
+
+function toWindowsPath(p) {
+  if (process.platform === 'win32') return p;
+  return execSync(`wslpath -w "${p}"`, { encoding: 'utf8' }).trim();
+}
+
+function getDotnetCommand() {
+  if (process.platform === 'win32') return 'dotnet';
+  try {
+    execSync('which dotnet.exe', { stdio: 'pipe' });
+    return 'dotnet.exe';
+  } catch (_) {
+    return '"/mnt/c/Program Files/dotnet/dotnet.exe"';
+  }
+}
+
+function getMakensisCommand() {
+  const candidates = [
+    'makensis',
+    'makensis.exe',
+    '/mnt/c/Program Files (x86)/NSIS/makensis.exe',
+    '/mnt/c/Program Files/NSIS/makensis.exe',
+    'C:\\Program Files (x86)\\NSIS\\makensis.exe',
+    'C:\\Program Files\\NSIS\\makensis.exe'
+  ];
+  for (const cmd of candidates) {
+    try {
+      execSync(`"${cmd}" -VERSION`, { stdio: 'pipe' });
+      return `"${cmd}"`;
+    } catch (_) {}
+  }
+  return null;
+}
+
+function closeRunningApps() {
+  try {
+    execSync('taskkill.exe /F /IM desktop-mail.exe /IM desktop-calendar.exe /T', { stdio: 'ignore' });
+  } catch (_) {}
+}
+
+function calculateSha256(filePath) {
+  const fileBuffer = fs.readFileSync(filePath);
+  return crypto.createHash('sha256').update(fileBuffer).digest('hex');
+}
+
+function getGitCommit() {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
+async function publishApp(app, configuration, outDir) {
+  const rootDir = path.resolve(__dirname, '..');
+  const csprojPath = path.join(rootDir, app.csprojRelPath);
+  const publishDir = path.join(outDir, app.folderName);
+
+  if (fs.existsSync(publishDir)) {
+    fs.rmSync(publishDir, { recursive: true, force: true });
+  }
+  fs.mkdirSync(publishDir, { recursive: true });
+
+  const dotnet = getDotnetCommand();
+  const winCsproj = toWindowsPath(csprojPath);
+  const winPublishDir = toWindowsPath(publishDir);
+
+  console.log(`[WinUI] Publishing ${app.appName} (${configuration}) -> ${path.relative(rootDir, publishDir)}/`);
+  await execAsync(
+    `${dotnet} publish "${winCsproj}" -p:Platform=x64 -c ${configuration} -r win-x64 --no-self-contained -o "${winPublishDir}"`
+  );
+
+  const exePath = path.join(publishDir, app.binaryName);
+  if (!fs.existsSync(exePath)) {
+    throw new Error(`Published executable not found at ${exePath}`);
+  }
+  return publishDir;
+}
+
+function getProtocolSnippets(config) {
+  if (config.appId === 'DesktopMail') {
+    return {
+      protocolRegistration: `
+  ; Default Programs & URL Protocol Association for mailto:
+  WriteRegStr HKCU "Software\\RegisteredApplications" "${config.appName}" "Software\\DesktopMail\\Capabilities"
+  WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopMail" "Software\\DesktopMail\\Capabilities"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Mail"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities\\URLAssociations" "mailto" "DesktopMail.Url.mailto"
+
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "FriendlyAppName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "AppUserModelId" "com.andrey.desktop-mail"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\SupportedProtocols\\mailto" "" ""
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\shell\\compose\\command" "" '"$INSTDIR\\${config.binaryName}" --compose'
+
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "" '"$INSTDIR\\${config.binaryName}"'
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "Path" '"$INSTDIR"'
+
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "URL Protocol" ""
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "AppUserModelId" "com.andrey.desktop-mail"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Mail"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "AppUserModelId" "com.andrey.desktop-mail"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail" "DLLPath" ""
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\shell\\compose\\command" "" '"$INSTDIR\\${config.binaryName}" --compose'
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\Protocols\\mailto\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail" "DisplayName" "Desktop Mail"
+  WriteRegDWORD HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail" "ShowInSettings" 1
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail" "IconUri" "$INSTDIR\\app.png"
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail" "IconPath" "$INSTDIR\\app.ico"
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail" "IconBackgroundColor" "0"
+`,
+      protocolUnregistration: `
+  DeleteRegValue HKCU "Software\\RegisteredApplications" "${config.appName}"
+  DeleteRegValue HKCU "Software\\RegisteredApplications" "DesktopMail"
+  DeleteRegKey HKCU "Software\\DesktopMail"
+  DeleteRegKey HKCU "Software\\Classes\\Applications\\${config.binaryName}"
+  DeleteRegKey HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}"
+  DeleteRegKey HKCU "Software\\Classes\\DesktopMail.Url.mailto"
+  DeleteRegKey HKCU "Software\\Clients\\Mail\\Desktop Mail"
+  DeleteRegKey HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-mail"
+`
+    };
+  }
+
+  return {
+    protocolRegistration: `
+  WriteRegStr HKCU "Software\\RegisteredApplications" "${config.appName}" "Software\\DesktopCalendar\\Capabilities"
+  WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopCalendar" "Software\\DesktopCalendar\\Capabilities"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\URLAssociations" "webcal" "DesktopCalendar.Url.webcal"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\URLAssociations" "webcals" "DesktopCalendar.Url.webcal"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\FileAssociations" ".ics" "DesktopCalendar.Assoc.ics"
+
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "FriendlyAppName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "AppUserModelId" "com.andrey.desktop-calendar"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\SupportedProtocols\\webcal" "" ""
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\SupportedProtocols\\webcals" "" ""
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "" '"$INSTDIR\\${config.binaryName}"'
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "Path" '"$INSTDIR"'
+
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "URL Protocol" ""
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "AppUserModelId" "com.andrey.desktop-calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "AppUserModelId" "com.andrey.desktop-calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Classes\\.ics\\OpenWithProgids" "DesktopCalendar.Assoc.ics" ""
+
+  WriteRegStr HKCU "Software\\Clients\\Calendar\\Desktop Calendar" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Clients\\Calendar\\Desktop Calendar\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Clients\\Calendar\\Desktop Calendar\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
+
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar" "DisplayName" "Desktop Calendar"
+  WriteRegDWORD HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar" "ShowInSettings" 1
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar" "IconUri" "$INSTDIR\\app.png"
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar" "IconPath" "$INSTDIR\\app.ico"
+  WriteRegStr HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar" "IconBackgroundColor" "0"
+`,
+    protocolUnregistration: `
+  DeleteRegValue HKCU "Software\\RegisteredApplications" "${config.appName}"
+  DeleteRegValue HKCU "Software\\RegisteredApplications" "DesktopCalendar"
+  DeleteRegKey HKCU "Software\\DesktopCalendar"
+  DeleteRegKey HKCU "Software\\Classes\\Applications\\${config.binaryName}"
+  DeleteRegKey HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}"
+  DeleteRegKey HKCU "Software\\Classes\\DesktopCalendar.Url.webcal"
+  DeleteRegKey HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics"
+  DeleteRegValue HKCU "Software\\Classes\\.ics\\OpenWithProgids" "DesktopCalendar.Assoc.ics"
+  DeleteRegKey HKCU "Software\\Clients\\Calendar\\Desktop Calendar"
+  DeleteRegKey HKCU "Software\\Classes\\AppUserModelId\\com.andrey.desktop-calendar"
+`
+  };
+}
+
+async function buildInstaller(config, publishDir, outDir) {
+  const rootDir = path.resolve(__dirname, '..');
+  const makensis = getMakensisCommand();
+  if (!makensis) {
+    throw new Error('makensis not found in PATH or standard Program Files locations');
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const appVersion = pkg.version;
+  const quadVersion = appVersion.split(/[-+]/)[0].split('.').concat(['0', '0', '0']).slice(0, 4).join('.');
+
+  const tempNsiPath = path.join(rootDir, `installer-winui-${config.appId}.nsi`);
+  const outInstallerPath = path.join(outDir, config.installerName);
+  const iconPath = path.join(rootDir, config.iconRelPath);
+  const pngPath = path.join(rootDir, config.pngRelPath);
+  const wizardBmpPath = path.join(rootDir, config.wizardBmp);
+  const disclaimerPath = path.join(rootDir, 'shared', 'installer', 'disclaimer.txt');
+  const { protocolRegistration, protocolUnregistration } = getProtocolSnippets(config);
+
+  const nsiContent = `
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
+
+Unicode True
+ManifestDPIAware true
+
+Name "${config.appName}"
+OutFile "${outInstallerPath.replace(/\\/g, '/')}"
+InstallDir "$LOCALAPPDATA\\Programs\\${config.installDirName}"
+InstallDirRegKey HKCU "Software\\${config.appId}" "Install_Dir"
+RequestExecutionLevel user
+
+VIProductVersion "${quadVersion}"
+VIFileVersion "${quadVersion}"
+VIAddVersionKey "ProductName" "${config.appName}"
+VIAddVersionKey "ProductVersion" "${appVersion}"
+VIAddVersionKey "Comments" "${config.appName} Windows 11 Installer (WinUI 3)"
+VIAddVersionKey "CompanyName" "Andrey Eremin"
+VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Andrey Eremin. MIT License."
+VIAddVersionKey "FileDescription" "${config.appName} Setup"
+VIAddVersionKey "FileVersion" "${quadVersion}"
+VIAddVersionKey "OriginalFilename" "${config.installerName}"
+
+!define MUI_ICON "${iconPath.replace(/\\/g, '/')}"
+!define MUI_UNICON "${iconPath.replace(/\\/g, '/')}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${wizardBmpPath.replace(/\\/g, '/')}"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${wizardBmpPath.replace(/\\/g, '/')}"
+!define MUI_ABORTWARNING
+
+!insertmacro MUI_PAGE_WELCOME
+!define MUI_LICENSEPAGE_TEXT_TOP "Please review the legal disclaimer and license terms before installing ${config.appName}."
+!define MUI_LICENSEPAGE_BUTTON "Agree"
+!insertmacro MUI_PAGE_LICENSE "${disclaimerPath.replace(/\\/g, '/')}"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\\${config.binaryName}"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch ${config.appName}"
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_UNPAGE_FINISH
+
+!insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  InitPluginsDir
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+FunctionEnd
+
+Function un.onInit
+  InitPluginsDir
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+FunctionEnd
+
+Section "Install"
+  DetailPrint "Closing running instances of ${config.appName}..."
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+  Sleep 1000
+
+  SetOverwrite on
+  SetOutPath "$INSTDIR"
+
+  File /r "${publishDir.replace(/\\/g, '/')}/*.*"
+  File "/oname=app.ico" "${iconPath.replace(/\\/g, '/')}"
+  File "/oname=app.png" "${pngPath.replace(/\\/g, '/')}"
+
+  WriteUninstaller "$INSTDIR\\uninstall.exe"
+
+  CreateDirectory "$SMPROGRAMS\\${config.appName}"
+  CreateShortcut "$SMPROGRAMS\\${config.appName}\\${config.appName}.lnk" "$INSTDIR\\${config.binaryName}" "" "$INSTDIR\\app.ico" 0
+  CreateShortcut "$SMPROGRAMS\\${config.appName}\\Uninstall.lnk" "$INSTDIR\\uninstall.exe" "" "$INSTDIR\\uninstall.exe" 0
+  CreateShortcut "$DESKTOP\\${config.appName}.lnk" "$INSTDIR\\${config.binaryName}" "" "$INSTDIR\\app.ico" 0
+
+  WriteRegStr HKCU "Software\\${config.appId}" "Install_Dir" "$INSTDIR"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "DisplayName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "UninstallString" '"$INSTDIR\\uninstall.exe"'
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "DisplayIcon" '"$INSTDIR\\${config.binaryName}",0'
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "DisplayVersion" "${appVersion}"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "Publisher" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "InstallLocation" "$INSTDIR"
+  WriteRegDWORD HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "NoModify" 1
+  WriteRegDWORD HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "NoRepair" 1
+
+  ${protocolRegistration}
+
+  \${GetParameters} \$R0
+  ClearErrors
+  \${GetOptions} \$R0 "/RELAUNCH" \$R1
+  \${IfNot} \${Errors}
+    Exec '"$INSTDIR\\${config.binaryName}"'
+  \${EndIf}
+SectionEnd
+
+Section "Uninstall"
+  DetailPrint "Closing running instances of ${config.appName}..."
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+  Sleep 1000
+
+  Delete "$DESKTOP\\${config.appName}.lnk"
+  Delete "$SMPROGRAMS\\${config.appName}\\${config.appName}.lnk"
+  Delete "$SMPROGRAMS\\${config.appName}\\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\\${config.appName}"
+
+  RMDir /r "$INSTDIR"
+
+  DeleteRegKey HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}"
+  DeleteRegKey HKCU "Software\\${config.appId}"
+
+  ${protocolUnregistration}
+SectionEnd
+`;
+
+  fs.writeFileSync(tempNsiPath, nsiContent);
+  try {
+    console.log(`[NSIS] Compiling WinUI 3 installer -> ${path.basename(outDir)}/${config.installerName}`);
+    await execAsync(`${makensis} "${tempNsiPath}"`);
+  } finally {
+    if (fs.existsSync(tempNsiPath)) {
+      fs.unlinkSync(tempNsiPath);
+    }
+  }
+}
+
+async function main() {
+  const isDebug = process.argv.includes('--debug');
+  const configuration = isDebug ? 'Debug' : 'Release';
+  const rootDir = path.resolve(__dirname, '..');
+  const outDir = path.join(rootDir, isDebug ? 'dist-debug' : 'dist');
+  fs.mkdirSync(outDir, { recursive: true });
+
+  closeRunningApps();
+
+  const apps = [
+    {
+      appId: 'DesktopMail',
+      appName: 'Desktop Mail',
+      installDirName: 'DesktopMail',
+      folderName: 'desktop-mail',
+      binaryName: 'desktop-mail.exe',
+      installerName: 'desktop-mail-setup.exe',
+      csprojRelPath: 'winui/DesktopMail/DesktopMail.csproj',
+      iconRelPath: 'apps/desktop-mail/src-tauri/icons/icon.ico',
+      pngRelPath: 'apps/desktop-mail/src-tauri/icons/512x512.png',
+      wizardBmp: 'shared/installer/wizard_mail.bmp'
+    },
+    {
+      appId: 'DesktopCalendar',
+      appName: 'Desktop Calendar',
+      installDirName: 'DesktopCalendar',
+      folderName: 'desktop-calendar',
+      binaryName: 'desktop-calendar.exe',
+      installerName: 'desktop-calendar-setup.exe',
+      csprojRelPath: 'winui/DesktopCalendar/DesktopCalendar.csproj',
+      iconRelPath: 'apps/desktop-calendar/src-tauri/icons/icon.ico',
+      pngRelPath: 'apps/desktop-calendar/src-tauri/icons/512x512.png',
+      wizardBmp: 'shared/installer/wizard_cal.bmp'
+    }
+  ];
+
+  const publishedDirs = {};
+  for (const app of apps) {
+    publishedDirs[app.appId] = await publishApp(app, configuration, outDir);
+  }
+
+  await Promise.all(apps.map((app) => buildInstaller(app, publishedDirs[app.appId], outDir)));
+
+  const checksums = [];
+  const artifacts = [];
+  for (const app of apps) {
+    const exeRel = `${app.folderName}/${app.binaryName}`;
+    const exePath = path.join(outDir, exeRel);
+    const exeSha = calculateSha256(exePath);
+    const exeStats = fs.statSync(exePath);
+    checksums.push(`${exeSha}  ${exeRel}`);
+    artifacts.push({
+      app: app.folderName,
+      filename: exeRel,
+      sizeBytes: exeStats.size,
+      sha256: exeSha,
+      isInstaller: false,
+      releaseAsset: false
+    });
+
+    const installerPath = path.join(outDir, app.installerName);
+    const sha256 = calculateSha256(installerPath);
+    const stats = fs.statSync(installerPath);
+    checksums.push(`${sha256}  ${app.installerName}`);
+    artifacts.push({
+      app: app.folderName,
+      filename: app.installerName,
+      sizeBytes: stats.size,
+      sha256,
+      isInstaller: true,
+      releaseAsset: !isDebug
+    });
+  }
+
+  fs.writeFileSync(path.join(outDir, 'SHA256SUMS.txt'), checksums.join('\n') + '\n');
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  fs.writeFileSync(
+    path.join(outDir, 'release-manifest.json'),
+    JSON.stringify(
+      {
+        version: isDebug ? `${pkg.version}-debug` : pkg.version,
+        configuration,
+        buildDate: new Date().toISOString(),
+        gitCommit: getGitCommit(),
+        artifacts
+      },
+      null,
+      2
+    ) + '\n'
+  );
+
+  console.log(`[WinUI] Staged apps + installers in ${path.relative(rootDir, outDir)}/`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

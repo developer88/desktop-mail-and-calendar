@@ -26,6 +26,8 @@ public sealed class SettingsWindow : Window
     private readonly Action _onOpenWelcome;
     private readonly Func<(bool PrimaryOk, string? PrimaryErr, bool TasksOk, string? TasksErr)>? _onApplyHotkeys;
     private readonly Action? _onFocusParentApp;
+    private readonly Action<string?>? _onPreviewErrorPage;
+    private readonly Action? _onClearErrorPage;
 
     private readonly bool _isDark;
     private readonly Color _bgSidebar;
@@ -60,7 +62,9 @@ public sealed class SettingsWindow : Window
         Action onAddAccount,
         Action onOpenWelcome,
         Func<(bool PrimaryOk, string? PrimaryErr, bool TasksOk, string? TasksErr)>? onApplyHotkeys = null,
-        Action? onFocusParentApp = null)
+        Action? onFocusParentApp = null,
+        Action<string?>? onPreviewErrorPage = null,
+        Action? onClearErrorPage = null)
     {
         _config = config;
         _state = state;
@@ -68,6 +72,10 @@ public sealed class SettingsWindow : Window
         _onSwitchAccount = onSwitchAccount;
         _onAddAccount = onAddAccount;
         _onOpenWelcome = onOpenWelcome;
+        _onApplyHotkeys = onApplyHotkeys;
+        _onFocusParentApp = onFocusParentApp;
+        _onPreviewErrorPage = onPreviewErrorPage;
+        _onClearErrorPage = onClearErrorPage;
         _onApplyHotkeys = onApplyHotkeys;
         _onFocusParentApp = onFocusParentApp;
 
@@ -446,18 +454,75 @@ public sealed class SettingsWindow : Window
             Margin = new Thickness(0, 3, 0, 0),
         };
 
+        var boxBgNormal = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x27, 0x27, 0x2A) : Color.FromArgb(255, 0xF8, 0xFA, 0xFC));
+        var boxBgHover = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x2F, 0x2F, 0x35) : Color.FromArgb(255, 0xF1, 0xF5, 0xF9));
+        var boxBgFocus = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x1E, 0x29, 0x3B) : Colors.White);
+        var boxBorderNormal = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x3F, 0x3F, 0x46) : Color.FromArgb(255, 0xCB, 0xD5, 0xE1));
+        var boxBorderHover = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x52, 0x52, 0x5B) : Color.FromArgb(255, 0x94, 0xA3, 0xB8));
+        var boxBorderFocus = new SolidColorBrush(FluentStyles.Win11Blue);
+
         var inputBox = new TextBox
         {
             Text = getCurrentShortcut(),
-            Width = 116,
-            Height = 32,
-            FontSize = 12.5,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas, Segoe UI"),
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             TextAlignment = TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(Colors.Transparent),
+            MinHeight = 0,
+            MinWidth = 0,
+            Padding = new Thickness(8, 0, 8, 0),
             IsReadOnly = false,
         };
-        ToolTipService.SetToolTip(inputBox, $"Press a key combination (e.g. {defaultShortcut}) or type and press Enter");
+        inputBox.Resources["TextControlBorderThickness"] = new Thickness(0);
+        inputBox.Resources["TextControlBorderThicknessPointerOver"] = new Thickness(0);
+        inputBox.Resources["TextControlBorderThicknessFocused"] = new Thickness(0);
+        inputBox.Resources["TextControlBackground"] = new SolidColorBrush(Colors.Transparent);
+        inputBox.Resources["TextControlBackgroundPointerOver"] = new SolidColorBrush(Colors.Transparent);
+        inputBox.Resources["TextControlBackgroundFocused"] = new SolidColorBrush(Colors.Transparent);
+
+        var inputPill = new Border
+        {
+            Width = 132,
+            Height = 32,
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Background = boxBgNormal,
+            BorderBrush = boxBorderNormal,
+            Child = inputBox,
+        };
+        inputPill.PointerEntered += (_, _) =>
+        {
+            if (inputBox.FocusState == FocusState.Unfocused)
+            {
+                inputPill.Background = boxBgHover;
+                inputPill.BorderBrush = boxBorderHover;
+            }
+        };
+        inputPill.PointerExited += (_, _) =>
+        {
+            if (inputBox.FocusState == FocusState.Unfocused)
+            {
+                inputPill.Background = boxBgNormal;
+                inputPill.BorderBrush = boxBorderNormal;
+            }
+        };
+        inputBox.GotFocus += (_, _) =>
+        {
+            inputPill.Background = boxBgFocus;
+            inputPill.BorderBrush = boxBorderFocus;
+            inputPill.BorderThickness = new Thickness(1.5);
+        };
+        inputBox.LostFocus += (_, _) =>
+        {
+            inputPill.Background = boxBgNormal;
+            inputPill.BorderBrush = boxBorderNormal;
+            inputPill.BorderThickness = new Thickness(1);
+        };
+        ToolTipService.SetToolTip(inputPill, $"Click and press a key combination (e.g. {defaultShortcut}) or type and press Enter");
 
         var resetBtn = FluentStyles.CreateStandardButton("Reset", _isDark, _fgPrimary);
         resetBtn.Visibility = string.Equals(inputBox.Text.Trim(), defaultShortcut, StringComparison.OrdinalIgnoreCase)
@@ -529,7 +594,7 @@ public sealed class SettingsWindow : Window
         });
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(inputBox);
+        right.Children.Add(inputPill);
         right.Children.Add(resetBtn);
         right.Children.Add(toggle);
 
@@ -866,22 +931,51 @@ public sealed class SettingsWindow : Window
         verGrid.Children.Add(updateBtn);
         page.Children.Add(WrapInCardBorder(verGrid));
 
-        var kofiPath = BrandAssets.EnsureKofiBadgePng(_config);
-        var kofiImg = new Image
+        const string kofiCupXaml = """
+            <Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="20" Height="16">
+                <Canvas Width="24" Height="20">
+                    <Path Fill="#FFFFFFFF" Data="M 2,4 L 17,4 C 17.55,4 18,4.45 18,5 L 18,12 C 18,15.3 15.3,18 12,18 L 8,18 C 4.7,18 2,15.3 2,12 L 2,5 C 2,4.45 2.45,4 3,4 Z" />
+                    <Path Stroke="#FFFFFFFF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 17.5,6.5 L 19.5,6.5 C 21.1,6.5 22.3,7.7 22.3,9.3 C 22.3,10.9 21.1,12.1 19.5,12.1 L 17.5,12.1" />
+                    <Path Fill="#FFFF5E5B" Data="M 10,14.2 C 10,14.2 6.4,11.8 6.4,9.3 C 6.4,8.0 7.4,7.0 8.6,7.0 C 9.3,7.0 9.8,7.4 10,7.9 C 10.2,7.4 10.7,7.0 11.4,7.0 C 12.6,7.0 13.6,8.0 13.6,9.3 C 13.6,11.8 10,14.2 10,14.2 Z" />
+                </Canvas>
+            </Viewbox>
+            """;
+        var kofiContent = new StackPanel
         {
-            Height = 36,
-            Source = new BitmapImage(new Uri(kofiPath)),
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        kofiContent.Children.Add((FrameworkElement)Microsoft.UI.Xaml.Markup.XamlReader.Load(kofiCupXaml));
+        kofiContent.Children.Add(new TextBlock
+        {
+            Text = "Buy me a coffee",
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Colors.White),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
         var kofiBtn = new Button
         {
-            Padding = new Thickness(0),
+            Height = 36,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(14, 0, 16, 0),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(6),
-            Content = kofiImg,
+            CornerRadius = new CornerRadius(18),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = kofiContent,
         };
-        FluentStyles.ApplyButtonStateBrushes(kofiBtn, Colors.Transparent, Colors.Transparent, Colors.Transparent, _fgPrimary, _fgPrimary, Colors.Transparent, Colors.Transparent);
-        kofiBtn.PointerEntered += (_, _) => kofiImg.Opacity = 0.88;
-        kofiBtn.PointerExited += (_, _) => kofiImg.Opacity = 1.0;
+        FluentStyles.ApplyButtonStateBrushes(
+            kofiBtn,
+            bgNormal: Color.FromArgb(255, 0x9A, 0x74, 0xF7),
+            bgHover: Color.FromArgb(255, 0x8B, 0x5C, 0xF6),
+            bgPressed: Color.FromArgb(255, 0x7C, 0x3A, 0xED),
+            fgNormal: Colors.White,
+            fgHover: Colors.White,
+            borderNormal: Colors.Transparent,
+            borderHover: Colors.Transparent);
         kofiBtn.Click += (_, _) => AutostartAndAssociationHelper.OpenExternalUrl("https://ko-fi.com/O5K12AQJGT");
         ToolTipService.SetToolTip(kofiBtn, "Buy Me a Coffee at ko-fi.com");
 
@@ -935,6 +1029,49 @@ public sealed class SettingsWindow : Window
         discStack.Children.Add(reviewLink);
 
         page.Children.Add(WrapInCardBorder(discStack));
+
+        if (DesktopAppConfig.IsDebugPreviewMode)
+        {
+            var debugStack = new StackPanel { Spacing = 6 };
+            debugStack.Children.Add(new TextBlock
+            {
+                Text = "Debug Visual Preview",
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(_fgPrimary),
+            });
+            debugStack.Children.Add(new TextBlock
+            {
+                Text = "Update badge is pinned in the titlebar. Jump to startup or error pages to inspect visuals:",
+                FontSize = 12,
+                Foreground = new SolidColorBrush(_fgSecondary),
+                TextWrapping = TextWrapping.Wrap,
+            });
+
+            var linksRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+            HyperlinkButton MakeDebugLink(string text, Action onClick)
+            {
+                var link = new HyperlinkButton
+                {
+                    Content = text,
+                    Padding = new Thickness(0, 2, 0, 2),
+                    FontSize = 12,
+                    Foreground = new SolidColorBrush(FluentStyles.Win11Blue),
+                };
+                link.Click += (_, _) => onClick();
+                return link;
+            }
+
+            linksRow.Children.Add(MakeDebugLink("Startup / Welcome Page", () => _onOpenWelcome()));
+            linksRow.Children.Add(MakeDebugLink("Offline Error Page", () => _onPreviewErrorPage?.Invoke(null)));
+            linksRow.Children.Add(MakeDebugLink("Timeout Error Page", () =>
+                _onPreviewErrorPage?.Invoke($"Connection timed out while reaching {service} servers (ERR_TIMED_OUT).")));
+            linksRow.Children.Add(MakeDebugLink("Reset to Live View", () => _onClearErrorPage?.Invoke()));
+
+            debugStack.Children.Add(linksRow);
+            page.Children.Add(WrapInCardBorder(debugStack));
+        }
+
         return page;
     }
 

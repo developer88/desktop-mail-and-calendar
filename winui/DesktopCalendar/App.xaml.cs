@@ -17,6 +17,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var cmdArgs = Environment.GetCommandLineArgs();
+        DesktopAppConfig.ConfigureDebugPreviewFromArgs(cmdArgs);
         var config = DesktopAppConfig.ForCalendar();
 
         if (ScreenshotHarness.TryGetOutputDirectory(cmdArgs, out var shotDir))

@@ -1,14 +1,14 @@
 # Desktop Mail & Desktop Calendar (Windows 11)
 
-[![Release](https://img.shields.io/badge/Version-0.9.0-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
-[![Rust](https://img.shields.io/badge/Rust-1.80+-orange.svg)](https://www.rust-lang.org/)
-[![Tauri](https://img.shields.io/badge/Tauri-v2.0-24C8DB.svg)](https://tauri.app/)
+[![Release](https://img.shields.io/badge/Version-1.0.0--rc3-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
+[![.NET](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](https://dotnet.microsoft.com/)
+[![WinUI 3](https://img.shields.io/badge/WinUI-3%20(Windows%20App%20SDK%201.8)-0078D4.svg)](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
 [![Windows 11](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg)](https://www.microsoft.com/windows)
 [![Privacy First](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success.svg)](#-privacy--security-guarantees)
 [![Changelog](https://img.shields.io/badge/Changelog-SemVer-purple.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Native-feeling, standalone Windows 11 desktop applications for **Gmail** and **Google Calendar** powered by **Tauri 2.0** and **Microsoft Edge WebView2**.
+Native-feeling, standalone Windows 11 desktop applications for **Gmail** and **Google Calendar** powered by **WinUI 3 (Windows App SDK 1.8)** and **Microsoft Edge WebView2**.
 
 Engineered to provide a focused, lightweight desktop window for email and calendar management on Windows 11 without running a full web browser or cluttering your daily tabs.
 
@@ -53,8 +53,8 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 
 ## ✨ Features & Windows 11 Integration
 
-* **Independent Lifecycles & Single-Instance One-Window Design:** Separate standalone executables (`desktop-mail.exe` and `desktop-calendar.exe`) enforced via `tauri-plugin-single-instance`. Launching a second instance—or opening `mailto:`, `webcal://`, `webcals://`, or `.ics` files—focuses the existing window and routes in-place instead of spawning duplicate windows. Closing the application window exits the process cleanly.
-* **Windows 11 Fluent Design & Multi-WebView Architecture:** Custom 32px frameless titlebar (`shell.html`) isolated from untouched Google content WebViews, native Windows 11 Mica backdrop (`DwmSetWindowAttribute`), hardware-antialiased rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`) on floating dialogs and menus, and automatic **Windows 11 Personalization Accent Color** synchronization (`DwmGetColorizationColor`).
+* **Independent Lifecycles & Single-Instance One-Window Design:** Separate standalone executables (`desktop-mail.exe` and `desktop-calendar.exe`) enforced via a named Windows mutex & pipe (`SingleInstanceManager`). Launching a second instance—or opening `mailto:`, `webcal://`, `webcals://`, or `.ics` files—focuses the existing window and routes in-place instead of spawning duplicate windows. Closing the application window exits the process cleanly.
+* **Windows 11 Fluent Design & Native WinUI 3 Architecture:** Native WinUI 3 32px frameless titlebar isolated from untouched Google content WebViews, native Windows 11 Mica backdrop (`DwmSetWindowAttribute`), hardware-antialiased rounded corners on floating dialogs and menus, and automatic **Windows 11 Personalization Accent Color** synchronization.
 * **Custom Floating Menu Window:** Modern borderless floating menu (`menu.html`) with crisp `geometricPrecision` SVG icons, **Reload** (`Ctrl+R`), inline **Zoom** pill (`−` `100%` `+`), **Fullscreen** (`F11`), **Settings...**, **About**, and **Exit** (`Alt+F4`).
 * **Contextual Back Button & Zero-Reload Subviews:** Standalone subviews (such as Gmail's *"View entire message"*, Print, or Calendar's `eventedit`) open in an in-window overlay `"subview"` WebView while keeping the main SPA alive underneath—clicking the contextual `← Back` titlebar button (or pressing `Alt+Left`) returns instantaneously with zero reload.
 * **Multi-Account Support:** Add, switch, and remove multiple Google accounts with isolated WebView2 profile directories, Jira-style overlapping titlebar avatar stack, background unread/notification monitoring, and per-account toast attribution.
@@ -91,10 +91,10 @@ The following terms are presented in the setup installers ([`shared/installer/di
 ### Prerequisites
 * **Windows 11** with the **Windows App Runtime** (WinUI 3 framework-dependent deployment assumes the Windows App Runtime 1.8+ is already present on the machine—typically installed via Windows 11/Microsoft Store inbox apps, though it is **not** guaranteed on every minimal/clean Windows 11 image; if missing, install the [Windows App Runtime redistributable](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads))
 * **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11)
-* **.NET 8 SDK** (for building the WinUI 3 apps under `winui/`)
-* **Rust 1.80+** (`rustup default stable`, target `x86_64-pc-windows-msvc`)
+* **.NET 8 SDK** (for building and testing the WinUI 3 apps under `winui/`)
 * **Node.js 18+ & NPM** (run inside WSL per developer guidelines)
 * **NSIS** (`makensis` installed for packaging setup installers)
+* *(Legacy / Optional)* **Rust 1.80+** (`rustup default stable`, target `x86_64-pc-windows-msvc`) — only needed if running the legacy Tauri 2 / `crates/core` CI checks (`npm test` / `scripts/ci.sh`). The WinUI 3 apps under `winui/` are 100% pure C# / .NET 8 and do **not** depend on Rust or Tauri 2.
 
 ### 1. Clone & Install Dependencies
 ```bash
@@ -103,44 +103,33 @@ cd desktop-mail-and-calendar
 npm install
 ```
 
-### 2. Run the Test Suite (Unit, UI & E2E)
-The repository includes Rust unit tests, UI/CSP asset tests, full JSDOM E2E bundle execution tests, and compiled PE binary/installer E2E verification tests:
-```bash
-# Run all Rust unit tests + UI asset tests + E2E tests
-npm test
-
-# Run only UI & Trusted Types CSP tests
-npm run test:ui
-
-# Run only End-to-End (E2E) bundle & binary verification tests
-npm run test:e2e
-
-# Run the full local CI pipeline (format check, Rust tests, UI/E2E tests, MSVC check, release staging)
-npm run ci
-```
-
-### 3. Build Executables & NSIS Installers
-```bash
-# Compile release binaries
-npm run build:mail
-npm run build:calendar
-
-# Package NSIS setup installers and stage release artifacts
-npm run build:installers
-npm run release:prepare
-```
-The compiled portable executables and setup installers are staged in `dist/`:
-* `dist/desktop-mail.exe` & `dist/desktop-mail-setup.exe`
-* `dist/desktop-calendar.exe` & `dist/desktop-calendar-setup.exe`
-* `dist/SHA256SUMS.txt` & `dist/release-manifest.json`
-
-### 4. Build & Test WinUI 3 Apps (Windows 11)
+### 2. Build, Package & Test WinUI 3 Apps (Primary)
 The WinUI 3 solution under `winui/` uses framework-dependent deployment (assuming the **Windows App Runtime** 1.8+ is present on the Windows 11 machine):
 ```powershell
 cd winui
 dotnet build DesktopMail\DesktopMail.csproj -p:Platform=x64 -c Release
 dotnet build DesktopCalendar\DesktopCalendar.csproj -p:Platform=x64 -c Release
 dotnet test DesktopApps.Core.Tests\DesktopApps.Core.Tests.csproj -p:Platform=x64 -c Release
+```
+
+To generate the published WinUI 3 app folders (`dist/desktop-mail/`, `dist/desktop-calendar/`) and NSIS setup installers (`dist/desktop-mail-setup.exe`, `dist/desktop-calendar-setup.exe`, `dist/SHA256SUMS.txt`, `dist/release-manifest.json`) from WSL:
+```bash
+# Release apps + NSIS installers -> dist/
+npm run dist:winui
+
+# Special Debug Preview build (always-on Update badge + About links to Startup & Error pages) -> dist-debug/
+npm run dist:winui:debug
+```
+You can also pass `--debug-preview` to any build (`desktop-mail.exe --debug-preview`) to enable the always-on Update badge and About dialog preview links.
+
+### 3. Legacy Rust / Tauri 2 CI Suite
+The repository still retains the legacy `crates/core` and `apps/*` Tauri 2 workspace alongside its test suite:
+```bash
+# Run all legacy Rust unit tests + UI asset tests + E2E tests
+npm test
+
+# Run the full legacy CI pipeline (format check, Rust tests, UI/E2E tests, MSVC check, release staging)
+npm run ci
 ```
 
 ---

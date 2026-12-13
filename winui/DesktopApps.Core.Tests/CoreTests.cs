@@ -184,6 +184,25 @@ public class CoreTests
         Assert.Contains("accounts.google.com", script);
         Assert.Contains("theme_changed", script);
         Assert.Contains("account_detected", script);
+        Assert.Contains("avatarUrl", script);
+    }
+
+    [Fact]
+    public void DebugPreview_ParsesCliFlagAndRespectsOverride()
+    {
+        var prev = DesktopAppConfig.DebugPreviewOverride;
+        try
+        {
+            DesktopAppConfig.DebugPreviewOverride = false;
+            Assert.False(DesktopAppConfig.IsDebugPreviewMode);
+
+            DesktopAppConfig.ConfigureDebugPreviewFromArgs(["desktop-mail.exe", "--debug-preview"]);
+            Assert.True(DesktopAppConfig.IsDebugPreviewMode);
+        }
+        finally
+        {
+            DesktopAppConfig.DebugPreviewOverride = prev;
+        }
     }
 
     [Fact]

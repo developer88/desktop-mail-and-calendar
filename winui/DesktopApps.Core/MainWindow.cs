@@ -12,6 +12,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Web.WebView2.Core;
 using Windows.System;
 using Windows.UI;
@@ -49,8 +51,8 @@ public sealed class MainWindow : Window
     {
         Orientation = Orientation.Horizontal,
         VerticalAlignment = VerticalAlignment.Center,
-        Spacing = -6,
-        Margin = new Thickness(2, 0, 4, 0),
+        Spacing = -5,
+        Margin = new Thickness(2, 0, 6, 0),
     };
     private readonly Button _menuButton;
     private readonly ColumnDefinition _captionSpacerCol = new() { Width = new GridLength(138) };
@@ -59,6 +61,7 @@ public sealed class MainWindow : Window
     private readonly Dictionary<string, WebView2> _accountWebViews = new();
     private readonly WebView2 _subviewWebView = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _offlineOverlay = new() { Visibility = Visibility.Collapsed };
+    private TextBlock? _offlineDetailText;
 
     private AppWindow? _appWindow;
     private IntPtr _hwnd;
@@ -157,6 +160,10 @@ public sealed class MainWindow : Window
         if (OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
         {
             JumpListHelper.ConfigureJumpList(config);
+        }
+        if (DesktopAppConfig.IsDebugPreviewMode)
+        {
+            SetUpdatePillPreview(true, "9.9.9-debug");
         }
         _ = CheckBackgroundUpdateAsync();
         ProcessDiagnosticDialogFlags(initialArgs);
@@ -334,6 +341,14 @@ public sealed class MainWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
         });
 
+        _offlineDetailText = new TextBlock
+        {
+            Text = $"Unable to connect to {service} servers.",
+            FontSize = 12.5,
+            Foreground = new SolidColorBrush(Color.FromArgb(255, 0x47, 0x55, 0x69)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        };
         var msgBox = new Border
         {
             CornerRadius = new CornerRadius(6),
@@ -342,13 +357,7 @@ public sealed class MainWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(255, 0xFA, 0xFA, 0xFA)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(24, 0, 0, 0)),
             BorderThickness = new Thickness(1),
-            Child = new TextBlock
-            {
-                Text = $"Unable to connect to {service} servers.",
-                FontSize = 12.5,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 0x47, 0x55, 0x69)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            },
+            Child = _offlineDetailText,
         };
         cardStack.Children.Add(msgBox);
 
@@ -779,6 +788,8 @@ public sealed class MainWindow : Window
         }
 
         _avatarStack.Visibility = Visibility.Visible;
+        var isDarkBar = _currentTitleBarFg == Colors.White;
+        var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White;
         Color[] palette =
         [
             Color.FromArgb(255, 0x25, 0x63, 0xEB),
@@ -790,62 +801,116 @@ public sealed class MainWindow : Window
         for (var i = 0; i < _accountsState.Accounts.Count; i++)
         {
             var acc = _accountsState.Accounts[i];
-            var label = acc.GetDisplayLabel(i);
             var initials = acc.GetInitials(i);
             var isActive = acc.Id == _accountsState.ActiveAccountId;
+            var hasUnread = _config.Kind == AppKind.Mail && acc.UnreadCount > 0;
 
-            var avatarContent = new Grid();
+            var avatarContent = new Grid
+            {
+                Width = 26,
+                Height = 26,
+            };
+
+            if (isActive)
+            {
+                avatarContent.Children.Add(new Border
+                {
+                    Width = 26,
+                    Height = 26,
+                    CornerRadius = new CornerRadius(13),
+                    BorderBrush = new SolidColorBrush(FluentStyles.Win11Blue),
+                    BorderThickness = new Thickness(2),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+
+            var innerGrid = new Grid();
+            innerGrid.Children.Add(new TextBlock
+            {
+                Text = initials,
+                FontSize = 9,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Colors.White),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            if (!string.IsNullOrWhiteSpace(acc.AvatarUrl) && Uri.TryCreate(acc.AvatarUrl, UriKind.Absolute, out var avatarUri)
+                && (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
+            {
+                innerGrid.Children.Add(new Ellipse
+                {
+                    Width = 19,
+                    Height = 19,
+                    Fill = new ImageBrush
+                    {
+                        ImageSource = new BitmapImage(avatarUri),
+                        Stretch = Stretch.UniformToFill,
+                    },
+                });
+            }
+
             avatarContent.Children.Add(new Border
             {
                 Width = 22,
                 Height = 22,
                 CornerRadius = new CornerRadius(11),
                 Background = new SolidColorBrush(palette[i % palette.Length]),
-                BorderBrush = new SolidColorBrush(isActive ? Color.FromArgb(255, 0x00, 0x78, 0xD4) : Colors.White),
-                BorderThickness = new Thickness(isActive ? 2 : 1.2),
-                Child = new TextBlock
-                {
-                    Text = initials,
-                    FontSize = 9,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Colors.White),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                BorderBrush = new SolidColorBrush(ringSeparator),
+                BorderThickness = new Thickness(1.5),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = innerGrid,
             });
 
-            if (_config.Kind == AppKind.Mail && acc.UnreadCount > 0)
+            if (hasUnread)
             {
-                avatarContent.Children.Add(new Border
+                var dot = new Border
                 {
-                    Width = 7,
-                    Height = 7,
-                    CornerRadius = new CornerRadius(3.5),
+                    Width = 8,
+                    Height = 8,
+                    CornerRadius = new CornerRadius(4),
                     Background = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
-                    BorderBrush = new SolidColorBrush(Colors.White),
-                    BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(ringSeparator),
+                    BorderThickness = new Thickness(1.5),
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Top,
-                });
+                };
+                Canvas.SetZIndex(dot, 10);
+                avatarContent.Children.Add(dot);
             }
 
+            var lift = new TranslateTransform();
             var btn = new Button
             {
                 Content = avatarContent,
-                Width = 24,
-                Height = 24,
+                Width = 26,
+                Height = 26,
+                MinWidth = 0,
+                MinHeight = 0,
                 Padding = new Thickness(0),
                 BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = new CornerRadius(13),
+                RenderTransform = lift,
             };
             FluentStyles.ApplyButtonStateBrushes(btn, Colors.Transparent, Colors.Transparent, Colors.Transparent, Colors.White, Colors.White, Colors.Transparent, Colors.Transparent);
-            btn.PointerEntered += (_, _) => avatarContent.Opacity = 0.85;
-            btn.PointerExited += (_, _) => avatarContent.Opacity = 1.0;
-            Canvas.SetZIndex(btn, 20 - i);
+            var baseZ = 20 - i;
+            Canvas.SetZIndex(btn, baseZ);
+            btn.PointerEntered += (_, _) =>
+            {
+                lift.Y = -1.5;
+                Canvas.SetZIndex(btn, 50);
+            };
+            btn.PointerExited += (_, _) =>
+            {
+                lift.Y = 0;
+                Canvas.SetZIndex(btn, baseZ);
+            };
             var id = acc.Id;
             btn.Click += (_, _) => SwitchAccount(id);
 
-            var unreadTip = (_config.Kind == AppKind.Mail && acc.UnreadCount > 0) ? $" ({acc.UnreadCount} unread)" : "";
+            var unreadTip = hasUnread ? $" ({acc.UnreadCount} unread)" : "";
             ToolTipService.SetToolTip(btn, $"{acc.DisplayLabel}{unreadTip}");
             _avatarStack.Children.Add(btn);
         }
@@ -953,7 +1018,17 @@ public sealed class MainWindow : Window
             onAddAccount: AddNewAccount,
             onOpenWelcome: () => OpenWelcomeWindow(isRevisit: true),
             onApplyHotkeys: ApplyGlobalHotkeys,
-            onFocusParentApp: () => DispatcherQueue.TryEnqueue(FocusMainWindow));
+            onFocusParentApp: () => DispatcherQueue.TryEnqueue(FocusMainWindow),
+            onPreviewErrorPage: detail => DispatcherQueue.TryEnqueue(() =>
+            {
+                PreviewErrorPage(detail);
+                FocusMainWindow();
+            }),
+            onClearErrorPage: () => DispatcherQueue.TryEnqueue(() =>
+            {
+                SetOfflinePreview(false);
+                FocusMainWindow();
+            }));
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Activate();
     }
@@ -1097,9 +1172,20 @@ public sealed class MainWindow : Window
             else if (type == "account_detected" && account is not null && root.TryGetProperty("payload", out var accPayload))
             {
                 var email = accPayload.TryGetProperty("email", out var ep) ? ep.GetString() : null;
+                var avatarUrl = accPayload.TryGetProperty("avatarUrl", out var ap) ? ap.GetString() : null;
+                var changed = false;
                 if (!string.IsNullOrWhiteSpace(email) && !string.Equals(account.Email, email, StringComparison.OrdinalIgnoreCase))
                 {
                     account.Email = email;
+                    changed = true;
+                }
+                if (!string.IsNullOrWhiteSpace(avatarUrl) && !string.Equals(account.AvatarUrl, avatarUrl, StringComparison.Ordinal))
+                {
+                    account.AvatarUrl = avatarUrl;
+                    changed = true;
+                }
+                if (changed)
+                {
                     AccountsStore.Save(_config, _accountsState);
                     RefreshAccountSwitcher();
                 }
@@ -1202,7 +1288,24 @@ public sealed class MainWindow : Window
 
     public void SetOfflinePreview(bool offline)
     {
+        if (offline && _offlineDetailText is not null)
+        {
+            var service = _config.Kind == AppKind.Calendar ? "Calendar" : "Mail";
+            _offlineDetailText.Text = $"Unable to connect to {service} servers.";
+        }
         _offlineOverlay.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void PreviewErrorPage(string? customDetail = null)
+    {
+        if (_offlineDetailText is not null)
+        {
+            var service = _config.Kind == AppKind.Calendar ? "Calendar" : "Mail";
+            _offlineDetailText.Text = string.IsNullOrWhiteSpace(customDetail)
+                ? $"Unable to connect to {service} servers."
+                : customDetail;
+        }
+        _offlineOverlay.Visibility = Visibility.Visible;
     }
 
     public void SetUpdatePillPreview(bool visible, string version = "1.1.0")
