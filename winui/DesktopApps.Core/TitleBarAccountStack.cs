@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Microsoft.UI;
@@ -247,6 +248,7 @@ public sealed class TitleBarAccountStack : Grid
                 Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
                 StrokeThickness = 1.75,
                 Opacity = isActive ? 1.0 : 0.0,
+                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) },
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -314,12 +316,11 @@ public sealed class TitleBarAccountStack : Grid
             Canvas.SetZIndex(dot, 10);
             avatarContent.Children.Add(dot);
 
-            var hoverLift = new TranslateTransform();
             var btn = new Button
             {
                 Content = avatarContent,
                 Template = cleanBtnTemplate,
-                RenderTransform = hoverLift,
+                TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(150) },
                 Width = boxPx,
                 Height = boxPx,
                 MinWidth = 0,
@@ -338,14 +339,14 @@ public sealed class TitleBarAccountStack : Grid
             btn.PointerEntered += (_, _) =>
             {
                 accentRing.Opacity = 1.0;
-                hoverLift.Y = -1.5;
+                btn.Translation = new Vector3(0f, -1.5f, 0f);
                 Canvas.SetZIndex(btn, 50);
             };
             btn.PointerExited += (_, _) =>
             {
                 var currentlyActive = id == state.ActiveAccountId;
                 accentRing.Opacity = currentlyActive ? 1.0 : 0.0;
-                hoverLift.Y = 0;
+                btn.Translation = Vector3.Zero;
                 Canvas.SetZIndex(btn, baseZ);
             };
             btn.Click += (_, _) => onSwitchAccount(id);

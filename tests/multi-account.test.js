@@ -22,6 +22,7 @@ assert(accountStack.includes('EnsureAvatarCachedAsync'), 'TitleBarAccountStack.c
 assert(accountStack.includes('DefaultEdgeUserAgent'), 'TitleBarAccountStack.cs must send Edge User-Agent when fetching Google avatars');
 assert(accountStack.includes('Stretch.UniformToFill') && accountStack.includes('new Image'), 'TitleBarAccountStack.cs must render avatars via Border+Image');
 assert(!accountStack.includes('new BitmapImage(remoteUri)'), 'TitleBarAccountStack.cs must only render validated cached avatars, never unvalidated remote URIs');
+assert(accountStack.includes('OpacityTransition') && accountStack.includes('TranslationTransition'), 'TitleBarAccountStack.cs must animate hover ring and lift transitions');
 assert(mainWindow.includes('UrlCategory.Auth'), 'MainWindow.cs must clear stale unread count when an account is on an auth/sign-in page');
 
 // 3. Shared CreateIconTextButton enforcement (zero hardcoded misaligned icon+text buttons)
