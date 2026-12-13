@@ -44,7 +44,7 @@ public sealed class MainWindow : Window
         MinWidth = 0,
         MinHeight = 0,
         CornerRadius = new CornerRadius(11),
-        BorderThickness = new Thickness(0),
+        BorderThickness = new Thickness(1),
         Margin = new Thickness(0, 0, 6, 0),
         VerticalAlignment = VerticalAlignment.Center,
     };
@@ -102,6 +102,7 @@ public sealed class MainWindow : Window
 
         Title = config.Title;
         ExtendsContentIntoTitleBar = true;
+        SystemBackdrop = new MicaBackdrop();
 
         _hwnd = WindowNative.GetWindowHandle(this);
         if (OperatingSystem.IsWindows())
@@ -278,6 +279,10 @@ public sealed class MainWindow : Window
             fgHover: Colors.White,
             borderNormal: Colors.Transparent,
             borderHover: Colors.Transparent);
+        var pillElev = FluentStyles.CreateAccentElevationBrush();
+        _updatePill.BorderBrush = pillElev;
+        _updatePill.Resources["ButtonBorderBrush"] = pillElev;
+        _updatePill.Resources["ButtonBorderBrushPointerOver"] = pillElev;
         _updatePill.Click += (_, _) =>
         {
             if (_activeUpdate is null) return;
@@ -411,11 +416,11 @@ public sealed class MainWindow : Window
 
         var card = new Border
         {
-            Width = 390,
+            Width = 396,
             Padding = new Thickness(32, 34, 32, 32),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(Colors.White),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(18, 0, 0, 0)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(20, 0, 0, 0)),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,

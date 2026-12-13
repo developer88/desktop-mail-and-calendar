@@ -92,6 +92,44 @@ public static class FluentStyles
         btn.Resources["ButtonBorderBrushPressed"] = bdH;
     }
 
+    /// <summary>
+    /// Windows 11 ControlElevationBorderBrush: subtle top/bottom bevel for tactile Fluent 2 buttons.
+    /// </summary>
+    public static Brush CreateControlElevationBrush(bool isDark)
+    {
+        var top = isDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(18, 0, 0, 0);
+        var bottom = isDark ? Color.FromArgb(14, 255, 255, 255) : Color.FromArgb(42, 0, 0, 0);
+        return new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = top, Offset = 0.0 },
+                new GradientStop { Color = top, Offset = 0.85 },
+                new GradientStop { Color = bottom, Offset = 1.0 },
+            }
+        };
+    }
+
+    /// <summary>
+    /// Windows 11 AccentControlElevationBorderBrush: crisp inner highlight + bottom bevel on colored accent buttons.
+    /// </summary>
+    public static Brush CreateAccentElevationBrush()
+    {
+        return new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = Color.FromArgb(46, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = Color.FromArgb(20, 0, 0, 0), Offset = 0.85 },
+                new GradientStop { Color = Color.FromArgb(64, 0, 0, 0), Offset = 1.0 },
+            }
+        };
+    }
+
     public static Button CreateStandardButton(string text, bool isDark, Color fgPrimary, double minWidth = 0)
     {
         var btn = new Button
@@ -101,8 +139,8 @@ public static class FluentStyles
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 13,
-            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            CornerRadius = new CornerRadius(4),
+            FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            CornerRadius = new CornerRadius(5),
             BorderThickness = new Thickness(1),
         };
 
@@ -110,27 +148,31 @@ public static class FluentStyles
         {
             ApplyButtonStateBrushes(
                 btn,
-                bgNormal: Color.FromArgb(255, 0x32, 0x32, 0x32),
-                bgHover: Color.FromArgb(255, 0x3D, 0x3D, 0x3D),
-                bgPressed: Color.FromArgb(255, 0x29, 0x29, 0x29),
+                bgNormal: Color.FromArgb(255, 0x34, 0x34, 0x34),
+                bgHover: Color.FromArgb(255, 0x3E, 0x3E, 0x3E),
+                bgPressed: Color.FromArgb(255, 0x2B, 0x2B, 0x2B),
                 fgNormal: fgPrimary,
                 fgHover: Colors.White,
-                borderNormal: Color.FromArgb(42, 255, 255, 255),
-                borderHover: Color.FromArgb(68, 255, 255, 255));
+                borderNormal: Color.FromArgb(24, 255, 255, 255),
+                borderHover: Color.FromArgb(36, 255, 255, 255));
         }
         else
         {
             ApplyButtonStateBrushes(
                 btn,
                 bgNormal: Colors.White,
-                bgHover: Color.FromArgb(255, 0xF3, 0xF4, 0xF6),
-                bgPressed: Color.FromArgb(255, 0xE5, 0xE7, 0xEB),
+                bgHover: Color.FromArgb(255, 0xF9, 0xF9, 0xF9),
+                bgPressed: Color.FromArgb(255, 0xF3, 0xF3, 0xF3),
                 fgNormal: fgPrimary,
-                fgHover: Color.FromArgb(255, 0x0F, 0x17, 0x2A),
-                borderNormal: Color.FromArgb(40, 0, 0, 0),
-                borderHover: Color.FromArgb(65, 0, 0, 0));
+                fgHover: Color.FromArgb(255, 0x1A, 0x1A, 0x1A),
+                borderNormal: Color.FromArgb(18, 0, 0, 0),
+                borderHover: Color.FromArgb(32, 0, 0, 0));
         }
 
+        var elev = CreateControlElevationBrush(isDark);
+        btn.BorderBrush = elev;
+        btn.Resources["ButtonBorderBrush"] = elev;
+        btn.Resources["ButtonBorderBrushPointerOver"] = elev;
         return btn;
     }
 
@@ -142,26 +184,30 @@ public static class FluentStyles
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 13,
-            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            CornerRadius = new CornerRadius(4),
+            FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            CornerRadius = new CornerRadius(5),
             BorderThickness = new Thickness(1),
         };
 
         var red = isDark ? Color.FromArgb(255, 0xF8, 0x71, 0x71) : DangerRed;
         ApplyButtonStateBrushes(
             btn,
-            bgNormal: isDark ? Color.FromArgb(255, 0x32, 0x32, 0x32) : Colors.White,
-            bgHover: isDark ? Color.FromArgb(255, 0x3D, 0x3D, 0x3D) : Color.FromArgb(255, 0xF3, 0xF4, 0xF6),
-            bgPressed: isDark ? Color.FromArgb(255, 0x29, 0x29, 0x29) : Color.FromArgb(255, 0xE5, 0xE7, 0xEB),
+            bgNormal: isDark ? Color.FromArgb(255, 0x34, 0x34, 0x34) : Colors.White,
+            bgHover: isDark ? Color.FromArgb(255, 0x3E, 0x3E, 0x3E) : Color.FromArgb(255, 0xF9, 0xF9, 0xF9),
+            bgPressed: isDark ? Color.FromArgb(255, 0x2B, 0x2B, 0x2B) : Color.FromArgb(255, 0xF3, 0xF3, 0xF3),
             fgNormal: red,
             fgHover: red,
-            borderNormal: isDark ? Color.FromArgb(42, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0),
-            borderHover: isDark ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(65, 0, 0, 0));
+            borderNormal: isDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(18, 0, 0, 0),
+            borderHover: isDark ? Color.FromArgb(36, 255, 255, 255) : Color.FromArgb(32, 0, 0, 0));
 
+        var elev = CreateControlElevationBrush(isDark);
+        btn.BorderBrush = elev;
+        btn.Resources["ButtonBorderBrush"] = elev;
+        btn.Resources["ButtonBorderBrushPointerOver"] = elev;
         return btn;
     }
 
-    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 34, double cornerRadius = 6)
+    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 34, double cornerRadius = 5)
     {
         var btn = new Button
         {
@@ -171,7 +217,7 @@ public static class FluentStyles
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             CornerRadius = new CornerRadius(cornerRadius),
-            BorderThickness = new Thickness(0),
+            BorderThickness = new Thickness(1),
         };
 
         ApplyButtonStateBrushes(
@@ -184,6 +230,10 @@ public static class FluentStyles
             borderNormal: Colors.Transparent,
             borderHover: Colors.Transparent);
 
+        var elev = CreateAccentElevationBrush();
+        btn.BorderBrush = elev;
+        btn.Resources["ButtonBorderBrush"] = elev;
+        btn.Resources["ButtonBorderBrushPointerOver"] = elev;
         return btn;
     }
 

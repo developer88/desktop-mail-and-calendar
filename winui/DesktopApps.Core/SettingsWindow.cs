@@ -91,6 +91,7 @@ public sealed class SettingsWindow : Window
 
         Title = $"{config.Title} — Settings";
         ExtendsContentIntoTitleBar = true;
+        SystemBackdrop = new MicaBackdrop();
 
         var hwnd = WindowNative.GetWindowHandle(this);
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
@@ -114,7 +115,7 @@ public sealed class SettingsWindow : Window
     {
         var root = new Grid
         {
-            Background = new SolidColorBrush(_bgSidebar),
+            Background = new SolidColorBrush(Colors.Transparent),
         };
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -123,7 +124,7 @@ public sealed class SettingsWindow : Window
         {
             Padding = new Thickness(8, 12, 8, 14),
             Spacing = 2,
-            Background = new SolidColorBrush(_bgSidebar),
+            Background = new SolidColorBrush(Colors.Transparent),
         };
 
         var brandRow = new StackPanel
@@ -170,7 +171,8 @@ public sealed class SettingsWindow : Window
         {
             Background = new SolidColorBrush(_bgMain),
             BorderBrush = new SolidColorBrush(_borderSubtle),
-            BorderThickness = new Thickness(1, 0, 0, 0),
+            BorderThickness = new Thickness(1, 1, 0, 0),
+            CornerRadius = new CornerRadius(8, 0, 0, 0),
         };
 
         var mainGrid = new Grid();
