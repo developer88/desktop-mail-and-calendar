@@ -27,7 +27,9 @@ assert(mainWindow.includes('UrlCategory.Auth'), 'MainWindow.cs must clear stale 
 assert(settingsWindow.includes('CreateIconTextButton'), 'SettingsWindow.cs must use shared FluentStyles.CreateIconTextButton for Add account');
 assert(mainWindow.includes('CreateIconTextButton'), 'MainWindow.cs must use shared FluentStyles.CreateIconTextButton for Retry Connection');
 
-// 3. SettingsWindow Accounts tab
+// 3. SettingsWindow Accounts tab (click whole card to switch, no separate Switch button)
 assert(settingsWindow.includes('BuildAccountsPage'), 'SettingsWindow.cs must render Accounts tab');
+assert(!settingsWindow.includes('CreateStandardButton("Switch"'), 'SettingsWindow.cs must not render a Switch button; clicking the account card switches');
+assert(settingsWindow.includes('card.Tapped') && settingsWindow.includes('removeBtn.Tapped'), 'SettingsWindow.cs must switch on card.Tapped and stop propagation on removeBtn.Tapped');
 
 console.log('PASS: WinUI 3 multi-account store, avatar stack, and blink-free refresh verified.');

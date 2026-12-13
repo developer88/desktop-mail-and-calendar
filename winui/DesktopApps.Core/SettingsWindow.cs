@@ -715,21 +715,11 @@ public sealed class SettingsWindow : Window
                 rowGrid.Children.Add(meta);
 
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-                if (!isActive)
-                {
-                    var switchBtn = FluentStyles.CreateStandardButton("Switch", _isDark, _fgPrimary);
-                    var id = acc.Id;
-                    switchBtn.Click += (_, _) =>
-                    {
-                        _onSwitchAccount(id);
-                        PopulateAccountsList();
-                    };
-                    actions.Children.Add(switchBtn);
-                }
                 if (_state.Accounts.Count > 1)
                 {
                     var removeBtn = FluentStyles.CreateDangerOutlineButton("Remove", _isDark);
                     var id = acc.Id;
+                    removeBtn.Tapped += (_, e) => e.Handled = true;
                     removeBtn.Click += (_, _) =>
                     {
                         if (_state.RemoveAccount(id))
@@ -757,8 +747,15 @@ public sealed class SettingsWindow : Window
                 };
                 if (!isActive)
                 {
+                    var id = acc.Id;
+                    ToolTipService.SetToolTip(card, "Click to switch to this account");
                     card.PointerEntered += (_, _) => cardBrush.Color = _borderHover;
                     card.PointerExited += (_, _) => cardBrush.Color = _borderSubtle;
+                    card.Tapped += (_, _) =>
+                    {
+                        _onSwitchAccount(id);
+                        PopulateAccountsList();
+                    };
                 }
                 accountsListPanel.Children.Add(card);
             }
