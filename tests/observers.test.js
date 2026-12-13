@@ -103,6 +103,27 @@ const mailScript = buildInjectedBridgeScript('mail');
     'Must skip gstatic decorative ring and pick the real googleusercontent.com avatar');
 }
 
+// 4b. When only a gstatic ring <img> is present, avatarUrl must stay empty (never pick ring)
+{
+  const posted = [];
+  const dom = new JSDOM(
+    `<!doctype html><html><head><title>Inbox - th@gmail.com</title></head>
+     <body>
+       <a aria-label="Google Account: TH (th@gmail.com)" href="https://accounts.google.com/SignOutOptions?hl=en">
+         <img src="https://www.gstatic.com/identity/boq/profilepicture/ring.png" />
+       </a>
+     </body></html>`,
+    { url: 'https://mail.google.com/mail/u/0/', runScripts: 'outside-only' }
+  );
+  dom.window.chrome = { webview: { postMessage: (msg) => posted.push(JSON.parse(msg)) } };
+  dom.window.eval(mailScript);
+  dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+  dom.window.close();
+  const acc = posted.find((m) => m.type === 'account_detected');
+  assert(acc && acc.payload.email === 'th@gmail.com', 'Must detect email');
+  assert.strictEqual(acc.payload.avatarUrl, '', 'Must not pick gstatic decorative ring when no real avatar exists');
+}
+
 // 5. Verify ThemeAndBadgeHelper title parsing exists
 const themeHelper = readWinuiCore('ThemeAndBadgeHelper.cs');
 assert(themeHelper.includes('ParseUnreadCountFromTitle'), 'ThemeAndBadgeHelper.cs must parse unread count from title');

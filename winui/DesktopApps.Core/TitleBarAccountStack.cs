@@ -131,7 +131,7 @@ public sealed class TitleBarAccountStack : Grid
         }
     }
 
-    private static BitmapImage? TryCreateAvatarBitmap(string cachedPath, string? avatarUrl)
+    private static BitmapImage? TryCreateAvatarBitmap(string cachedPath)
     {
         if (File.Exists(cachedPath))
         {
@@ -141,7 +141,7 @@ public sealed class TitleBarAccountStack : Grid
                 if (!IsOpaqueAvatarImage(bytes))
                 {
                     try { File.Delete(cachedPath); } catch { }
-                    bytes = [];
+                    return null;
                 }
                 if (bytes.Length >= 64)
                 {
@@ -159,15 +159,8 @@ public sealed class TitleBarAccountStack : Grid
             }
             catch
             {
-                // Fall back to remote URL if cached file is unreadable or corrupt
+                // Ignore corrupt/unreadable cache file and fall back to initials
             }
-        }
-
-        if (!string.IsNullOrWhiteSpace(avatarUrl)
-            && Uri.TryCreate(avatarUrl, UriKind.Absolute, out var remoteUri)
-            && (remoteUri.Scheme == Uri.UriSchemeHttps || remoteUri.Scheme == Uri.UriSchemeHttp))
-        {
-            return new BitmapImage(remoteUri);
         }
 
         return null;
@@ -288,7 +281,7 @@ public sealed class TitleBarAccountStack : Grid
             });
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
-            var bmp = TryCreateAvatarBitmap(cachedPath, acc.AvatarUrl);
+            var bmp = TryCreateAvatarBitmap(cachedPath);
             if (bmp is not null)
             {
                 avatarContent.Children.Add(new Border

@@ -90,7 +90,7 @@ public static class ContentScriptLoader
                             const s = (el.currentSrc || el.src || '').toLowerCase();
                             return s.startsWith('https://') && !s.includes('gstatic.com') && !s.includes('ring') && !s.includes('border');
                         })
-                        || btn.querySelector('img');
+                        || null;
                     const rawSrc = img ? (img.currentSrc || img.src || '') : '';
                     const avatarUrl = (typeof rawSrc === 'string' && rawSrc.startsWith('https://')) ? rawSrc : '';
                     if (match && match[1] && (match[1] !== lastAccount || (avatarUrl && avatarUrl !== lastAvatar))) {
