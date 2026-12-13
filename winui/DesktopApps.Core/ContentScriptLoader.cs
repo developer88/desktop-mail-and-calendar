@@ -84,8 +84,13 @@ public static class ContentScriptLoader
                     if (!btn) return;
                     const label = btn.getAttribute('aria-label') || '';
                     const match = label.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
-                    const img = btn.querySelector('img')
-                        || document.querySelector('a[aria-label*="@"] img, button[aria-label*="@"] img, a[href*="SignOutOptions"] img, img.gbii, img[src*="googleusercontent.com/a/"]');
+                    const img = btn.querySelector('img.gbii, img[src*="googleusercontent.com/a/"], img[src*="googleusercontent.com/ogw/"], img[src*="googleusercontent.com/"]')
+                        || document.querySelector('a[aria-label*="@"] img.gbii, a[href*="SignOutOptions"] img.gbii, img[src*="googleusercontent.com/a/"], img[src*="googleusercontent.com/ogw/"]')
+                        || Array.from(btn.querySelectorAll('img')).find(el => {
+                            const s = (el.currentSrc || el.src || '').toLowerCase();
+                            return s.startsWith('https://') && !s.includes('gstatic.com') && !s.includes('ring') && !s.includes('border');
+                        })
+                        || btn.querySelector('img');
                     const rawSrc = img ? (img.currentSrc || img.src || '') : '';
                     const avatarUrl = (typeof rawSrc === 'string' && rawSrc.startsWith('https://')) ? rawSrc : '';
                     if (match && match[1] && (match[1] !== lastAccount || (avatarUrl && avatarUrl !== lastAvatar))) {

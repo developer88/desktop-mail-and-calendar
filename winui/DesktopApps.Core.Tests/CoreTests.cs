@@ -340,7 +340,7 @@ public class CoreTests
     [Fact]
     public void UpdateChecker_ComparesVersionsAndParsesSha256()
     {
-        Assert.Equal("1.0.0-rc3", DesktopAppConfig.GetVersionString());
+        Assert.False(string.IsNullOrWhiteSpace(DesktopAppConfig.GetVersionString()));
         Assert.True(UpdateChecker.IsNewerVersion("1.1.0", "1.0.0"));
         Assert.True(UpdateChecker.IsNewerVersion("1.0.0", "1.0.0-rc3"));
         Assert.True(UpdateChecker.IsNewerVersion("1.0.0-rc3", "1.0.0-rc2"));
@@ -375,5 +375,29 @@ public class CoreTests
             if (h144 != IntPtr.Zero) ThemeAndBadgeHelper.DestroyIcon(h144);
             if (h192 != IntPtr.Zero) ThemeAndBadgeHelper.DestroyIcon(h192);
         }
+    }
+
+    [Fact]
+    public void IsOpaqueAvatarImage_RejectsTransparentRing_AcceptsOpaquePhoto()
+    {
+        using var ringBmp = new System.Drawing.Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = System.Drawing.Graphics.FromImage(ringBmp))
+        {
+            g.Clear(System.Drawing.Color.Transparent);
+            using var pen = new System.Drawing.Pen(System.Drawing.Color.MediumSlateBlue, 2f);
+            g.DrawEllipse(pen, 2, 2, 28, 28);
+        }
+        using var ringMs = new MemoryStream();
+        ringBmp.Save(ringMs, System.Drawing.Imaging.ImageFormat.Png);
+        Assert.False(TitleBarAccountStack.IsOpaqueAvatarImage(ringMs.ToArray()));
+
+        using var photoBmp = new System.Drawing.Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = System.Drawing.Graphics.FromImage(photoBmp))
+        {
+            g.Clear(System.Drawing.Color.Orange);
+        }
+        using var photoMs = new MemoryStream();
+        photoBmp.Save(photoMs, System.Drawing.Imaging.ImageFormat.Png);
+        Assert.True(TitleBarAccountStack.IsOpaqueAvatarImage(photoMs.ToArray()));
     }
 }

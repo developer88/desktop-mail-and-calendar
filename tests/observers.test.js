@@ -78,7 +78,32 @@ const mailScript = buildInjectedBridgeScript('mail');
   assert.strictEqual(acc.payload.avatarUrl, 'https://lh3.googleusercontent.com/a/cal-avatar=s64-c', 'Must detect img.gbii avatarUrl');
 }
 
-// 4. Verify ThemeAndBadgeHelper title parsing exists
+// 4. Test Google One decorative ring <img> before real googleusercontent.com avatar <img> inside account button
+{
+  const posted = [];
+  const dom = new JSDOM(
+    `<!doctype html><html><head><title>Inbox (3) - andrey@gmail.com</title></head>
+     <body>
+       <a aria-label="Google Account: Andrey (andrey@gmail.com)" href="https://accounts.google.com/SignOutOptions?hl=en">
+         <img src="https://www.gstatic.com/identity/boq/profilepicture/ring.png" />
+         <img class="gbii" src="https://lh3.googleusercontent.com/ogw/AF2bZyRealAvatar=s32-c-mo" />
+       </a>
+     </body></html>`,
+    { url: 'https://mail.google.com/mail/u/0/', runScripts: 'outside-only' }
+  );
+  dom.window.chrome = { webview: { postMessage: (msg) => posted.push(JSON.parse(msg)) } };
+  dom.window.eval(mailScript);
+  dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+  dom.window.close();
+  const acc = posted.find((m) => m.type === 'account_detected');
+  assert(acc && acc.payload.email === 'andrey@gmail.com', 'Must detect email on SignOutOptions link');
+  assert.strictEqual(
+    acc.payload.avatarUrl,
+    'https://lh3.googleusercontent.com/ogw/AF2bZyRealAvatar=s32-c-mo',
+    'Must skip gstatic decorative ring and pick the real googleusercontent.com avatar');
+}
+
+// 5. Verify ThemeAndBadgeHelper title parsing exists
 const themeHelper = readWinuiCore('ThemeAndBadgeHelper.cs');
 assert(themeHelper.includes('ParseUnreadCountFromTitle'), 'ThemeAndBadgeHelper.cs must parse unread count from title');
 

@@ -99,10 +99,31 @@ public sealed class TitleBarAccountStack : Grid
         try
         {
             var bytes = await AvatarHttpClient.GetByteArrayAsync(uri);
-            if (bytes.Length < 64) return false;
+            if (bytes.Length < 64 || !IsOpaqueAvatarImage(bytes)) return false;
             var path = GetCachedAvatarPath(config, account.Id);
             await File.WriteAllBytesAsync(path, bytes);
             return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Rejects decorative transparent-center ring overlays (e.g. gstatic Google One ring PNGs)
+    /// so only actual opaque avatar photos are cached and rendered.
+    /// </summary>
+    public static bool IsOpaqueAvatarImage(byte[] bytes)
+    {
+        if (bytes.Length < 64) return false;
+        try
+        {
+            using var ms = new MemoryStream(bytes, writable: false);
+            using var img = System.Drawing.Bitmap.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: false);
+            if (img is not System.Drawing.Bitmap bmp || bmp.Width < 4 || bmp.Height < 4) return false;
+            var center = bmp.GetPixel(bmp.Width / 2, bmp.Height / 2);
+            return center.A >= 128;
         }
         catch
         {
@@ -117,6 +138,11 @@ public sealed class TitleBarAccountStack : Grid
             try
             {
                 var bytes = File.ReadAllBytes(cachedPath);
+                if (!IsOpaqueAvatarImage(bytes))
+                {
+                    try { File.Delete(cachedPath); } catch { }
+                    bytes = [];
+                }
                 if (bytes.Length >= 64)
                 {
                     var ras = new InMemoryRandomAccessStream();
