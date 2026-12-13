@@ -1,0 +1,146 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Runtime.InteropServices;
+
+namespace DesktopApps.Core;
+
+public static partial class ThemeAndBadgeHelper
+{
+    public static uint? ParseUnreadCountFromTitle(string? title)
+    {
+        if (string.IsNullOrEmpty(title)) return null;
+        var start = title.IndexOf('(');
+        if (start < 0) return null;
+        var end = title.IndexOf(')', start);
+        if (end < 0) return null;
+
+        var inner = title[(start + 1)..end].Replace(",", "").Trim();
+        if (inner.EndsWith('+') && uint.TryParse(inner[..^1], out var plusVal))
+        {
+            return plusVal;
+        }
+
+        if (inner.EndsWith("k", StringComparison.OrdinalIgnoreCase)
+            && float.TryParse(inner[..^1], out var kVal)
+            && kVal >= 0)
+        {
+            return (uint)(kVal * 1000f);
+        }
+
+        return uint.TryParse(inner, out var val) ? val : null;
+    }
+
+    public static string FormatUnreadBadgeText(uint count)
+    {
+        if (count == 0) return string.Empty;
+        if (count <= 999) return count.ToString();
+        if (count < 1_000_000) return $"{count / 1000}K";
+        return $"{count / 1_000_000}M";
+    }
+
+    /// <summary>
+    /// Renders a Telegram-style vivid red pill unread counter badge (#eb4034) on a 32x32 overlay icon.
+    /// </summary>
+    public static IntPtr CreateMailUnreadOverlayHIcon(uint count)
+    {
+        if (count == 0) return IntPtr.Zero;
+        var text = FormatUnreadBadgeText(count);
+
+        using var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.Clear(Color.Transparent);
+
+        using var brush = new SolidBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34));
+        using var font = new Font("Segoe UI", text.Length >= 3 ? 11f : 13f, FontStyle.Bold, GraphicsUnit.Pixel);
+
+        var rect = new RectangleF(1, 4, 30, 24);
+        using var path = CreateRoundedRectPath(rect, 11f);
+        g.FillPath(brush, path);
+
+        using var white = new SolidBrush(Color.White);
+        using var sf = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+        };
+        g.DrawString(text, font, white, rect, sf);
+
+        return bmp.GetHicon();
+    }
+
+    /// <summary>
+    /// Renders today's day of the month (1-31) cleanly onto a crisp emerald green (#15803d) calendar card icon.
+    /// Strictly no corner dots or overlay badges.
+    /// </summary>
+    public static IntPtr CreateCalendarDayHIcon(int day)
+    {
+        var clamped = Math.Clamp(day, 1, 31);
+        using var bmp = new Bitmap(64, 64, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.Clear(Color.Transparent);
+
+        // White card body
+        using var cardBrush = new SolidBrush(Color.White);
+        using var cardPath = CreateRoundedRectPath(new RectangleF(6, 10, 52, 48), 10f);
+        g.FillPath(cardBrush, cardPath);
+
+        // Emerald green top header (#15803d)
+        using var headerBrush = new SolidBrush(Color.FromArgb(255, 0x15, 0x80, 0x3D));
+        using var headerPath = CreateRoundedRectPath(new RectangleF(6, 10, 52, 16), 8f);
+        g.FillPath(headerBrush, headerPath);
+        g.FillRectangle(headerBrush, 6, 18, 52, 8);
+
+        // Silver binding rings
+        using var ringBrush = new SolidBrush(Color.FromArgb(255, 0xCB, 0xD5, 0xE1));
+        g.FillEllipse(ringBrush, 16, 4, 7, 11);
+        g.FillEllipse(ringBrush, 41, 4, 7, 11);
+
+        // Day number in emerald green (#15803d) — never Google blue
+        using var textBrush = new SolidBrush(Color.FromArgb(255, 0x15, 0x80, 0x3D));
+        using var font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var sf = new StringFormat
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+        };
+        g.DrawString(clamped.ToString(), font, textBrush, new RectangleF(6, 26, 52, 30), sf);
+
+        return bmp.GetHicon();
+    }
+
+    private static GraphicsPath CreateRoundedRectPath(RectangleF rect, float radius)
+    {
+        var path = new GraphicsPath();
+        var d = radius * 2f;
+        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DestroyIcon(IntPtr hIcon);
+
+    private const uint WM_SETICON = 0x0080;
+    private static readonly IntPtr ICON_SMALL = new(0);
+    private static readonly IntPtr ICON_BIG = new(1);
+
+    public static void SetWindowIcon(IntPtr hwnd, IntPtr hIcon)
+    {
+        if (hwnd == IntPtr.Zero || hIcon == IntPtr.Zero) return;
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, hIcon);
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG, hIcon);
+    }
+}

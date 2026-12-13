@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DesktopApps.Core", "DesktopApps.Core\DesktopApps.Core.csproj", "{8F9F511A-B6DC-4803-8B4F-84B926AD310F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DesktopMail", "DesktopMail\DesktopMail.csproj", "{FAFE1361-8BC7-4BDC-B2B6-0257EF4366D7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DesktopCalendar", "DesktopCalendar\DesktopCalendar.csproj", "{031E9199-E989-44A3-BE33-D8F02EE79414}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DesktopApps.Core.Tests", "DesktopApps.Core.Tests\DesktopApps.Core.Tests.csproj", "{2F4DBDEE-C872-4F55-923C-03B723639291}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F9F511A-B6DC-4803-8B4F-84B926AD310F}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{8F9F511A-B6DC-4803-8B4F-84B926AD310F}.Debug|Any CPU.Build.0 = Debug|x64
+		{8F9F511A-B6DC-4803-8B4F-84B926AD310F}.Release|Any CPU.ActiveCfg = Release|x64
+		{8F9F511A-B6DC-4803-8B4F-84B926AD310F}.Release|Any CPU.Build.0 = Release|x64
+		{FAFE1361-8BC7-4BDC-B2B6-0257EF4366D7}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{FAFE1361-8BC7-4BDC-B2B6-0257EF4366D7}.Debug|Any CPU.Build.0 = Debug|x64
+		{FAFE1361-8BC7-4BDC-B2B6-0257EF4366D7}.Release|Any CPU.ActiveCfg = Release|x64
+		{FAFE1361-8BC7-4BDC-B2B6-0257EF4366D7}.Release|Any CPU.Build.0 = Release|x64
+		{031E9199-E989-44A3-BE33-D8F02EE79414}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{031E9199-E989-44A3-BE33-D8F02EE79414}.Debug|Any CPU.Build.0 = Debug|x64
+		{031E9199-E989-44A3-BE33-D8F02EE79414}.Release|Any CPU.ActiveCfg = Release|x64
+		{031E9199-E989-44A3-BE33-D8F02EE79414}.Release|Any CPU.Build.0 = Release|x64
+		{2F4DBDEE-C872-4F55-923C-03B723639291}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{2F4DBDEE-C872-4F55-923C-03B723639291}.Debug|Any CPU.Build.0 = Debug|x64
+		{2F4DBDEE-C872-4F55-923C-03B723639291}.Release|Any CPU.ActiveCfg = Release|x64
+		{2F4DBDEE-C872-4F55-923C-03B723639291}.Release|Any CPU.Build.0 = Release|x64
+	EndGlobalSection
+EndGlobal

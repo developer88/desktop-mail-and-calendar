@@ -2,6 +2,11 @@
 /target/
 **/*.rs.bk
 
+# .NET / WinUI 3
+winui/**/bin/
+winui/**/obj/
+winui/screenshots/
+
 # Node / NPM
 node_modules/
 npm-debug.log*

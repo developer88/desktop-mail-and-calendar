@@ -1,0 +1,271 @@
+using System;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Windows.UI;
+
+namespace DesktopApps.Core;
+
+public static class FluentStyles
+{
+    public static readonly Color Win11Blue = Color.FromArgb(255, 0x00, 0x78, 0xD4);
+    public static readonly Color Win11BlueHover = Color.FromArgb(255, 0x00, 0x6C, 0xBE);
+    public static readonly Color Win11BluePressed = Color.FromArgb(255, 0x00, 0x5A, 0x9E);
+
+    public static readonly Color DangerRed = Color.FromArgb(255, 0xB3, 0x26, 0x1E);
+
+    /// <summary>
+    /// Creates a real animated WinUI 3 ToggleSwitch styled with crisp #0078D4 Fluent accent states
+    /// (hover highlight, sliding/stretching pill knob animation, press feedback, and keyboard accessibility).
+    /// </summary>
+    public static ToggleSwitch CreateToggleSwitch(bool initialOn, bool isDark, Action<bool> onToggled)
+    {
+        var ts = new ToggleSwitch
+        {
+            IsOn = initialOn,
+            OnContent = null,
+            OffContent = null,
+            MinWidth = 0,
+            Width = 44,
+            Margin = new Thickness(0, -4, -4, -4),
+        };
+
+        var blue = new SolidColorBrush(Win11Blue);
+        var blueHover = new SolidColorBrush(Win11BlueHover);
+        var bluePressed = new SolidColorBrush(Win11BluePressed);
+        var white = new SolidColorBrush(Colors.White);
+
+        ts.Resources["ToggleSwitchFillOn"] = blue;
+        ts.Resources["ToggleSwitchFillOnPointerOver"] = blueHover;
+        ts.Resources["ToggleSwitchFillOnPressed"] = bluePressed;
+        ts.Resources["ToggleSwitchStrokeOn"] = blue;
+        ts.Resources["ToggleSwitchStrokeOnPointerOver"] = blueHover;
+        ts.Resources["ToggleSwitchStrokeOnPressed"] = bluePressed;
+        ts.Resources["ToggleSwitchKnobFillOn"] = white;
+        ts.Resources["ToggleSwitchKnobFillOnPointerOver"] = white;
+        ts.Resources["ToggleSwitchKnobFillOnPressed"] = white;
+
+        var offHover = new SolidColorBrush(isDark ? Color.FromArgb(22, 255, 255, 255) : Color.FromArgb(16, 0, 0, 0));
+        var offPressed = new SolidColorBrush(isDark ? Color.FromArgb(36, 255, 255, 255) : Color.FromArgb(28, 0, 0, 0));
+        ts.Resources["ToggleSwitchFillOffPointerOver"] = offHover;
+        ts.Resources["ToggleSwitchFillOffPressed"] = offPressed;
+
+        ts.Toggled += (_, _) => onToggled(ts.IsOn);
+        return ts;
+    }
+
+    /// <summary>
+    /// Applies complete PointerOver / Pressed / Disabled Fluent visual state brushes to a WinUI 3 Button.
+    /// </summary>
+    public static void ApplyButtonStateBrushes(
+        Button btn,
+        Color bgNormal,
+        Color bgHover,
+        Color bgPressed,
+        Color fgNormal,
+        Color fgHover,
+        Color borderNormal,
+        Color borderHover)
+    {
+        var bgN = new SolidColorBrush(bgNormal);
+        var bgH = new SolidColorBrush(bgHover);
+        var bgP = new SolidColorBrush(bgPressed);
+        var fgN = new SolidColorBrush(fgNormal);
+        var fgH = new SolidColorBrush(fgHover);
+        var bdN = new SolidColorBrush(borderNormal);
+        var bdH = new SolidColorBrush(borderHover);
+
+        btn.Background = bgN;
+        btn.Foreground = fgN;
+        btn.BorderBrush = bdN;
+
+        btn.Resources["ButtonBackground"] = bgN;
+        btn.Resources["ButtonBackgroundPointerOver"] = bgH;
+        btn.Resources["ButtonBackgroundPressed"] = bgP;
+        btn.Resources["ButtonForeground"] = fgN;
+        btn.Resources["ButtonForegroundPointerOver"] = fgH;
+        btn.Resources["ButtonForegroundPressed"] = fgH;
+        btn.Resources["ButtonBorderBrush"] = bdN;
+        btn.Resources["ButtonBorderBrushPointerOver"] = bdH;
+        btn.Resources["ButtonBorderBrushPressed"] = bdH;
+    }
+
+    public static Button CreateStandardButton(string text, bool isDark, Color fgPrimary, double minWidth = 0)
+    {
+        var btn = new Button
+        {
+            Content = text,
+            MinWidth = minWidth,
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+        };
+
+        if (isDark)
+        {
+            ApplyButtonStateBrushes(
+                btn,
+                bgNormal: Color.FromArgb(255, 0x32, 0x32, 0x32),
+                bgHover: Color.FromArgb(255, 0x3D, 0x3D, 0x3D),
+                bgPressed: Color.FromArgb(255, 0x29, 0x29, 0x29),
+                fgNormal: fgPrimary,
+                fgHover: Colors.White,
+                borderNormal: Color.FromArgb(42, 255, 255, 255),
+                borderHover: Color.FromArgb(68, 255, 255, 255));
+        }
+        else
+        {
+            ApplyButtonStateBrushes(
+                btn,
+                bgNormal: Colors.White,
+                bgHover: Color.FromArgb(255, 0xF3, 0xF4, 0xF6),
+                bgPressed: Color.FromArgb(255, 0xE5, 0xE7, 0xEB),
+                fgNormal: fgPrimary,
+                fgHover: Color.FromArgb(255, 0x0F, 0x17, 0x2A),
+                borderNormal: Color.FromArgb(40, 0, 0, 0),
+                borderHover: Color.FromArgb(65, 0, 0, 0));
+        }
+
+        return btn;
+    }
+
+    public static Button CreateDangerOutlineButton(string text, bool isDark)
+    {
+        var btn = new Button
+        {
+            Content = text,
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+        };
+
+        var red = isDark ? Color.FromArgb(255, 0xF8, 0x71, 0x71) : DangerRed;
+        ApplyButtonStateBrushes(
+            btn,
+            bgNormal: isDark ? Color.FromArgb(255, 0x2D, 0x2D, 0x2D) : Colors.White,
+            bgHover: isDark ? Color.FromArgb(40, 0xF8, 0x71, 0x71) : Color.FromArgb(24, 0xB3, 0x26, 0x1E),
+            bgPressed: isDark ? Color.FromArgb(64, 0xF8, 0x71, 0x71) : Color.FromArgb(42, 0xB3, 0x26, 0x1E),
+            fgNormal: red,
+            fgHover: red,
+            borderNormal: Color.FromArgb(130, red.R, red.G, red.B),
+            borderHover: Color.FromArgb(195, red.R, red.G, red.B));
+
+        return btn;
+    }
+
+    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 32, double cornerRadius = 5)
+    {
+        var btn = new Button
+        {
+            Content = content,
+            Height = height,
+            Padding = new Thickness(16, 0, 16, 0),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            CornerRadius = new CornerRadius(cornerRadius),
+            BorderThickness = new Thickness(1),
+        };
+
+        ApplyButtonStateBrushes(
+            btn,
+            bgNormal: accent,
+            bgHover: accentHover,
+            bgPressed: accentPressed,
+            fgNormal: Colors.White,
+            fgHover: Colors.White,
+            borderNormal: Color.FromArgb(30, 0, 0, 0),
+            borderHover: Color.FromArgb(55, 0, 0, 0));
+
+        return btn;
+    }
+
+    public static Style CreateCleanFlyoutPresenterStyle(bool isDark)
+    {
+        var style = new Style(typeof(FlyoutPresenter));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
+        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(10)));
+        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 256.0));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(
+            isDark ? Color.FromArgb(255, 0x20, 0x21, 0x24) : Colors.White)));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(
+            isDark ? Color.FromArgb(32, 255, 255, 255) : Color.FromArgb(26, 0, 0, 0))));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        return style;
+    }
+
+    /// <summary>
+    /// Runs a smooth 140ms Windows 11 entrance fade + vertical slide settle on a UIElement.
+    /// </summary>
+    public static void PlayEntranceTransition(UIElement element, double fromOffsetY = 8)
+    {
+        if (!string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
+        {
+            element.Opacity = 1.0;
+            return; // Disable animations during deterministic screenshot capture
+        }
+
+        var trans = new TranslateTransform { Y = fromOffsetY };
+        element.RenderTransform = trans;
+        element.Opacity = 0.0;
+
+        var sb = new Storyboard();
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        var fade = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(140)),
+            EasingFunction = ease,
+        };
+        Storyboard.SetTarget(fade, element);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+
+        var slide = new DoubleAnimation
+        {
+            From = fromOffsetY,
+            To = 0.0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(160)),
+            EasingFunction = ease,
+        };
+        Storyboard.SetTarget(slide, trans);
+        Storyboard.SetTargetProperty(slide, "Y");
+
+        sb.Children.Add(fade);
+        sb.Children.Add(slide);
+        sb.Begin();
+    }
+
+    /// <summary>
+    /// Smoothly animates a SolidColorBrush from its current color to targetColor over 260ms.
+    /// </summary>
+    public static void AnimateBrushColor(SolidColorBrush brush, Color targetColor)
+    {
+        if (!string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
+        {
+            brush.Color = targetColor;
+            return;
+        }
+
+        var anim = new ColorAnimation
+        {
+            From = brush.Color,
+            To = targetColor,
+            Duration = new Duration(TimeSpan.FromMilliseconds(260)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        var sb = new Storyboard();
+        Storyboard.SetTarget(anim, brush);
+        Storyboard.SetTargetProperty(anim, "Color");
+        sb.Children.Add(anim);
+        sb.Begin();
+    }
+}
