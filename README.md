@@ -1,6 +1,6 @@
 # Desktop Mail & Desktop Calendar (Windows 11)
 
-[![Release](https://img.shields.io/badge/Version-1.0.0--rc3-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
+[![Release](https://img.shields.io/badge/Version-1.0.0--rc5-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](https://dotnet.microsoft.com/)
 [![WinUI 3](https://img.shields.io/badge/WinUI-3%20(Windows%20App%20SDK%201.8)-0078D4.svg)](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
 [![Windows 11](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg)](https://www.microsoft.com/windows)
@@ -31,14 +31,14 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 
 | Desktop Mail Welcome | Desktop Calendar Welcome |
 | :---: | :---: |
-| ![Desktop Mail Welcome](docs/screenshots/desktop-mail-welcome.jpg) | ![Desktop Calendar Welcome](docs/screenshots/desktop-calendar-welcome.jpg) |
+| ![Desktop Mail Welcome](docs/screenshots/desktop-mail-welcome.png) | ![Desktop Calendar Welcome](docs/screenshots/desktop-calendar-welcome.png) |
 
 ### Native Settings & System Integration
-*Integrated settings modal for notifications, automatic startup at Windows login, and one-click deep-link to Windows 11 Default Apps.*
+*Integrated 4-tab WinUI 3 Settings window for notifications, global keyboard shortcuts, multi-account management, privacy permissions, automatic startup at Windows login, and one-click deep-link to Windows 11 Default Apps.*
 
 | Desktop Mail Settings | Desktop Calendar Settings |
 | :---: | :---: |
-| ![Desktop Mail Settings](docs/screenshots/desktop-mail-settings.jpg) | ![Desktop Calendar Settings](docs/screenshots/desktop-calendar-settings.jpg) |
+| ![Desktop Mail Settings](docs/screenshots/desktop-mail-settings.png) | ![Desktop Calendar Settings](docs/screenshots/desktop-calendar-settings.png) |
 
 ---
 
@@ -54,18 +54,19 @@ Engineered to provide a focused, lightweight desktop window for email and calend
 ## ✨ Features & Windows 11 Integration
 
 * **Independent Lifecycles & Single-Instance One-Window Design:** Separate standalone executables (`desktop-mail.exe` and `desktop-calendar.exe`) enforced via a named Windows mutex & pipe (`SingleInstanceManager`). Launching a second instance—or opening `mailto:`, `webcal://`, `webcals://`, or `.ics` files—focuses the existing window and routes in-place instead of spawning duplicate windows. Closing the application window exits the process cleanly.
-* **Windows 11 Fluent Design & Native WinUI 3 Architecture:** Native WinUI 3 32px frameless titlebar isolated from untouched Google content WebViews, native Windows 11 Mica backdrop (`DwmSetWindowAttribute`), hardware-antialiased rounded corners on floating dialogs and menus, and automatic **Windows 11 Personalization Accent Color** synchronization.
-* **Custom Floating Menu Window:** Modern borderless floating menu (`menu.html`) with crisp `geometricPrecision` SVG icons, **Reload** (`Ctrl+R`), inline **Zoom** pill (`−` `100%` `+`), **Fullscreen** (`F11`), **Settings...**, **About**, and **Exit** (`Alt+F4`).
+* **Windows 11 Fluent 2 Design & Native WinUI 3 Architecture:** Native WinUI 3 frameless titlebar isolated from untouched Google content WebViews, neutral Fluent 2 cards and elevation bevels across dialogs (`WelcomeWindow`, `SettingsWindow`) with shared, optically centered button components (`FluentStyles`), adaptive titlebar color sampling with iridescent loading shimmer and water-splash transitions on Mail, and smooth 260ms light/dark titlebar transitions on Calendar.
+* **Native Floating Menu (`Flyout`):** Compact `216px` WinUI 3 menu with crisp vector icons, **Reload** (`Ctrl+R`), inline **Zoom** pill (`−` `100%` `+`), **Fullscreen** (`F11`), **Settings...**, **About**, and **Exit** (`Alt+F4`).
+* **Global Keyboard Shortcuts:** System-wide hotkeys (`Win+Alt+M` to focus Desktop Mail and open compose; `Win+Alt+C` to focus Desktop Calendar and create a new event) configurable via a native keycap shortcut recorder in Settings.
 * **Contextual Back Button & Zero-Reload Subviews:** Standalone subviews (such as Gmail's *"View entire message"*, Print, or Calendar's `eventedit`) open in an in-window overlay `"subview"` WebView while keeping the main SPA alive underneath—clicking the contextual `← Back` titlebar button (or pressing `Alt+Left`) returns instantaneously with zero reload.
-* **Multi-Account Support:** Add, switch, and remove multiple Google accounts with isolated WebView2 profile directories, Jira-style overlapping titlebar avatar stack, background unread/notification monitoring, and per-account toast attribution.
+* **Multi-Account Support:** Add, click-to-switch, and remove multiple Google accounts with isolated WebView2 profile directories, Jira-style overlapping titlebar avatar stack with Composition hover animations and cached profile photos, background unread/notification monitoring, and per-account toast attribution.
 * **Native Notifications & 1-Click Join Video Call:** Bridges Web Notifications / ServiceWorker notifications to native Windows 11 `ToastGeneric` notifications, including automatic Google Meet / video call URL extraction and a **[ Join Video Call ]** toast action button.
 * **Dynamic Taskbar Icons, Badges & Jump Lists:**
-  * **Desktop Mail:** Renders a Telegram-style red unread counter pill badge on the taskbar icon (`1`–`999`, `K`, and `M` formatting), controllable via the **Taskbar Unread Badge** toggle in Settings (enabled by default).
+  * **Desktop Mail:** Renders a Telegram-style red unread counter pill badge on the taskbar icon (`1`–`999`, `K`, and `M` formatting) at native per-monitor DPI, controllable via the **Taskbar Unread Badge** toggle in Settings (enabled by default).
   * **Desktop Calendar:** Dynamically renders the current day of the month (`1`–`31`) in emerald green (`#15803d`) on the window icon and updates across midnight (clean static "31" taskbar icon with zero dots).
   * **Windows 11 Taskbar Jump Lists (`ICustomDestinationList`):** Right-click the taskbar icon for quick actions (**New Message**, **Inbox**, **Starred**, **Sent** for Mail; **New Event**, **Go to Today**, **Day View**, **Week View** for Calendar).
 * **Smart External Link Routing:** Keeps first-party Mail/Calendar navigation and auth flows in-app while routing external links, Google redirectors (`google.com/url?q=...`), `meet.google.com`, `docs/sheets/slides/drive.google.com`, `g.co`, `goo.gl`, `maps`, and cross-service links to your default Windows browser.
 * **Protocol & File Associations:** Supports `mailto:` (Desktop Mail) and `webcal://`, `webcals://`, and `.ics` files (Desktop Calendar), with full Windows Settings &rarr; Default Apps registration (`RegisteredApplications`, `Capabilities`, `FriendlyAppName`).
-* **High-DPI NSIS Setup Installers & 4-Tab Settings Dialog:** Setup installers with High-DPI branding bitmaps (`984×1884`), complete PE `VERSIONINFO` metadata, and a pre-warmed 4-tab Settings dialog (**General**, **Accounts**, **Privacy & permissions**, **About**) built with strict DOM APIs (`createElementNS`) for 100% Google Trusted Types CSP compliance.
+* **High-DPI NSIS Setup Installers & 4-Tab Settings Dialog:** Setup installers with High-DPI branding bitmaps, complete PE `VERSIONINFO` metadata, and a native 4-tab Settings window (**General**, **Accounts**, **Privacy & permissions**, **About**). In-page browser scripts (`BrowserScripts.cs`) use pure DOM APIs (`createElement` / `createElementNS`, zero `innerHTML`) for 100% Google Trusted Types CSP compliance.
 * **Background Auto-Updater with SHA-256 Verification:** Automatically checks GitHub Releases in the background, downloads and verifies the official setup installer against `SHA256SUMS.txt` and PE headers, surfaces the titlebar **Update** pill once ready, and applies the update silently (`/S /RELAUNCH`) on click before relaunching the updated app.
 
 ---
@@ -82,7 +83,7 @@ The following terms are presented in the setup installers ([`shared/installer/di
    * All session credentials and data reside exclusively between your local Microsoft Edge WebView2 runtime and Google's official servers.
 4. **Technical Architecture:**
    * **Standard Windows 11 Edge User-Agent:** Both applications configure the WebView2 runtime with a standard Microsoft Edge on Windows 11 `User-Agent` string (`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`) so Google Workspace services deliver full desktop functionality without flagging the embedded WebView2 suffix.
-   * **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.com`, `myaccount.google.com`, or OAuth sign-in endpoints), the content bundle's `isAuthFlow()` guard disables custom link interception, notification bridging, and DOM observers so sign-in pages operate undisturbed. The frameless window titlebar (`shell.html`) and dialogs (`dialog.html`) run in separate, isolated WebViews, keeping drag, minimize, maximize, close, and first-run controls active without injecting CSS or DOM elements into the sign-in page.
+   * **Protected Authentication Flow:** When navigating Google Accounts (`accounts.google.*`, `myaccount.google.*`, `gds.google.com`, `consent.google.*`, or OAuth sign-in endpoints), `NavigationPolicy.IsAuthFlow()` disables custom link interception, notification bridging, and DOM observers so sign-in pages operate 100% undisturbed. The frameless window titlebar (`MainWindow`), Welcome dialog (`WelcomeWindow`), Settings (`SettingsWindow`), and floating menu run as native WinUI 3 XAML controls completely isolated from the WebView2 content.
 
 ---
 
