@@ -58,7 +58,27 @@ const mailScript = buildInjectedBridgeScript('mail');
   assert.strictEqual(posted.length, 0, 'Must post zero messages on accounts.google.com');
 }
 
-// 3. Verify ThemeAndBadgeHelper title parsing exists
+// 3. Test Calendar/Gmail button[aria-label*="@"] + external img.gbii avatar fallback
+{
+  const posted = [];
+  const dom = new JSDOM(
+    `<!doctype html><html><head><title>Google Calendar</title></head>
+     <body>
+       <button aria-label="Google Account: Andrey (andrey@gmail.com)"></button>
+       <img class="gbii" src="https://lh3.googleusercontent.com/a/cal-avatar=s64-c" />
+     </body></html>`,
+    { url: 'https://calendar.google.com/calendar/u/0/r', runScripts: 'outside-only' }
+  );
+  dom.window.chrome = { webview: { postMessage: (msg) => posted.push(JSON.parse(msg)) } };
+  dom.window.eval(mailScript);
+  dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+  dom.window.close();
+  const acc = posted.find((m) => m.type === 'account_detected');
+  assert(acc && acc.payload.email === 'andrey@gmail.com', 'Must detect button[aria-label*="@"]');
+  assert.strictEqual(acc.payload.avatarUrl, 'https://lh3.googleusercontent.com/a/cal-avatar=s64-c', 'Must detect img.gbii avatarUrl');
+}
+
+// 4. Verify ThemeAndBadgeHelper title parsing exists
 const themeHelper = readWinuiCore('ThemeAndBadgeHelper.cs');
 assert(themeHelper.includes('ParseUnreadCountFromTitle'), 'ThemeAndBadgeHelper.cs must parse unread count from title');
 

@@ -636,15 +636,13 @@ public sealed class SettingsWindow : Window
         Grid.SetColumn(headerText, 0);
         headerRow.Children.Add(headerText);
 
-        var addBtnContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        addBtnContent.Children.Add(BrandAssets.CreateSvgIcon("plus", Colors.White, 13));
-        addBtnContent.Children.Add(new TextBlock { Text = "Add account", FontSize = 13, FontWeight = FontWeights.Medium, Foreground = new SolidColorBrush(Colors.White) });
-
-        var addBtn = FluentStyles.CreateAccentButton(
-            addBtnContent,
+        var addBtn = FluentStyles.CreateIconTextButton(
+            "plus",
+            "Add account",
             FluentStyles.Win11Blue,
             FluentStyles.Win11BlueHover,
             FluentStyles.Win11BluePressed,
+            iconSize: 13,
             height: 32,
             cornerRadius: 5);
         addBtn.VerticalAlignment = VerticalAlignment.Center;

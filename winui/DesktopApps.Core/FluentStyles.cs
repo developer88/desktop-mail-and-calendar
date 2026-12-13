@@ -237,6 +237,44 @@ public static class FluentStyles
         return btn;
     }
 
+    /// <summary>
+    /// Shared icon + text accent button ensuring consistent vertical alignment across all surfaces.
+    /// </summary>
+    public static Button CreateIconTextButton(
+        string iconName,
+        string text,
+        Color accent,
+        Color accentHover,
+        Color accentPressed,
+        double iconSize = 13,
+        double height = 34,
+        double cornerRadius = 5)
+    {
+        var icon = BrandAssets.CreateSvgIcon(iconName, Colors.White, iconSize);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.Margin = new Thickness(0, 1, 0, 0);
+
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Colors.White),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 7,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        row.Children.Add(icon);
+        row.Children.Add(label);
+
+        return CreateAccentButton(row, accent, accentHover, accentPressed, height, cornerRadius);
+    }
+
     public static Style CreateCleanFlyoutPresenterStyle(bool isDark)
     {
         var style = new Style(typeof(FlyoutPresenter));

@@ -20,7 +20,14 @@ namespace DesktopApps.Core;
 /// </summary>
 public sealed class TitleBarAccountStack : Grid
 {
-    private static readonly HttpClient AvatarHttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient AvatarHttpClient = CreateAvatarHttpClient();
+
+    private static HttpClient CreateAvatarHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(DesktopAppConfig.DefaultEdgeUserAgent);
+        return client;
+    }
 
     private static readonly Color[] AvatarPalette =
     [
@@ -209,9 +216,11 @@ public sealed class TitleBarAccountStack : Grid
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
             Uri? imgUri = null;
+            var isLocalCache = false;
             if (File.Exists(cachedPath))
             {
                 imgUri = new Uri(cachedPath);
+                isLocalCache = true;
             }
             else if (!string.IsNullOrWhiteSpace(acc.AvatarUrl)
                 && Uri.TryCreate(acc.AvatarUrl, UriKind.Absolute, out var remoteUri)
@@ -222,19 +231,22 @@ public sealed class TitleBarAccountStack : Grid
 
             if (imgUri is not null)
             {
-                avatarContent.Children.Add(new Ellipse
+                var bmp = new BitmapImage(imgUri);
+                if (isLocalCache)
+                {
+                    bmp.DecodePixelWidth = 48;
+                    bmp.DecodePixelHeight = 48;
+                }
+                avatarContent.Children.Add(new Border
                 {
                     Width = 18,
                     Height = 18,
+                    CornerRadius = new CornerRadius(9),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Fill = new ImageBrush
+                    Child = new Image
                     {
-                        ImageSource = new BitmapImage(imgUri)
-                        {
-                            DecodePixelWidth = 48,
-                            DecodePixelHeight = 48,
-                        },
+                        Source = bmp,
                         Stretch = Stretch.UniformToFill,
                     },
                 });

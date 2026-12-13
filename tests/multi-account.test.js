@@ -19,7 +19,13 @@ assert(mainWindow.includes('new()') && mainWindow.includes('TitleBarAccountStack
 assert(accountStack.includes('ComputeStateSignature'), 'TitleBarAccountStack.cs must cache state signature to prevent settings toggle blink');
 assert(accountStack.includes('ComputeStructureSignature'), 'TitleBarAccountStack.cs must update active/unread in-place without blinking');
 assert(accountStack.includes('EnsureAvatarCachedAsync'), 'TitleBarAccountStack.cs must cache avatar images locally');
+assert(accountStack.includes('DefaultEdgeUserAgent'), 'TitleBarAccountStack.cs must send Edge User-Agent when fetching Google avatars');
+assert(accountStack.includes('Stretch.UniformToFill') && accountStack.includes('new Image'), 'TitleBarAccountStack.cs must render avatars via Border+Image');
 assert(mainWindow.includes('UrlCategory.Auth'), 'MainWindow.cs must clear stale unread count when an account is on an auth/sign-in page');
+
+// 3. Shared CreateIconTextButton enforcement (zero hardcoded misaligned icon+text buttons)
+assert(settingsWindow.includes('CreateIconTextButton'), 'SettingsWindow.cs must use shared FluentStyles.CreateIconTextButton for Add account');
+assert(mainWindow.includes('CreateIconTextButton'), 'MainWindow.cs must use shared FluentStyles.CreateIconTextButton for Retry Connection');
 
 // 3. SettingsWindow Accounts tab
 assert(settingsWindow.includes('BuildAccountsPage'), 'SettingsWindow.cs must render Accounts tab');

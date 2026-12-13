@@ -121,6 +121,24 @@ public sealed class MainWindow : Window
         ConfigureIcons();
         ConfigureMenu();
         RefreshAccountSwitcher();
+        if (string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
+        {
+            foreach (var acc in _accountsState.Accounts)
+            {
+                if (!string.IsNullOrWhiteSpace(acc.AvatarUrl)
+                    && !File.Exists(TitleBarAccountStack.GetCachedAvatarPath(_config, acc.Id)))
+                {
+                    var captured = acc;
+                    _ = Task.Run(async () =>
+                    {
+                        if (await TitleBarAccountStack.EnsureAvatarCachedAsync(_config, captured))
+                        {
+                            DispatcherQueue.TryEnqueue(() => RefreshAccountSwitcher(forceRebuild: true));
+                        }
+                    });
+                }
+            }
+        }
         InstallWindowSubclassAndHotkeys();
         StartMidnightIconTimer();
         RegisterKeyboardAccelerators();
@@ -379,19 +397,9 @@ public sealed class MainWindow : Window
         };
         cardStack.Children.Add(msgBox);
 
-        var retryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        retryRow.Children.Add(BrandAssets.CreateSvgIcon("reload", Colors.White, 13));
-        retryRow.Children.Add(new TextBlock
-        {
-            Text = "Retry Connection",
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Colors.White),
-        });
-
         var accentHover = isCalendar ? Color.FromArgb(255, 0x15, 0x80, 0x3D) : Color.FromArgb(255, 0xC2, 0x41, 0x0C);
         var accentPressed = isCalendar ? Color.FromArgb(255, 0x14, 0x53, 0x2D) : Color.FromArgb(255, 0x9A, 0x34, 0x12);
-        var retryBtn = FluentStyles.CreateAccentButton(retryRow, accent, accentHover, accentPressed, height: 36, cornerRadius: 6);
+        var retryBtn = FluentStyles.CreateIconTextButton("reload", "Retry Connection", accent, accentHover, accentPressed, iconSize: 13, height: 36, cornerRadius: 6);
         retryBtn.HorizontalAlignment = HorizontalAlignment.Center;
         retryBtn.Click += (_, _) =>
         {
@@ -458,6 +466,13 @@ public sealed class MainWindow : Window
         if (scale <= 0) scale = 1.0;
         var rightInsetDip = _appWindow.TitleBar.RightInset / scale;
         _captionSpacerCol.Width = new GridLength(rightInsetDip > 40 ? rightInsetDip : 138);
+
+        var titleHeightDip = _appWindow.TitleBar.Height / scale;
+        if (titleHeightDip >= 28 && titleHeightDip <= 44 && _rootGrid.RowDefinitions.Count > 0)
+        {
+            _rootGrid.RowDefinitions[0].Height = new GridLength(titleHeightDip);
+            _titleBarGrid.Height = titleHeightDip;
+        }
     }
 
     private void ConfigureIcons()

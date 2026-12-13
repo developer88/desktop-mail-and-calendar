@@ -43,24 +43,36 @@ public static partial class ThemeAndBadgeHelper
     /// <summary>
     /// Renders a Telegram-style vivid red pill unread counter badge (#eb4034) on a 32x32 overlay icon.
     /// </summary>
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int nIndex);
+
+    private const int SM_CXSMICON = 49;
+
     public static IntPtr CreateMailUnreadOverlayHIcon(uint count)
     {
         if (count == 0) return IntPtr.Zero;
         var text = FormatUnreadBadgeText(count);
 
-        using var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var iconSize = Math.Clamp(GetSystemMetrics(SM_CXSMICON), 16, 48);
+        using var bmp = new Bitmap(iconSize, iconSize, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.SmoothingMode = SmoothingMode.HighQuality;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.Clear(Color.Transparent);
 
-        using var brush = new SolidBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34));
-        using var font = new Font("Segoe UI", text.Length >= 3 ? 11f : 13f, FontStyle.Bold, GraphicsUnit.Pixel);
+        var scale = iconSize / 16f;
+        var padX = 0.5f * scale;
+        var padY = 2.0f * scale;
+        var rect = new RectangleF(padX, padY, iconSize - padX * 2f, iconSize - padY * 2f);
+        var radius = Math.Min(rect.Height / 2f, 5.5f * scale);
 
-        var rect = new RectangleF(1, 4, 30, 24);
-        using var path = CreateRoundedRectPath(rect, 11f);
+        using var brush = new SolidBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34));
+        using var path = CreateRoundedRectPath(rect, radius);
         g.FillPath(brush, path);
 
+        var fontSize = (text.Length >= 3 ? 6.2f : text.Length == 2 ? 7.4f : 8.5f) * scale;
+        using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
         using var white = new SolidBrush(Color.White);
         using var sf = new StringFormat
         {
