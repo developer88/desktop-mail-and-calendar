@@ -220,15 +220,15 @@ public class CoreTests
             ],
         };
 
-        var sigBefore = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+        var sigBefore = TitleBarAccountStack.ComputeStateSignature(state, AppKind.Mail, isDarkBar: false);
         state.NotificationsEnabled = false;
         state.ShowUnreadBadge = false;
-        var sigAfter = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+        var sigAfter = TitleBarAccountStack.ComputeStateSignature(state, AppKind.Mail, isDarkBar: false);
 
         Assert.Equal(sigBefore, sigAfter);
 
         state.ActiveAccountId = "acc-2";
-        var sigSwitched = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+        var sigSwitched = TitleBarAccountStack.ComputeStateSignature(state, AppKind.Mail, isDarkBar: false);
         Assert.NotEqual(sigBefore, sigSwitched);
     }
 
@@ -316,11 +316,11 @@ public class CoreTests
                 new AccountInfo { Id = "acc-2", Email = "b@example.com", UnreadCount = 0 },
             ],
         };
-        var s1 = MainWindow.ComputeAvatarStructureSignature(state, isDarkBar: false);
+        var s1 = TitleBarAccountStack.ComputeStructureSignature(state, isDarkBar: false);
         state.ActiveAccountId = "acc-2";
         state.Accounts[0].UnreadCount = 0;
         state.Accounts[1].UnreadCount = 9;
-        var s2 = MainWindow.ComputeAvatarStructureSignature(state, isDarkBar: false);
+        var s2 = TitleBarAccountStack.ComputeStructureSignature(state, isDarkBar: false);
         Assert.Equal(s1, s2);
     }
 

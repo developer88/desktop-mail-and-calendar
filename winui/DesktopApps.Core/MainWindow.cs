@@ -49,13 +49,7 @@ public sealed class MainWindow : Window
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly Button _addAccountButton;
-    private readonly StackPanel _avatarStack = new()
-    {
-        Orientation = Orientation.Horizontal,
-        VerticalAlignment = VerticalAlignment.Center,
-        Spacing = -6,
-        Margin = new Thickness(4, 0, 8, 0),
-    };
+    private readonly TitleBarAccountStack _avatarStack = new();
     private readonly Button _menuButton;
     private readonly ColumnDefinition _captionSpacerCol = new() { Width = new GridLength(138) };
 
@@ -77,12 +71,10 @@ public sealed class MainWindow : Window
     private Flyout? _menuFlyout;
     private Button? _zoomResetButton;
     private UpdateCheckResult? _activeUpdate;
+    private readonly SolidColorBrush _titleBarBgBrush = new(Colors.White);
     private Win32InteropHelper.SubclassProc? _subclassProc;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
-    private string? _lastAvatarStackSignature;
-    private string? _lastAvatarStructureSignature;
-    private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _avatarItemRefs = new();
 
     public MainWindow(DesktopAppConfig config, SingleInstanceManager singleInstance, string[] initialArgs)
     {
@@ -122,9 +114,10 @@ public sealed class MainWindow : Window
         _appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
         BuildLayout();
+        var initialDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
         ApplyTitleBarColors(config.Kind == AppKind.Calendar
-            ? Color.FromArgb(255, 0xF8, 0xFA, 0xFD)
-            : Colors.White);
+            ? (initialDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Color.FromArgb(255, 0xF8, 0xFA, 0xFD))
+            : (initialDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Colors.White));
         ConfigureIcons();
         ConfigureMenu();
         RefreshAccountSwitcher();
@@ -313,6 +306,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(_menuButton, 5);
         _titleBarGrid.Children.Add(_menuButton);
 
+        _titleBarGrid.Background = _titleBarBgBrush;
         Grid.SetRow(_titleBarGrid, 0);
         _rootGrid.Children.Add(_titleBarGrid);
 
@@ -803,212 +797,14 @@ public sealed class MainWindow : Window
         return btn;
     }
 
-    public static string ComputeAccountSwitcherSignature(AccountsState state, AppKind kind, bool isDarkBar)
+    private void RefreshAccountSwitcher(bool forceRebuild = false)
     {
-        if (state.Accounts.Count <= 1)
-        {
-            return "collapsed";
-        }
-        var parts = new List<string>(state.Accounts.Count + 2)
-        {
-            isDarkBar ? "dark" : "light",
-            state.ActiveAccountId
-        };
-        for (var i = 0; i < state.Accounts.Count; i++)
-        {
-            var a = state.Accounts[i];
-            var hasUnread = kind == AppKind.Mail && a.UnreadCount > 0;
-            var unreadTip = hasUnread ? a.UnreadCount.ToString() : "0";
-            parts.Add($"{a.Id}|{a.Email}|{a.Name}|{a.AvatarUrl}|{unreadTip}");
-        }
-        return string.Join(";", parts);
-    }
-
-    public static string ComputeAvatarStructureSignature(AccountsState state, bool isDarkBar)
-    {
-        if (state.Accounts.Count <= 1) return "collapsed";
-        var parts = new List<string>(state.Accounts.Count + 1) { isDarkBar ? "dark" : "light" };
-        for (var i = 0; i < state.Accounts.Count; i++)
-        {
-            var a = state.Accounts[i];
-            parts.Add($"{a.Id}|{a.Email}|{a.Name}|{a.AvatarUrl}");
-        }
-        return string.Join(";", parts);
-    }
-
-    private void RefreshAccountSwitcher()
-    {
-        var isDarkBar = _currentTitleBarFg == Colors.White;
-        var sig = ComputeAccountSwitcherSignature(_accountsState, _config.Kind, isDarkBar);
-        if (string.Equals(_lastAvatarStackSignature, sig, StringComparison.Ordinal))
-        {
-            return;
-        }
-        _lastAvatarStackSignature = sig;
-
-        var structSig = ComputeAvatarStructureSignature(_accountsState, isDarkBar);
-        if (string.Equals(_lastAvatarStructureSignature, structSig, StringComparison.Ordinal)
-            && _accountsState.Accounts.Count > 1
-            && _avatarItemRefs.Count == _accountsState.Accounts.Count)
-        {
-            for (var i = 0; i < _accountsState.Accounts.Count; i++)
-            {
-                var acc = _accountsState.Accounts[i];
-                if (_avatarItemRefs.TryGetValue(acc.Id, out var refs))
-                {
-                    var isActive = acc.Id == _accountsState.ActiveAccountId;
-                    var hasUnread = _config.Kind == AppKind.Mail && acc.UnreadCount > 0;
-                    refs.AccentRing.Opacity = isActive ? 1.0 : 0.0;
-                    refs.UnreadDot.Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed;
-                    var unreadTip = hasUnread ? $" ({acc.UnreadCount} unread)" : "";
-                    ToolTipService.SetToolTip(refs.Btn, $"{acc.DisplayLabel}{unreadTip}");
-                }
-            }
-            return;
-        }
-        _lastAvatarStructureSignature = structSig;
-        _avatarItemRefs.Clear();
-
-        _avatarStack.Children.Clear();
-        if (_accountsState.Accounts.Count <= 1)
-        {
-            _avatarStack.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        _avatarStack.Visibility = Visibility.Visible;
-        var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White;
-        Color[] palette =
-        [
-            Color.FromArgb(255, 0x25, 0x63, 0xEB),
-            Color.FromArgb(255, 0x0D, 0x94, 0x88),
-            Color.FromArgb(255, 0xEA, 0x58, 0x0C),
-            Color.FromArgb(255, 0x7C, 0x3A, 0xED),
-        ];
-
-        for (var i = 0; i < _accountsState.Accounts.Count; i++)
-        {
-            var acc = _accountsState.Accounts[i];
-            var initials = acc.GetInitials(i);
-            var isActive = acc.Id == _accountsState.ActiveAccountId;
-            var hasUnread = _config.Kind == AppKind.Mail && acc.UnreadCount > 0;
-
-            var avatarContent = new Grid
-            {
-                Width = 26,
-                Height = 26,
-            };
-
-            var accentRing = new Ellipse
-            {
-                Width = 24,
-                Height = 24,
-                Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
-                StrokeThickness = 2,
-                Opacity = isActive ? 1.0 : 0.0,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            avatarContent.Children.Add(accentRing);
-
-            avatarContent.Children.Add(new Ellipse
-            {
-                Width = 20,
-                Height = 20,
-                Fill = new SolidColorBrush(ringSeparator),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-
-            avatarContent.Children.Add(new Ellipse
-            {
-                Width = 18,
-                Height = 18,
-                Fill = new SolidColorBrush(palette[i % palette.Length]),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-
-            avatarContent.Children.Add(new TextBlock
-            {
-                Text = initials,
-                FontSize = 8.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Colors.White),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-
-            if (!string.IsNullOrWhiteSpace(acc.AvatarUrl) && Uri.TryCreate(acc.AvatarUrl, UriKind.Absolute, out var avatarUri)
-                && (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
-            {
-                avatarContent.Children.Add(new Ellipse
-                {
-                    Width = 18,
-                    Height = 18,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Fill = new ImageBrush
-                    {
-                        ImageSource = new BitmapImage(avatarUri)
-                        {
-                            DecodePixelWidth = 48,
-                            DecodePixelHeight = 48,
-                        },
-                        Stretch = Stretch.UniformToFill,
-                    },
-                });
-            }
-
-            var dot = new Ellipse
-            {
-                Width = 7,
-                Height = 7,
-                Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
-                Stroke = new SolidColorBrush(ringSeparator),
-                StrokeThickness = 1.5,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 1, 0),
-                Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed,
-            };
-            Canvas.SetZIndex(dot, 10);
-            avatarContent.Children.Add(dot);
-
-            var btn = new Button
-            {
-                Content = avatarContent,
-                Width = 26,
-                Height = 26,
-                MinWidth = 0,
-                MinHeight = 0,
-                Padding = new Thickness(0),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(0),
-            };
-            FluentStyles.ApplyButtonStateBrushes(btn, Colors.Transparent, Colors.Transparent, Colors.Transparent, Colors.White, Colors.White, Colors.Transparent, Colors.Transparent);
-            var baseZ = 20 - i;
-            Canvas.SetZIndex(btn, baseZ);
-            var id = acc.Id;
-            btn.PointerEntered += (_, _) =>
-            {
-                var currentlyActive = id == _accountsState.ActiveAccountId;
-                accentRing.Opacity = currentlyActive ? 1.0 : 0.75;
-                Canvas.SetZIndex(btn, 50);
-            };
-            btn.PointerExited += (_, _) =>
-            {
-                var currentlyActive = id == _accountsState.ActiveAccountId;
-                accentRing.Opacity = currentlyActive ? 1.0 : 0.0;
-                Canvas.SetZIndex(btn, baseZ);
-            };
-            btn.Click += (_, _) => SwitchAccount(id);
-
-            var unreadTip = hasUnread ? $" ({acc.UnreadCount} unread)" : "";
-            ToolTipService.SetToolTip(btn, $"{acc.DisplayLabel}{unreadTip}");
-            _avatarItemRefs[id] = (accentRing, dot, btn);
-            _avatarStack.Children.Add(btn);
-        }
+        _avatarStack.Refresh(
+            _config,
+            _accountsState,
+            _currentTitleBarFg == Colors.White,
+            SwitchAccount,
+            forceRebuild);
     }
 
     private void SetZoom(double factor)
@@ -1274,12 +1070,16 @@ public sealed class MainWindow : Window
                     UpdateUnreadBadge();
                 }
             }
-            else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
+            else if (type == "theme_changed" && _config.Kind == AppKind.Calendar && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
             {
                 var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
                 if (TryParseCssRgb(bgStr, out var bgColor))
                 {
-                    ApplyTitleBarColors(bgColor);
+                    var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
+                    var fixedCalBg = lum < 0.55
+                        ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F)
+                        : Color.FromArgb(255, 0xF8, 0xFA, 0xFD);
+                    ApplyTitleBarColors(fixedCalBg, animate: true);
                 }
             }
             else if (type == "account_detected" && account is not null && root.TryGetProperty("payload", out var accPayload))
@@ -1301,6 +1101,16 @@ public sealed class MainWindow : Window
                 {
                     AccountsStore.Save(_config, _accountsState);
                     RefreshAccountSwitcher();
+                }
+                if (!string.IsNullOrWhiteSpace(account.AvatarUrl))
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        if (await TitleBarAccountStack.EnsureAvatarCachedAsync(_config, account))
+                        {
+                            DispatcherQueue.TryEnqueue(() => RefreshAccountSwitcher(forceRebuild: true));
+                        }
+                    });
                 }
             }
             else if (type == "web_notification" && root.TryGetProperty("payload", out var notifPayload))
@@ -1339,13 +1149,25 @@ public sealed class MainWindow : Window
         }
     }
 
-    private void ApplyTitleBarColors(Color bgColor)
+    private void ApplyTitleBarColors(Color bgColor, bool animate = false)
     {
-        _titleBarGrid.Background = new SolidColorBrush(bgColor);
+        if (animate)
+        {
+            FluentStyles.AnimateBrushColor(_titleBarBgBrush, bgColor);
+        }
+        else
+        {
+            _titleBarBgBrush.Color = bgColor;
+        }
 
         var luminance = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
         var fg = luminance < 0.55 ? Colors.White : Color.FromArgb(255, 0x1F, 0x1F, 0x1F);
+        var fgChanged = _currentTitleBarFg != fg;
         _currentTitleBarFg = fg;
+        if (fgChanged)
+        {
+            RefreshAccountSwitcher();
+        }
 
         foreach (var cb in new[] { _backButton, _addAccountButton, _menuButton })
         {

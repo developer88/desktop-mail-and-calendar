@@ -80,12 +80,13 @@ public static class ContentScriptLoader
             let lastAvatar = '';
             function reportAccount() {
                 try {
-                    const btn = document.querySelector('a[aria-label*="@"][href*="accounts.google.com"], a[aria-label*="@"][href*="SignOutOptions"]');
+                    const btn = document.querySelector('a[aria-label*="@"][href*="accounts.google.com"], a[aria-label*="@"][href*="SignOutOptions"], button[aria-label*="@"]');
                     if (!btn) return;
                     const label = btn.getAttribute('aria-label') || '';
                     const match = label.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
-                    const img = btn.querySelector('img');
-                    const avatarUrl = (img && typeof img.src === 'string' && img.src.startsWith('https://')) ? img.src : '';
+                    const img = btn.querySelector('img') || document.querySelector('a[aria-label*="@"] img, button[aria-label*="@"] img');
+                    const rawSrc = img ? (img.currentSrc || img.src || '') : '';
+                    const avatarUrl = (typeof rawSrc === 'string' && rawSrc.startsWith('https://')) ? rawSrc : '';
                     if (match && match[1] && (match[1] !== lastAccount || (avatarUrl && avatarUrl !== lastAvatar))) {
                         lastAccount = match[1];
                         if (avatarUrl) lastAvatar = avatarUrl;

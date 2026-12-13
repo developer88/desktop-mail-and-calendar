@@ -12,10 +12,13 @@ assert(accountsStore.includes('GetProfileDirectory'), 'AccountsStore.cs must iso
 assert(accountsStore.includes('AddAccount') && accountsStore.includes('RemoveAccount'), 'AccountsStore.cs must support adding and removing accounts');
 assert(accountsStore.includes('TotalUnreadCount'), 'AccountsStore.cs must aggregate TotalUnreadCount');
 
-// 2. MainWindow titlebar avatar stack (vector Ellipses, unclipped unread dot, blink-free signature)
-assert(mainWindow.includes('RefreshAccountSwitcher'), 'MainWindow.cs must implement RefreshAccountSwitcher');
-assert(mainWindow.includes('ComputeAccountSwitcherSignature'), 'MainWindow.cs must cache avatar stack signature to prevent settings toggle blink');
-assert(mainWindow.includes('DecodePixelWidth = 48'), 'MainWindow.cs must decode avatar images at 2x resolution for crisp rendering');
+const accountStack = readWinuiCore('TitleBarAccountStack.cs');
+
+// 2. Shared TitleBarAccountStack (Jira-style overlap, cached avatars, blink-free updates)
+assert(mainWindow.includes('new()') && mainWindow.includes('TitleBarAccountStack'), 'MainWindow.cs must use shared TitleBarAccountStack');
+assert(accountStack.includes('ComputeStateSignature'), 'TitleBarAccountStack.cs must cache state signature to prevent settings toggle blink');
+assert(accountStack.includes('ComputeStructureSignature'), 'TitleBarAccountStack.cs must update active/unread in-place without blinking');
+assert(accountStack.includes('EnsureAvatarCachedAsync'), 'TitleBarAccountStack.cs must cache avatar images locally');
 assert(mainWindow.includes('UrlCategory.Auth'), 'MainWindow.cs must clear stale unread count when an account is on an auth/sign-in page');
 
 // 3. SettingsWindow Accounts tab
