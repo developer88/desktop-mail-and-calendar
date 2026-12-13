@@ -34,10 +34,10 @@ public sealed class TitleBarAccountStack : Grid
 
     private static readonly Color[] AvatarPalette =
     [
-        Color.FromArgb(255, 0x0F, 0x6C, 0xBD), // Fluent Blue
-        Color.FromArgb(255, 0x0E, 0x7C, 0x7B), // Fluent Teal
-        Color.FromArgb(255, 0xC4, 0x3E, 0x1C), // Fluent Terracotta
-        Color.FromArgb(255, 0x6B, 0x4C, 0x9A), // Fluent Plum
+        Color.FromArgb(255, 0x25, 0x63, 0xEB),
+        Color.FromArgb(255, 0x0D, 0x94, 0x88),
+        Color.FromArgb(255, 0xEA, 0x58, 0x0C),
+        Color.FromArgb(255, 0x7C, 0x3A, 0xED),
     ];
 
     private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _itemRefs = new();
@@ -222,10 +222,10 @@ public sealed class TitleBarAccountStack : Grid
         Visibility = Visibility.Visible;
         var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x24, 0x24, 0x24) : Colors.White;
 
-        // Render in reverse order with explicit Margin offsets so account 0 sits cleanly ON TOP of account 1 (Jira stack).
-        // Refined Fluent 2 proportions: 20px avatar, 22px titlebar-colored cutout, 25px 1.5px active ring inside 28x28 box.
-        const int boxPx = 28;
-        const int stepPx = 16;
+        // Exact RC3 shell.css proportions:
+        // 22x22 avatar, 1.5px separator (25x25), 1.75px active/hover ring (28x28) inside 30x30 box, -5px Jira overlap (stepPx = 17).
+        const int boxPx = 30;
+        const int stepPx = 17;
         Width = boxPx + (state.Accounts.Count - 1) * stepPx;
         Height = boxPx;
 
@@ -249,10 +249,10 @@ public sealed class TitleBarAccountStack : Grid
 
             var accentRing = new Ellipse
             {
-                Width = 24,
-                Height = 24,
+                Width = 27,
+                Height = 27,
                 Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
-                StrokeThickness = 1.5,
+                StrokeThickness = 1.75,
                 Opacity = isActive ? 1.0 : 0.0,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -261,8 +261,8 @@ public sealed class TitleBarAccountStack : Grid
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 21,
-                Height = 21,
+                Width = 24,
+                Height = 24,
                 Fill = new SolidColorBrush(ringSeparator),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -270,8 +270,8 @@ public sealed class TitleBarAccountStack : Grid
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 19,
-                Height = 19,
+                Width = 21,
+                Height = 21,
                 Fill = new SolidColorBrush(AvatarPalette[i % AvatarPalette.Length]),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -280,12 +280,11 @@ public sealed class TitleBarAccountStack : Grid
             avatarContent.Children.Add(new TextBlock
             {
                 Text = initials,
-                FontSize = 8.5,
+                FontSize = 9.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Colors.White),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 0.5),
             });
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
@@ -294,9 +293,9 @@ public sealed class TitleBarAccountStack : Grid
             {
                 avatarContent.Children.Add(new Border
                 {
-                    Width = 19,
-                    Height = 19,
-                    CornerRadius = new CornerRadius(9.5),
+                    Width = 21,
+                    Height = 21,
+                    CornerRadius = new CornerRadius(10.5),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new Image
@@ -313,19 +312,21 @@ public sealed class TitleBarAccountStack : Grid
                 Height = 7,
                 Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
                 Stroke = new SolidColorBrush(ringSeparator),
-                StrokeThickness = 1.25,
+                StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 1, 0),
+                Margin = new Thickness(0, 3, 3, 0),
                 Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed,
             };
             Canvas.SetZIndex(dot, 10);
             avatarContent.Children.Add(dot);
 
+            var hoverLift = new TranslateTransform();
             var btn = new Button
             {
                 Content = avatarContent,
                 Template = cleanBtnTemplate,
+                RenderTransform = hoverLift,
                 Width = boxPx,
                 Height = boxPx,
                 MinWidth = 0,
@@ -343,14 +344,15 @@ public sealed class TitleBarAccountStack : Grid
             var id = acc.Id;
             btn.PointerEntered += (_, _) =>
             {
-                var currentlyActive = id == state.ActiveAccountId;
-                accentRing.Opacity = currentlyActive ? 1.0 : 0.75;
+                accentRing.Opacity = 1.0;
+                hoverLift.Y = -1.5;
                 Canvas.SetZIndex(btn, 50);
             };
             btn.PointerExited += (_, _) =>
             {
                 var currentlyActive = id == state.ActiveAccountId;
                 accentRing.Opacity = currentlyActive ? 1.0 : 0.0;
+                hoverLift.Y = 0;
                 Canvas.SetZIndex(btn, baseZ);
             };
             btn.Click += (_, _) => onSwitchAccount(id);
