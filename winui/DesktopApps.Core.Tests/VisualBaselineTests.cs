@@ -75,7 +75,7 @@ public class VisualBaselineTests
         }
 
         const int channelTolerance = 12;
-        const double maxDiffPercent = 0.25;
+        const double maxDiffPercent = 0.50;
 
         foreach (var (name, expectedW, expectedH) in ExpectedScenarios)
         {

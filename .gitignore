@@ -1,7 +1,3 @@
-# Rust / Cargo
-/target/
-**/*.rs.bk
-
 # .NET / WinUI 3
 winui/**/bin/
 winui/**/obj/
@@ -14,11 +10,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# Tauri & Distribution
+# Distribution
 /dist/
 /dist-debug/
 /releases/
-**/src-tauri/target/
 
 # Test artifacts
 tests/screenshots/

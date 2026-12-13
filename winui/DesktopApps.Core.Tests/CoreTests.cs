@@ -232,6 +232,64 @@ public class CoreTests
         Assert.NotEqual(sigBefore, sigSwitched);
     }
 
+    [Theory]
+    [InlineData(0u, "")]
+    [InlineData(5u, "5")]
+    [InlineData(999u, "999")]
+    [InlineData(1000u, "1K")]
+    [InlineData(1500u, "1K")]
+    [InlineData(1000000u, "1M")]
+    public void ThemeAndBadgeHelper_FormatsUnreadBadgeText(uint count, string expected)
+    {
+        Assert.Equal(expected, ThemeAndBadgeHelper.FormatUnreadBadgeText(count));
+    }
+
+    [Fact]
+    public void NavigationPolicy_BlocksSpoofedDomainsAndRoutesExternalGoogleApps()
+    {
+        Assert.Equal(UrlCategory.External, NavigationPolicy.ClassifyUrl("https://mail.google.com.evil.com/", AppKind.Mail));
+        Assert.Equal(UrlCategory.External, NavigationPolicy.ClassifyUrl("https://meet.google.com/abc-defg-hij", AppKind.Mail));
+        Assert.Equal(UrlCategory.External, NavigationPolicy.ClassifyUrl("https://docs.google.com/document/d/1", AppKind.Mail));
+        Assert.Equal(UrlCategory.Mailto, NavigationPolicy.ClassifyUrl("mailto:test@example.com", AppKind.Mail));
+        Assert.Equal(UrlCategory.Webcal, NavigationPolicy.ClassifyUrl("webcal://example.com/cal.ics", AppKind.Calendar));
+    }
+
+    [Fact]
+    public void HotkeyParser_RejectsInvalidShortcutsAndSupportsTasksTarget()
+    {
+        Assert.False(HotkeyParser.TryParse("", out _, out _));
+        Assert.False(HotkeyParser.TryParse("M", out _, out _));
+        Assert.False(HotkeyParser.TryParse("Win+Alt+", out _, out _));
+        Assert.True(HotkeyParser.TryParse("Ctrl+Shift+K", out var parsed, out _));
+        Assert.NotNull(parsed);
+        Assert.Equal("Ctrl+Shift+K", parsed!.Canonical);
+
+        var tasksUrl = HotkeyParser.CalendarViewTargetUrl(
+            "https://calendar.google.com/calendar/u/1/r",
+            tasksView: true);
+        Assert.Contains("/u/1/r/tasks", tasksUrl);
+    }
+
+    [Fact]
+    public void ContentScriptLoader_ContainsZeroInnerHtmlAndZeroGoogleDomEdits()
+    {
+        foreach (var kind in new[] { AppKind.Mail, AppKind.Calendar })
+        {
+            var script = ContentScriptLoader.BuildWebViewBridgeScript(kind);
+            Assert.DoesNotContain(".innerHTML", script);
+            Assert.DoesNotContain(".outerHTML", script);
+            Assert.DoesNotContain("insertAdjacentHTML", script);
+            Assert.DoesNotContain("createElement('style')", script);
+        }
+    }
+
+    [Fact]
+    public void Aumid_InitializeWithZeroHwnd_DoesNotThrow()
+    {
+        var iconPath = AumidAndProtocolRegistrar.InitializeAumidAndWindowProperties(DesktopAppConfig.ForMail(), IntPtr.Zero);
+        Assert.Contains("com.andrey.desktop-mail", iconPath);
+    }
+
     [Fact]
     public void UpdateChecker_ComparesVersionsAndParsesSha256()
     {

@@ -394,8 +394,8 @@ async function main() {
       binaryName: 'desktop-mail.exe',
       installerName: 'desktop-mail-setup.exe',
       csprojRelPath: 'winui/DesktopMail/DesktopMail.csproj',
-      iconRelPath: 'apps/desktop-mail/src-tauri/icons/icon.ico',
-      pngRelPath: 'apps/desktop-mail/src-tauri/icons/512x512.png',
+      iconRelPath: 'shared/icons/mail/icon.ico',
+      pngRelPath: 'shared/icons/mail/512x512.png',
       wizardBmp: 'shared/installer/wizard_mail.bmp'
     },
     {
@@ -406,8 +406,8 @@ async function main() {
       binaryName: 'desktop-calendar.exe',
       installerName: 'desktop-calendar-setup.exe',
       csprojRelPath: 'winui/DesktopCalendar/DesktopCalendar.csproj',
-      iconRelPath: 'apps/desktop-calendar/src-tauri/icons/icon.ico',
-      pngRelPath: 'apps/desktop-calendar/src-tauri/icons/512x512.png',
+      iconRelPath: 'shared/icons/calendar/icon.ico',
+      pngRelPath: 'shared/icons/calendar/512x512.png',
       wizardBmp: 'shared/installer/wizard_cal.bmp'
     }
   ];

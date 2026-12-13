@@ -44,30 +44,7 @@ if (argVersion) {
   updateJsonVersion('package.json');
 }
 
-updateJsonVersion('apps/desktop-mail/package.json');
-updateJsonVersion('apps/desktop-calendar/package.json');
-updateJsonVersion('apps/desktop-mail/src-tauri/tauri.conf.json');
-updateJsonVersion('apps/desktop-calendar/src-tauri/tauri.conf.json');
-
-// Sync [workspace.package] version in Cargo.toml
-const cargoPath = path.join(root, 'Cargo.toml');
-const cargoRaw = fs.readFileSync(cargoPath, 'utf8');
-const cargoNext = cargoRaw.replace(
-  /(\[workspace\.package\][\s\S]*?\bversion\s*=\s*)"[^"]+"/,
-  `$1"${version}"`
-);
-if (cargoNext === cargoRaw) {
-  const match = cargoRaw.match(/\[workspace\.package\][\s\S]*?\bversion\s*=\s*"([^"]+)"/);
-  if (!match || match[1] !== version) {
-    console.error('Failed to locate [workspace.package] version in Cargo.toml');
-    process.exit(1);
-  }
-} else {
-  fs.writeFileSync(cargoPath, cargoNext, 'utf8');
-  updated.push('Cargo.toml');
-}
-
-// Sync <Version> in WinUI 3 .csproj manifests if present
+// Sync <Version> in WinUI 3 .csproj manifests
 for (const relCsproj of [
   'winui/DesktopApps.Core/DesktopApps.Core.csproj',
   'winui/DesktopMail/DesktopMail.csproj',

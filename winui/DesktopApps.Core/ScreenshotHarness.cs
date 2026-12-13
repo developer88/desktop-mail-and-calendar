@@ -188,8 +188,26 @@ public static partial class ScreenshotHarness
 
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
+    private static void DisableFocusVisualsForCapture(UIElement? root)
+    {
+        if (root is null) return;
+        if (root is Microsoft.UI.Xaml.Controls.Control ctrl)
+        {
+            ctrl.UseSystemFocusVisuals = false;
+        }
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i) is UIElement child)
+            {
+                DisableFocusVisualsForCapture(child);
+            }
+        }
+    }
+
     private static void CaptureWindowToPng(Window window, string outputPath, int targetWidth, int targetHeight)
     {
+        DisableFocusVisualsForCapture(window.Content);
         var hwnd = WindowNative.GetWindowHandle(window);
         if (!GetWindowRect(hwnd, out var rect)) return;
         var rawW = Math.Max(1, rect.Right - rect.Left);

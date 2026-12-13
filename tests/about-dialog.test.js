@@ -1,60 +1,24 @@
-const fs = require('fs');
-const path = require('path');
 const assert = require('assert');
-const { createMockDocument } = require('./mock-dom');
+const { readWinuiCore } = require('./winui-test-helpers');
 
-console.log('Testing About dialog execution in svg-icons.js & settings-dialog.js under strict Trusted Types CSP...');
+console.log('Running WinUI 3 About Dialog & Support Button Tests...');
 
-const code = fs.readFileSync(path.join(__dirname, '../shared/scripts/svg-icons.js'), 'utf8');
-const settingsCode = fs.readFileSync(path.join(__dirname, '../shared/scripts/settings-dialog.js'), 'utf8');
+const settings = readWinuiCore('SettingsWindow.cs');
 
-// Ensure no .innerHTML = is called on any SVG or DOM element inside svg-icons.js or settings-dialog.js
-// By mocking document with our strict mock-dom that throws on innerHTML access
-function runAboutTest(appName, isCalendar) {
-  console.log(`\nTesting ${appName}...`);
-  const mockDoc = createMockDocument();
-  
-  // We extract createSvgIcon from the script by running a scoped wrapper
-  const svgNS = 'http://www.w3.org/2000/svg';
-  
-  // We can test createSvgIcon('mail-logo') and createSvgIcon('calendar-logo')
-  const fnMatch = code.match(/function createSvgIcon\(type\)\s*\{([\s\S]*?)\n  \}/);
-  assert(fnMatch, 'createSvgIcon function not found in titlebar.js');
+// 1. Legal disclaimer & non-affiliation notice
+assert(settings.includes('Disclaimer & Legal Notice'), 'SettingsWindow.cs must render Disclaimer & Legal Notice');
+assert(settings.includes('independent, unofficial wrapper'), 'SettingsWindow.cs must state unofficial wrapper status');
+assert(settings.includes('Review Welcome & Privacy Notice'), 'SettingsWindow.cs must include Review Welcome & Privacy Notice link');
 
-  const createSvgIcon = new Function('document', 'svgNS', 'type', `
-    ${fnMatch[0]}
-    return createSvgIcon(type);
-  `);
+// 2. Native vector Ko-fi pill button (no broken raster badge)
+assert(settings.includes('Buy me a coffee'), 'SettingsWindow.cs must render Buy me a coffee button');
+assert(settings.includes('https://ko-fi.com/O5K12AQJGT'), 'SettingsWindow.cs must link to Ko-fi support page');
+assert(settings.includes('CornerRadius = new CornerRadius(18)'), 'Buy me a coffee button must use crisp 18px pill radius');
 
-  const mailLogo = createSvgIcon(mockDoc, svgNS, 'mail-logo');
-  assert.strictEqual(mailLogo.tagName, 'svg');
-  assert.strictEqual(mailLogo.getAttribute('viewBox'), '0 0 512 512');
-  assert(mailLogo.children.length > 5, 'mailLogo must have children');
+// 3. Debug Visual Preview links inside About dialog
+assert(settings.includes('DesktopAppConfig.IsDebugPreviewMode'), 'SettingsWindow.cs must gate Debug Visual Preview on IsDebugPreviewMode');
+assert(settings.includes('Startup / Welcome Page'), 'About debug preview must link to Startup / Welcome Page');
+assert(settings.includes('Offline Error Page'), 'About debug preview must link to Offline Error Page');
+assert(settings.includes('Timeout Error Page'), 'About debug preview must link to Timeout Error Page');
 
-  const calLogo = createSvgIcon(mockDoc, svgNS, 'calendar-logo');
-  assert.strictEqual(calLogo.tagName, 'svg');
-  assert.strictEqual(calLogo.getAttribute('viewBox'), '0 0 512 512');
-  assert(calLogo.children.length > 5, 'calLogo must have children');
-
-  console.log(`PASS: ${appName} SVG logo generated cleanly with zero innerHTML calls and valid 512x512 viewBox.`);
-}
-
-runAboutTest('Desktop Mail', false);
-runAboutTest('Desktop Calendar', true);
-
-// Test Buy Me a Coffee link configuration (local asset, no external CDN)
-const httpsUrls = (settingsCode.match(/https:\/\/[^\s'"`]+/g) || []).map((raw) => new URL(raw));
-assert(
-  httpsUrls.some((u) => u.hostname === 'ko-fi.com' && u.pathname === '/O5K12AQJGT'),
-  'settings-dialog.js must contain the Ko-fi link'
-);
-assert(
-  !httpsUrls.some((u) => u.hostname === 'storage.ko-fi.com'),
-  'settings-dialog.js must NOT load Ko-fi badge from external CDN'
-);
-assert(code.includes('KOFI_BADGE_DATA_URI'), 'svg-icons.js must bundle local KOFI_BADGE_DATA_URI');
-assert(settingsCode.includes('KOFI_BADGE_DATA_URI'), 'settings-dialog.js must use local KOFI_BADGE_DATA_URI');
-assert(settingsCode.includes('Buy Me a Coffee at ko-fi.com'), 'settings-dialog.js must contain the alt text for Ko-fi badge');
-console.log('PASS: Buy Me a Coffee link and local badge configuration verified.');
-
-console.log('\nALL ABOUT DIALOG TRUSTED TYPES TESTS PASSED!');
+console.log('PASS: WinUI 3 About dialog, Ko-fi pill button, and Debug Visual Preview links verified.');

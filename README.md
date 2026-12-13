@@ -94,7 +94,6 @@ The following terms are presented in the setup installers ([`shared/installer/di
 * **.NET 8 SDK** (for building and testing the WinUI 3 apps under `winui/`)
 * **Node.js 18+ & NPM** (run inside WSL per developer guidelines)
 * **NSIS** (`makensis` installed for packaging setup installers)
-* *(Legacy / Optional)* **Rust 1.80+** (`rustup default stable`, target `x86_64-pc-windows-msvc`) — only needed if running the legacy Tauri 2 / `crates/core` CI checks (`npm test` / `scripts/ci.sh`). The WinUI 3 apps under `winui/` are 100% pure C# / .NET 8 and do **not** depend on Rust or Tauri 2.
 
 ### 1. Clone & Install Dependencies
 ```bash
@@ -103,13 +102,14 @@ cd desktop-mail-and-calendar
 npm install
 ```
 
-### 2. Build, Package & Test WinUI 3 Apps (Primary)
+### 2. Build, Package & Test WinUI 3 Apps
 The WinUI 3 solution under `winui/` uses framework-dependent deployment (assuming the **Windows App Runtime** 1.8+ is present on the Windows 11 machine):
-```powershell
-cd winui
-dotnet build DesktopMail\DesktopMail.csproj -p:Platform=x64 -c Release
-dotnet build DesktopCalendar\DesktopCalendar.csproj -p:Platform=x64 -c Release
-dotnet test DesktopApps.Core.Tests\DesktopApps.Core.Tests.csproj -p:Platform=x64 -c Release
+```bash
+# Run full CI (npm audit, Release apps + installers, .NET unit & visual tests, Node UI/E2E suites)
+npm run ci
+
+# Or run all test suites directly
+npm test
 ```
 
 To generate the published WinUI 3 app folders (`dist/desktop-mail/`, `dist/desktop-calendar/`) and NSIS setup installers (`dist/desktop-mail-setup.exe`, `dist/desktop-calendar-setup.exe`, `dist/SHA256SUMS.txt`, `dist/release-manifest.json`) from WSL:
@@ -121,16 +121,6 @@ npm run dist:winui
 npm run dist:winui:debug
 ```
 You can also pass `--debug-preview` to any build (`desktop-mail.exe --debug-preview`) to enable the always-on Update badge and About dialog preview links.
-
-### 3. Legacy Rust / Tauri 2 CI Suite
-The repository still retains the legacy `crates/core` and `apps/*` Tauri 2 workspace alongside its test suite:
-```bash
-# Run all legacy Rust unit tests + UI asset tests + E2E tests
-npm test
-
-# Run the full legacy CI pipeline (format check, Rust tests, UI/E2E tests, MSVC check, release staging)
-npm run ci
-```
 
 ---
 

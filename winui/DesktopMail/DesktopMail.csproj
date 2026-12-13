@@ -6,7 +6,7 @@
     <RootNamespace>DesktopMail</RootNamespace>
     <AssemblyName>desktop-mail</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\..\apps\desktop-mail\src-tauri\icons\icon.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\shared\icons\mail\icon.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
