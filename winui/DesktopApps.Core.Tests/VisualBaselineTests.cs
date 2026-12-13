@@ -29,6 +29,7 @@ public class VisualBaselineTests
         ("14-calendar-settings-about.png", 740, 620),
         ("15-floating-menu.png", 264, 260),
         ("16-mail-titlebar-avatars.png", 1280, 800),
+        ("17-calendar-titlebar-avatars.png", 1280, 800),
     ];
 
     [Fact]
@@ -90,7 +91,7 @@ public class VisualBaselineTests
             Assert.Equal(expectedW, actualBmp.Width);
             Assert.Equal(expectedH, actualBmp.Height);
 
-            if (name == "16-mail-titlebar-avatars.png")
+            if (name == "16-mail-titlebar-avatars.png" || name == "17-calendar-titlebar-avatars.png")
             {
                 VerifyTitlebarAvatarRendering(actualBmp);
             }
