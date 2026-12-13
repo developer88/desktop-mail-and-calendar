@@ -206,6 +206,33 @@ public class CoreTests
     }
 
     [Fact]
+    public void AccountSwitcherSignature_IgnoresNotificationAndBadgeSettingsChanges()
+    {
+        var state = new AccountsState
+        {
+            ActiveAccountId = "default",
+            NotificationsEnabled = true,
+            ShowUnreadBadge = true,
+            Accounts =
+            [
+                new AccountInfo { Id = "default", Email = "a@example.com", UnreadCount = 5 },
+                new AccountInfo { Id = "acc-2", Email = "b@example.com", UnreadCount = 0 },
+            ],
+        };
+
+        var sigBefore = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+        state.NotificationsEnabled = false;
+        state.ShowUnreadBadge = false;
+        var sigAfter = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+
+        Assert.Equal(sigBefore, sigAfter);
+
+        state.ActiveAccountId = "acc-2";
+        var sigSwitched = MainWindow.ComputeAccountSwitcherSignature(state, AppKind.Mail, isDarkBar: false);
+        Assert.NotEqual(sigBefore, sigSwitched);
+    }
+
+    [Fact]
     public void UpdateChecker_ComparesVersionsAndParsesSha256()
     {
         Assert.Equal("1.0.0-rc3", DesktopAppConfig.GetVersionString());

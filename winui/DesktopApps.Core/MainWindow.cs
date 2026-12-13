@@ -78,6 +78,7 @@ public sealed class MainWindow : Window
     private Win32InteropHelper.SubclassProc? _subclassProc;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
+    private string? _lastAvatarStackSignature;
 
     public MainWindow(DesktopAppConfig config, SingleInstanceManager singleInstance, string[] initialArgs)
     {
@@ -785,8 +786,37 @@ public sealed class MainWindow : Window
         return btn;
     }
 
+    public static string ComputeAccountSwitcherSignature(AccountsState state, AppKind kind, bool isDarkBar)
+    {
+        if (state.Accounts.Count <= 1)
+        {
+            return "collapsed";
+        }
+        var parts = new List<string>(state.Accounts.Count + 2)
+        {
+            isDarkBar ? "dark" : "light",
+            state.ActiveAccountId
+        };
+        for (var i = 0; i < state.Accounts.Count; i++)
+        {
+            var a = state.Accounts[i];
+            var hasUnread = kind == AppKind.Mail && a.UnreadCount > 0;
+            var unreadTip = hasUnread ? a.UnreadCount.ToString() : "0";
+            parts.Add($"{a.Id}|{a.Email}|{a.Name}|{a.AvatarUrl}|{unreadTip}");
+        }
+        return string.Join(";", parts);
+    }
+
     private void RefreshAccountSwitcher()
     {
+        var isDarkBar = _currentTitleBarFg == Colors.White;
+        var sig = ComputeAccountSwitcherSignature(_accountsState, _config.Kind, isDarkBar);
+        if (string.Equals(_lastAvatarStackSignature, sig, StringComparison.Ordinal))
+        {
+            return;
+        }
+        _lastAvatarStackSignature = sig;
+
         _avatarStack.Children.Clear();
         if (_accountsState.Accounts.Count <= 1)
         {
@@ -795,7 +825,6 @@ public sealed class MainWindow : Window
         }
 
         _avatarStack.Visibility = Visibility.Visible;
-        var isDarkBar = _currentTitleBarFg == Colors.White;
         var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Colors.White;
         Color[] palette =
         [
