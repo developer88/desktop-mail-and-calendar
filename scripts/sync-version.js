@@ -2,8 +2,7 @@
 
 /**
  * Synchronizes the single source of truth version from root package.json
- * (or an explicit CLI argument) across Cargo.toml, workspace package.json files,
- * and Tauri config files.
+ * (or an explicit CLI argument) across WinUI 3 .csproj manifests.
  *
  * Usage:
  *   node scripts/sync-version.js            # syncs from root package.json

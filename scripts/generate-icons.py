@@ -19,7 +19,7 @@ def generate():
             subprocess.run(["rsvg-convert", "-w", str(sz), "-h", str(sz), svg, "-o", out], check=True)
 
     # 1. Desktop Mail
-    mail_icons = os.path.join(root, "apps", "desktop-mail", "src-tauri", "icons")
+    mail_icons = os.path.join(root, "shared", "icons", "mail")
     Image.open(os.path.join(scratch, "mail_1024.png")).save(os.path.join(mail_icons, "icon_1024.png"))
     Image.open(os.path.join(scratch, "mail_1024.png")).save(os.path.join(mail_icons, "icon.png"))
     Image.open(os.path.join(scratch, "mail_512.png")).save(os.path.join(mail_icons, "512x512.png"))
@@ -35,7 +35,7 @@ def generate():
     )
 
     # 2. Desktop Calendar
-    cal_icons = os.path.join(root, "apps", "desktop-calendar", "src-tauri", "icons")
+    cal_icons = os.path.join(root, "shared", "icons", "calendar")
     Image.open(os.path.join(scratch, "cal_1024.png")).save(os.path.join(cal_icons, "icon_1024.png"))
     Image.open(os.path.join(scratch, "cal_1024.png")).save(os.path.join(cal_icons, "icon.png"))
     Image.open(os.path.join(scratch, "cal_512.png")).save(os.path.join(cal_icons, "512x512.png"))
@@ -81,7 +81,7 @@ def generate_installer_bitmaps(root):
         b = int(59 + t * (12 - 59) * 0.35)
         draw_mail.line([(0, row), (W, row)], fill=(r, g, b))
 
-    mail_ico = Image.open(os.path.join(root, "apps", "desktop-mail", "src-tauri", "icons", "icon_1024.png")).convert("RGBA")
+    mail_ico = Image.open(os.path.join(root, "shared", "icons", "mail", "icon_1024.png")).convert("RGBA")
     mail_ico = mail_ico.resize((icon_sz, icon_sz), Image.Resampling.LANCZOS)
     im_mail.paste(mail_ico, (x, y), mail_ico)
     im_mail.save(os.path.join(installer_dir, "wizard_mail.bmp"), format="BMP")
@@ -96,7 +96,7 @@ def generate_installer_bitmaps(root):
         b = int(59 + t * (74 - 59) * 0.35)
         draw_cal.line([(0, row), (W, row)], fill=(r, g, b))
 
-    cal_ico = Image.open(os.path.join(root, "apps", "desktop-calendar", "src-tauri", "icons", "icon_1024.png")).convert("RGBA")
+    cal_ico = Image.open(os.path.join(root, "shared", "icons", "calendar", "icon_1024.png")).convert("RGBA")
     cal_ico = cal_ico.resize((icon_sz, icon_sz), Image.Resampling.LANCZOS)
     im_cal.paste(cal_ico, (x, y), cal_ico)
     im_cal.save(os.path.join(installer_dir, "wizard_cal.bmp"), format="BMP")
