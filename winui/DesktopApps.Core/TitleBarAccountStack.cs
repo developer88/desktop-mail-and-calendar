@@ -2,14 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Storage.Streams;
 using Windows.UI;
 
 namespace DesktopApps.Core;
@@ -107,6 +110,43 @@ public sealed class TitleBarAccountStack : Grid
         }
     }
 
+    private static BitmapImage? TryCreateAvatarBitmap(string cachedPath, string? avatarUrl)
+    {
+        if (File.Exists(cachedPath))
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(cachedPath);
+                if (bytes.Length >= 64)
+                {
+                    var ras = new InMemoryRandomAccessStream();
+                    ras.WriteAsync(bytes.AsBuffer()).AsTask().GetAwaiter().GetResult();
+                    ras.Seek(0);
+                    var bmp = new BitmapImage
+                    {
+                        DecodePixelWidth = 48,
+                        DecodePixelHeight = 48,
+                    };
+                    bmp.SetSource(ras);
+                    return bmp;
+                }
+            }
+            catch
+            {
+                // Fall back to remote URL if cached file is unreadable or corrupt
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(avatarUrl)
+            && Uri.TryCreate(avatarUrl, UriKind.Absolute, out var remoteUri)
+            && (remoteUri.Scheme == Uri.UriSchemeHttps || remoteUri.Scheme == Uri.UriSchemeHttp))
+        {
+            return new BitmapImage(remoteUri);
+        }
+
+        return null;
+    }
+
     public void Refresh(
         DesktopAppConfig config,
         AccountsState state,
@@ -157,9 +197,16 @@ public sealed class TitleBarAccountStack : Grid
         var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x24, 0x24, 0x24) : Colors.White;
 
         // Render in reverse order with explicit Margin offsets so account 0 sits cleanly ON TOP of account 1 (Jira stack)
+        // Use 28x28 hit/render box around the 24x24 active ring so there are 2 full DIPs of clearance on all 4 sides.
+        const int boxPx = 28;
         const int stepPx = 15;
-        Width = 26 + (state.Accounts.Count - 1) * stepPx;
-        Height = 26;
+        Width = boxPx + (state.Accounts.Count - 1) * stepPx;
+        Height = boxPx;
+
+        var cleanBtnTemplate = (ControlTemplate)XamlReader.Load(
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
+            "<ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
+            "</ControlTemplate>");
 
         for (var i = state.Accounts.Count - 1; i >= 0; i--)
         {
@@ -170,8 +217,8 @@ public sealed class TitleBarAccountStack : Grid
 
             var avatarContent = new Grid
             {
-                Width = 26,
-                Height = 26,
+                Width = boxPx,
+                Height = boxPx,
             };
 
             var accentRing = new Ellipse
@@ -215,28 +262,9 @@ public sealed class TitleBarAccountStack : Grid
             });
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
-            Uri? imgUri = null;
-            var isLocalCache = false;
-            if (File.Exists(cachedPath))
+            var bmp = TryCreateAvatarBitmap(cachedPath, acc.AvatarUrl);
+            if (bmp is not null)
             {
-                imgUri = new Uri(cachedPath);
-                isLocalCache = true;
-            }
-            else if (!string.IsNullOrWhiteSpace(acc.AvatarUrl)
-                && Uri.TryCreate(acc.AvatarUrl, UriKind.Absolute, out var remoteUri)
-                && (remoteUri.Scheme == Uri.UriSchemeHttps || remoteUri.Scheme == Uri.UriSchemeHttp))
-            {
-                imgUri = remoteUri;
-            }
-
-            if (imgUri is not null)
-            {
-                var bmp = new BitmapImage(imgUri);
-                if (isLocalCache)
-                {
-                    bmp.DecodePixelWidth = 48;
-                    bmp.DecodePixelHeight = 48;
-                }
                 avatarContent.Children.Add(new Border
                 {
                     Width = 18,
@@ -261,7 +289,7 @@ public sealed class TitleBarAccountStack : Grid
                 StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 1, 0),
+                Margin = new Thickness(0, 2, 2, 0),
                 Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed,
             };
             Canvas.SetZIndex(dot, 10);
@@ -270,8 +298,9 @@ public sealed class TitleBarAccountStack : Grid
             var btn = new Button
             {
                 Content = avatarContent,
-                Width = 26,
-                Height = 26,
+                Template = cleanBtnTemplate,
+                Width = boxPx,
+                Height = boxPx,
                 MinWidth = 0,
                 MinHeight = 0,
                 Padding = new Thickness(0),

@@ -1287,6 +1287,16 @@ public sealed class MainWindow : Window
         _updatePill.Visibility = Visibility.Visible;
     }
 
+    public void SetAccountsPreview(AccountsState state)
+    {
+        _avatarStack.Refresh(
+            _config,
+            state,
+            _currentTitleBarFg == Colors.White,
+            SwitchAccount,
+            forceRebuild: true);
+    }
+
     public FrameworkElement CreateMenuPreviewElement()
     {
         var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;

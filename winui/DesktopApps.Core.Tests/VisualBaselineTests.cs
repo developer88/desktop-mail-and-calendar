@@ -28,6 +28,7 @@ public class VisualBaselineTests
         ("13-mail-settings-about.png", 740, 620),
         ("14-calendar-settings-about.png", 740, 620),
         ("15-floating-menu.png", 264, 260),
+        ("16-mail-titlebar-avatars.png", 1280, 800),
     ];
 
     [Fact]
@@ -89,6 +90,11 @@ public class VisualBaselineTests
             Assert.Equal(expectedW, actualBmp.Width);
             Assert.Equal(expectedH, actualBmp.Height);
 
+            if (name == "16-mail-titlebar-avatars.png")
+            {
+                VerifyTitlebarAvatarRendering(actualBmp);
+            }
+
             var baselinePath = Path.Combine(baselinesDir, name);
             if (updateBaselines)
             {
@@ -113,6 +119,48 @@ public class VisualBaselineTests
                 diffPercent <= maxDiffPercent,
                 $"Visual regression in {name}: {diffPercent:F3}% pixels differ (max allowed {maxDiffPercent}%). Diff saved to {diffPath}");
         }
+    }
+
+    private static void VerifyTitlebarAvatarRendering(Bitmap bmp)
+    {
+        var goldPixels = 0;
+        var blueRingPixels = 0;
+        var minRingY = int.MaxValue;
+        var maxRingY = int.MinValue;
+        var minRingX = int.MaxValue;
+        var maxRingX = int.MinValue;
+
+        for (var y = 1; y < 34 && y < bmp.Height; y++)
+        {
+            for (var x = 980; x < 1150 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R >= 220 && c.G >= 135 && c.G <= 185 && c.B <= 40)
+                {
+                    goldPixels++;
+                }
+                if (c.R <= 40 && c.G >= 95 && c.G <= 145 && c.B >= 185)
+                {
+                    blueRingPixels++;
+                    if (y < minRingY) minRingY = y;
+                    if (y > maxRingY) maxRingY = y;
+                    if (x < minRingX) minRingX = x;
+                    if (x > maxRingX) maxRingX = x;
+                }
+            }
+        }
+
+        Assert.True(goldPixels >= 80, $"Expected cached .img avatar pixels to render in titlebar, found only {goldPixels} gold pixels.");
+        Assert.True(blueRingPixels >= 15, $"Expected active Win11Blue ring pixels in titlebar, found only {blueRingPixels}.");
+        var ringHeight = maxRingY - minRingY + 1;
+        Assert.True(ringHeight >= 22, $"Expected unclipped active ring height >= 22px, got {ringHeight}px ({minRingY}..{maxRingY}).");
+
+        // Verify at least 1px of clear white titlebar background immediately above and below the active ring
+        var centerX = (minRingX + maxRingX) / 2;
+        var above = bmp.GetPixel(centerX, Math.Max(0, minRingY - 2));
+        var below = bmp.GetPixel(centerX, Math.Min(bmp.Height - 1, maxRingY + 2));
+        Assert.True(above.R >= 240 && above.G >= 240 && above.B >= 240, $"Active ring appears clipped at top (y={minRingY}, above={above}).");
+        Assert.True(below.R >= 240 && below.G >= 240 && below.B >= 240, $"Active ring appears clipped at bottom (y={maxRingY}, below={below}).");
     }
 
     private static string ResolveWinuiDirectory()

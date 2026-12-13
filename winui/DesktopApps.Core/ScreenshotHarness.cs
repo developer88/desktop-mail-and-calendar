@@ -97,6 +97,33 @@ public static partial class ScreenshotHarness
             CaptureWindowToPng(mainWin, Path.Combine(outDir, isMail ? "05-mail-update-pill.png" : "06-calendar-update-pill.png"), mainW, mainH);
             mainWin.SetUpdatePillPreview(false);
 
+            // 2b. Titlebar Multi-Account Stack with Cached .img Avatar & Active Ring (16 - Mail)
+            if (isMail)
+            {
+                var avatarPath = TitleBarAccountStack.GetCachedAvatarPath(config, "acc-1");
+                using (var avatarBmp = new System.Drawing.Bitmap(24, 24))
+                using (var g = System.Drawing.Graphics.FromImage(avatarBmp))
+                {
+                    g.Clear(System.Drawing.Color.FromArgb(255, 0xF5, 0x9E, 0x0B));
+                    avatarBmp.Save(avatarPath, System.Drawing.Imaging.ImageFormat.Png);
+                }
+
+                var avatarPreviewState = new AccountsState
+                {
+                    ActiveAccountId = "acc-1",
+                    Accounts =
+                    [
+                        new AccountInfo { Id = "acc-1", Email = "andrey@example.com", Name = "Andrey", UnreadCount = 5 },
+                        new AccountInfo { Id = "acc-2", Email = "work@company.com", Name = "Work" },
+                    ],
+                };
+                mainWin.SetAccountsPreview(avatarPreviewState);
+                await Task.Delay(250);
+                CaptureWindowToPng(mainWin, Path.Combine(outDir, "16-mail-titlebar-avatars.png"), mainW, mainH);
+                mainWin.SetAccountsPreview(singleState);
+                await Task.Delay(120);
+            }
+
             // 3. Offline Splash (01 / 02)
             mainWin.SetOfflinePreview(true);
             await Task.Delay(220);
