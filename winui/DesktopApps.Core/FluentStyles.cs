@@ -150,28 +150,28 @@ public static class FluentStyles
         var red = isDark ? Color.FromArgb(255, 0xF8, 0x71, 0x71) : DangerRed;
         ApplyButtonStateBrushes(
             btn,
-            bgNormal: isDark ? Color.FromArgb(255, 0x2D, 0x2D, 0x2D) : Colors.White,
-            bgHover: isDark ? Color.FromArgb(40, 0xF8, 0x71, 0x71) : Color.FromArgb(24, 0xB3, 0x26, 0x1E),
-            bgPressed: isDark ? Color.FromArgb(64, 0xF8, 0x71, 0x71) : Color.FromArgb(42, 0xB3, 0x26, 0x1E),
+            bgNormal: isDark ? Color.FromArgb(255, 0x32, 0x32, 0x32) : Colors.White,
+            bgHover: isDark ? Color.FromArgb(255, 0x3D, 0x3D, 0x3D) : Color.FromArgb(255, 0xF3, 0xF4, 0xF6),
+            bgPressed: isDark ? Color.FromArgb(255, 0x29, 0x29, 0x29) : Color.FromArgb(255, 0xE5, 0xE7, 0xEB),
             fgNormal: red,
             fgHover: red,
-            borderNormal: Color.FromArgb(130, red.R, red.G, red.B),
-            borderHover: Color.FromArgb(195, red.R, red.G, red.B));
+            borderNormal: isDark ? Color.FromArgb(42, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0),
+            borderHover: isDark ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(65, 0, 0, 0));
 
         return btn;
     }
 
-    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 32, double cornerRadius = 5)
+    public static Button CreateAccentButton(object content, Color accent, Color accentHover, Color accentPressed, double height = 34, double cornerRadius = 6)
     {
         var btn = new Button
         {
             Content = content,
             Height = height,
-            Padding = new Thickness(16, 0, 16, 0),
+            Padding = new Thickness(18, 0, 18, 0),
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             CornerRadius = new CornerRadius(cornerRadius),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(0),
         };
 
         ApplyButtonStateBrushes(
@@ -181,8 +181,8 @@ public static class FluentStyles
             bgPressed: accentPressed,
             fgNormal: Colors.White,
             fgHover: Colors.White,
-            borderNormal: Color.FromArgb(30, 0, 0, 0),
-            borderHover: Color.FromArgb(55, 0, 0, 0));
+            borderNormal: Colors.Transparent,
+            borderHover: Colors.Transparent);
 
         return btn;
     }
@@ -190,9 +190,9 @@ public static class FluentStyles
     public static Style CreateCleanFlyoutPresenterStyle(bool isDark)
     {
         var style = new Style(typeof(FlyoutPresenter));
-        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(5)));
         style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(10)));
-        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 256.0));
+        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 224.0));
         style.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(
             isDark ? Color.FromArgb(255, 0x20, 0x21, 0x24) : Colors.White)));
         style.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(

@@ -17,9 +17,9 @@ assert(hotkeyParser.includes('CalendarViewTargetUrl'), 'HotkeyParser.cs must res
 assert(mainWindow.includes('ApplyGlobalHotkeys'), 'MainWindow.cs must register global hotkeys');
 assert(mainWindow.includes('UnregisterGlobalHotkeys'), 'MainWindow.cs must unregister global hotkeys on close');
 
-// 3. SettingsWindow keycap shortcut input pill
+// 3. SettingsWindow keycap shortcut recorder button
 assert(settingsWindow.includes('BuildHotkeyCard'), 'SettingsWindow.cs must render BuildHotkeyCard');
-assert(settingsWindow.includes('TextControlBorderThickness'), 'SettingsWindow.cs must strip default TextBox underline in favor of keycap pill Border');
+assert(settingsWindow.includes('Press keys...'), 'SettingsWindow.cs must use clean keycap recorder button instead of TextBox');
 assert(settingsWindow.includes('TryCaptureKeyCombo'), 'SettingsWindow.cs must capture live key combinations');
 
 console.log('PASS: WinUI 3 global hotkeys and keycap shortcut inputs verified.');

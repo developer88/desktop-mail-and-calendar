@@ -39,9 +39,11 @@ public sealed class MainWindow : Window
     {
         Visibility = Visibility.Collapsed,
         Foreground = new SolidColorBrush(Colors.White),
-        Padding = new Thickness(10, 0, 10, 0),
+        Padding = new Thickness(9, 0, 10, 0),
         Height = 22,
-        CornerRadius = new CornerRadius(5),
+        MinWidth = 0,
+        MinHeight = 0,
+        CornerRadius = new CornerRadius(11),
         BorderThickness = new Thickness(0),
         Margin = new Thickness(0, 0, 6, 0),
         VerticalAlignment = VerticalAlignment.Center,
@@ -51,8 +53,8 @@ public sealed class MainWindow : Window
     {
         Orientation = Orientation.Horizontal,
         VerticalAlignment = VerticalAlignment.Center,
-        Spacing = -3,
-        Margin = new Thickness(2, 0, 6, 0),
+        Spacing = -5,
+        Margin = new Thickness(4, 0, 8, 0),
     };
     private readonly Button _menuButton;
     private readonly ColumnDefinition _captionSpacerCol = new() { Width = new GridLength(138) };
@@ -266,9 +268,16 @@ public sealed class MainWindow : Window
         Grid.SetColumn(_dragArea, 1);
         _titleBarGrid.Children.Add(_dragArea);
 
-        _updatePill.Background = new SolidColorBrush(_config.Kind == AppKind.Calendar
-            ? Color.FromArgb(255, 0x16, 0xA3, 0x4A)
-            : Color.FromArgb(255, 0xEA, 0x58, 0x0C));
+        var isCal = _config.Kind == AppKind.Calendar;
+        FluentStyles.ApplyButtonStateBrushes(
+            _updatePill,
+            bgNormal: isCal ? Color.FromArgb(255, 0x16, 0xA3, 0x4A) : Color.FromArgb(255, 0xEA, 0x58, 0x0C),
+            bgHover: isCal ? Color.FromArgb(255, 0x15, 0x80, 0x3D) : Color.FromArgb(255, 0xD9, 0x48, 0x0F),
+            bgPressed: isCal ? Color.FromArgb(255, 0x16, 0x65, 0x34) : Color.FromArgb(255, 0xC2, 0x41, 0x0C),
+            fgNormal: Colors.White,
+            fgHover: Colors.White,
+            borderNormal: Colors.Transparent,
+            borderHover: Colors.Transparent);
         _updatePill.Click += (_, _) =>
         {
             if (_activeUpdate is null) return;
@@ -609,7 +618,7 @@ public sealed class MainWindow : Window
         var fgIcon = isDark ? Color.FromArgb(255, 0xC4, 0xC7, 0xC5) : Color.FromArgb(255, 0x5F, 0x63, 0x68);
         var exitRed = Color.FromArgb(255, 0xD9, 0x30, 0x25);
 
-        var panel = new StackPanel { Spacing = 2, Width = 232 };
+        var panel = new StackPanel { Spacing = 1, Width = 216 };
 
         panel.Children.Add(CreateMenuRow("reload", "Reload", "Ctrl+R", fgIcon, fg, () =>
         {
@@ -618,7 +627,7 @@ public sealed class MainWindow : Window
         }));
 
         // Inline Zoom Row matching 18-floating-menu.png / shell.css .desktop-fmenu-zoom-controls
-        var zoomRow = new Grid { Padding = new Thickness(10, 4, 8, 4), ColumnSpacing = 10, Height = 36 };
+        var zoomRow = new Grid { Padding = new Thickness(8, 2, 6, 2), ColumnSpacing = 8, Height = 32 };
         zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -696,7 +705,7 @@ public sealed class MainWindow : Window
             ToggleFullscreen();
         }));
 
-        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 4, 6, 4) });
+        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 3, 6, 3) });
 
         panel.Children.Add(CreateMenuRow("gear", "Settings...", "", fgIcon, fg, () =>
         {
@@ -710,7 +719,7 @@ public sealed class MainWindow : Window
             OpenSettings(3);
         }));
 
-        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 4, 6, 4) });
+        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 3, 6, 3) });
 
         panel.Children.Add(CreateMenuRow("exit", "Exit", "Alt+F4", exitRed, exitRed, () =>
         {
@@ -728,12 +737,12 @@ public sealed class MainWindow : Window
 
     private static Button CreateMenuRow(string iconName, string text, string kbdHint, Color iconColor, Color textColor, Action onClick)
     {
-        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, ColumnSpacing = 10 };
+        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, ColumnSpacing = 9 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = BrandAssets.CreateSvgIcon(iconName, iconColor, 15);
+        var icon = BrandAssets.CreateSvgIcon(iconName, iconColor, 14);
         icon.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(icon, 0);
         row.Children.Add(icon);
@@ -741,7 +750,7 @@ public sealed class MainWindow : Window
         var label = new TextBlock
         {
             Text = text,
-            FontSize = 13,
+            FontSize = 12.5,
             Foreground = new SolidColorBrush(textColor),
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -764,12 +773,12 @@ public sealed class MainWindow : Window
         var btn = new Button
         {
             Content = row,
-            Height = 34,
+            Height = 30,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(10, 0, 10, 0),
+            Padding = new Thickness(8, 0, 8, 0),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(6),
         };
         var isDangerRow = textColor.R > 180 && textColor.G < 90;
         var hoverTint = Application.Current.RequestedTheme == ApplicationTheme.Dark ? (byte)255 : (byte)0;
@@ -843,16 +852,17 @@ public sealed class MainWindow : Window
 
             var avatarContent = new Grid
             {
-                Width = 28,
-                Height = 28,
+                Width = 22,
+                Height = 22,
             };
 
             var accentRing = new Ellipse
             {
                 Width = 24,
                 Height = 24,
+                Margin = new Thickness(-1),
                 Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
-                StrokeThickness = 1.5,
+                StrokeThickness = 2,
                 Opacity = isActive ? 1.0 : 0.0,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -861,8 +871,8 @@ public sealed class MainWindow : Window
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 21,
-                Height = 21,
+                Width = 22,
+                Height = 22,
                 Fill = new SolidColorBrush(ringSeparator),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -870,8 +880,8 @@ public sealed class MainWindow : Window
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 19,
-                Height = 19,
+                Width = 18,
+                Height = 18,
                 Fill = new SolidColorBrush(palette[i % palette.Length]),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -892,8 +902,8 @@ public sealed class MainWindow : Window
             {
                 avatarContent.Children.Add(new Ellipse
                 {
-                    Width = 19,
-                    Height = 19,
+                    Width = 18,
+                    Height = 18,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     Fill = new ImageBrush
@@ -912,14 +922,14 @@ public sealed class MainWindow : Window
             {
                 var dot = new Ellipse
                 {
-                    Width = 8,
-                    Height = 8,
+                    Width = 7,
+                    Height = 7,
                     Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
                     Stroke = new SolidColorBrush(ringSeparator),
                     StrokeThickness = 1.5,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(0, 2, 2, 0),
+                    Margin = new Thickness(0, -1, -1, 0),
                 };
                 Canvas.SetZIndex(dot, 10);
                 avatarContent.Children.Add(dot);
@@ -932,8 +942,8 @@ public sealed class MainWindow : Window
             var btn = new Button
             {
                 Content = avatarContent,
-                Width = 28,
-                Height = 28,
+                Width = 22,
+                Height = 22,
                 MinWidth = 0,
                 MinHeight = 0,
                 Padding = new Thickness(0),

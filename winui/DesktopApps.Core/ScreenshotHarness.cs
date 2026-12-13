@@ -88,6 +88,7 @@ public static partial class ScreenshotHarness
             }
 
             // 1. Titlebar Shell (03 / 04)
+            DisableFocusVisualsForCapture(mainWin.Content);
             CaptureWindowToPng(mainWin, Path.Combine(outDir, isMail ? "03-mail-titlebar-shell.png" : "04-calendar-titlebar-shell.png"), mainW, mainH);
 
             // 2. Titlebar Update Pill (05 / 06)
@@ -105,7 +106,7 @@ public static partial class ScreenshotHarness
             // 4. First-Run Welcome Window (07 / 08)
             var welcomeWin = new WelcomeWindow(config, isRevisit: false);
             welcomeWin.Activate();
-            await Task.Delay(350);
+            await WaitForLoadedAndSettledAsync(welcomeWin.Content, 300);
             CaptureWindowToPng(welcomeWin, Path.Combine(outDir, isMail ? "07-mail-welcome.png" : "08-calendar-welcome.png"), 520, 560);
             welcomeWin.Close();
 
@@ -128,8 +129,9 @@ public static partial class ScreenshotHarness
                 onSwitchAccount: _ => { },
                 onAddAccount: () => { },
                 onOpenWelcome: () => { });
+            DisableFocusVisualsForCapture(settingsWin.Content);
             settingsWin.Activate();
-            await Task.Delay(380);
+            await Task.Delay(400);
 
             CaptureWindowToPng(settingsWin, Path.Combine(outDir, isMail ? "09-mail-settings-general.png" : "10-calendar-settings-general.png"), 740, 620);
 
@@ -164,8 +166,9 @@ public static partial class ScreenshotHarness
                     mp.SetBorderAndTitleBar(true, false);
                 }
                 menuWin.Content = mainWin.CreateMenuPreviewElement();
+                DisableFocusVisualsForCapture(menuWin.Content);
                 menuWin.Activate();
-                await Task.Delay(300);
+                await Task.Delay(320);
                 CaptureWindowToPng(menuWin, Path.Combine(outDir, "15-floating-menu.png"), 264, 260);
                 menuWin.Close();
             }
@@ -188,6 +191,24 @@ public static partial class ScreenshotHarness
 
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
+    private static async Task WaitForLoadedAndSettledAsync(UIElement? root, int settleMs)
+    {
+        if (root is FrameworkElement fe && !fe.IsLoaded)
+        {
+            var tcs = new TaskCompletionSource();
+            RoutedEventHandler? handler = null;
+            handler = (_, _) =>
+            {
+                fe.Loaded -= handler;
+                tcs.TrySetResult();
+            };
+            fe.Loaded += handler;
+            await Task.WhenAny(tcs.Task, Task.Delay(1500));
+        }
+        DisableFocusVisualsForCapture(root);
+        await Task.Delay(settleMs);
+    }
+
     private static void DisableFocusVisualsForCapture(UIElement? root)
     {
         if (root is null) return;
@@ -207,7 +228,6 @@ public static partial class ScreenshotHarness
 
     private static void CaptureWindowToPng(Window window, string outputPath, int targetWidth, int targetHeight)
     {
-        DisableFocusVisualsForCapture(window.Content);
         var hwnd = WindowNative.GetWindowHandle(window);
         if (!GetWindowRect(hwnd, out var rect)) return;
         var rawW = Math.Max(1, rect.Right - rect.Left);

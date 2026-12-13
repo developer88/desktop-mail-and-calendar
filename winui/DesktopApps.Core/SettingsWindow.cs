@@ -454,78 +454,53 @@ public sealed class SettingsWindow : Window
             Margin = new Thickness(0, 3, 0, 0),
         };
 
-        var boxBgNormal = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x27, 0x27, 0x2A) : Color.FromArgb(255, 0xF8, 0xFA, 0xFC));
-        var boxBgHover = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x2F, 0x2F, 0x35) : Color.FromArgb(255, 0xF1, 0xF5, 0xF9));
-        var boxBgFocus = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x1E, 0x29, 0x3B) : Colors.White);
-        var boxBorderNormal = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x3F, 0x3F, 0x46) : Color.FromArgb(255, 0xCB, 0xD5, 0xE1));
-        var boxBorderHover = new SolidColorBrush(_isDark ? Color.FromArgb(255, 0x52, 0x52, 0x5B) : Color.FromArgb(255, 0x94, 0xA3, 0xB8));
-        var boxBorderFocus = new SolidColorBrush(FluentStyles.Win11Blue);
+        var shortcutBtn = FluentStyles.CreateStandardButton(getCurrentShortcut(), _isDark, _fgPrimary, minWidth: 132);
+        shortcutBtn.FontFamily = new FontFamily("Cascadia Mono, Consolas, Segoe UI");
+        shortcutBtn.FontSize = 12;
+        shortcutBtn.FontWeight = FontWeights.SemiBold;
+        shortcutBtn.CornerRadius = new CornerRadius(6);
+        shortcutBtn.UseSystemFocusVisuals = false;
+        ToolTipService.SetToolTip(shortcutBtn, $"Click and press a key combination (e.g. {defaultShortcut})");
 
-        var inputBox = new TextBox
+        var isRecording = false;
+        void StopRecording(bool restoreText = true)
         {
-            Text = getCurrentShortcut(),
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, Segoe UI"),
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-            MinHeight = 0,
-            MinWidth = 0,
-            Padding = new Thickness(8, 0, 8, 0),
-            IsReadOnly = false,
-        };
-        inputBox.Resources["TextControlBorderThickness"] = new Thickness(0);
-        inputBox.Resources["TextControlBorderThicknessPointerOver"] = new Thickness(0);
-        inputBox.Resources["TextControlBorderThicknessFocused"] = new Thickness(0);
-        inputBox.Resources["TextControlBackground"] = new SolidColorBrush(Colors.Transparent);
-        inputBox.Resources["TextControlBackgroundPointerOver"] = new SolidColorBrush(Colors.Transparent);
-        inputBox.Resources["TextControlBackgroundFocused"] = new SolidColorBrush(Colors.Transparent);
+            if (!isRecording) return;
+            isRecording = false;
+            if (restoreText)
+            {
+                shortcutBtn.Content = getCurrentShortcut();
+            }
+            FluentStyles.ApplyButtonStateBrushes(
+                shortcutBtn,
+                bgNormal: _isDark ? Color.FromArgb(255, 0x32, 0x32, 0x32) : Colors.White,
+                bgHover: _isDark ? Color.FromArgb(255, 0x3D, 0x3D, 0x3D) : Color.FromArgb(255, 0xF3, 0xF4, 0xF6),
+                bgPressed: _isDark ? Color.FromArgb(255, 0x29, 0x29, 0x29) : Color.FromArgb(255, 0xE5, 0xE7, 0xEB),
+                fgNormal: _fgPrimary,
+                fgHover: _isDark ? Colors.White : Color.FromArgb(255, 0x0F, 0x17, 0x2A),
+                borderNormal: _isDark ? Color.FromArgb(42, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0),
+                borderHover: _isDark ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(65, 0, 0, 0));
+        }
 
-        var inputPill = new Border
+        shortcutBtn.Click += (_, _) =>
         {
-            Width = 132,
-            Height = 32,
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
-            Background = boxBgNormal,
-            BorderBrush = boxBorderNormal,
-            Child = inputBox,
+            isRecording = true;
+            shortcutBtn.Content = "Press keys...";
+            var focusBorder = FluentStyles.Win11Blue;
+            FluentStyles.ApplyButtonStateBrushes(
+                shortcutBtn,
+                bgNormal: _isDark ? Color.FromArgb(255, 0x1E, 0x29, 0x3B) : Color.FromArgb(255, 0xF0, 0xF7, 0xFF),
+                bgHover: _isDark ? Color.FromArgb(255, 0x1E, 0x29, 0x3B) : Color.FromArgb(255, 0xF0, 0xF7, 0xFF),
+                bgPressed: _isDark ? Color.FromArgb(255, 0x1E, 0x29, 0x3B) : Color.FromArgb(255, 0xE0, 0xEF, 0xFF),
+                fgNormal: FluentStyles.Win11Blue,
+                fgHover: FluentStyles.Win11Blue,
+                borderNormal: focusBorder,
+                borderHover: focusBorder);
         };
-        inputPill.PointerEntered += (_, _) =>
-        {
-            if (inputBox.FocusState == FocusState.Unfocused)
-            {
-                inputPill.Background = boxBgHover;
-                inputPill.BorderBrush = boxBorderHover;
-            }
-        };
-        inputPill.PointerExited += (_, _) =>
-        {
-            if (inputBox.FocusState == FocusState.Unfocused)
-            {
-                inputPill.Background = boxBgNormal;
-                inputPill.BorderBrush = boxBorderNormal;
-            }
-        };
-        inputBox.GotFocus += (_, _) =>
-        {
-            inputPill.Background = boxBgFocus;
-            inputPill.BorderBrush = boxBorderFocus;
-            inputPill.BorderThickness = new Thickness(1.5);
-        };
-        inputBox.LostFocus += (_, _) =>
-        {
-            inputPill.Background = boxBgNormal;
-            inputPill.BorderBrush = boxBorderNormal;
-            inputPill.BorderThickness = new Thickness(1);
-        };
-        ToolTipService.SetToolTip(inputPill, $"Click and press a key combination (e.g. {defaultShortcut}) or type and press Enter");
+        shortcutBtn.LostFocus += (_, _) => StopRecording(restoreText: true);
 
         var resetBtn = FluentStyles.CreateStandardButton("Reset", _isDark, _fgPrimary);
-        resetBtn.Visibility = string.Equals(inputBox.Text.Trim(), defaultShortcut, StringComparison.OrdinalIgnoreCase)
+        resetBtn.Visibility = string.Equals(getCurrentShortcut().Trim(), defaultShortcut, StringComparison.OrdinalIgnoreCase)
             ? Visibility.Collapsed
             : Visibility.Visible;
 
@@ -535,13 +510,15 @@ public sealed class SettingsWindow : Window
             {
                 errorText.Text = parseErr;
                 errorText.Visibility = Visibility.Visible;
-                inputBox.Text = getCurrentShortcut();
+                StopRecording(restoreText: true);
                 return;
             }
 
             setShortcut(parsed.Canonical);
             AccountsStore.Save(_config, _state);
-            inputBox.Text = parsed.Canonical;
+            isRecording = false;
+            shortcutBtn.Content = parsed.Canonical;
+            StopRecording(restoreText: false);
             resetBtn.Visibility = string.Equals(parsed.Canonical, defaultShortcut, StringComparison.OrdinalIgnoreCase)
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -561,17 +538,12 @@ public sealed class SettingsWindow : Window
             errorText.Visibility = Visibility.Collapsed;
         }
 
-        inputBox.PreviewKeyDown += (_, e) =>
+        shortcutBtn.PreviewKeyDown += (_, e) =>
         {
+            if (!isRecording) return;
             if (e.Key == VirtualKey.Escape)
             {
-                inputBox.Text = getCurrentShortcut();
-                e.Handled = true;
-                return;
-            }
-            if (e.Key == VirtualKey.Enter)
-            {
-                CommitShortcut(inputBox.Text);
+                StopRecording(restoreText: true);
                 e.Handled = true;
                 return;
             }
@@ -594,7 +566,7 @@ public sealed class SettingsWindow : Window
         });
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(inputPill);
+        right.Children.Add(shortcutBtn);
         right.Children.Add(resetBtn);
         right.Children.Add(toggle);
 
@@ -674,139 +646,147 @@ public sealed class SettingsWindow : Window
             height: 32,
             cornerRadius: 5);
         addBtn.VerticalAlignment = VerticalAlignment.Center;
+        var accountsListPanel = new StackPanel { Spacing = 0 };
+        void PopulateAccountsList()
+        {
+            accountsListPanel.Children.Clear();
+            Color[] avatarPalette =
+            [
+                Color.FromArgb(255, 0x25, 0x63, 0xEB),
+                Color.FromArgb(255, 0x0D, 0x94, 0x88),
+                Color.FromArgb(255, 0xEA, 0x58, 0x0C),
+                Color.FromArgb(255, 0x7C, 0x3A, 0xED),
+            ];
+
+            for (var i = 0; i < _state.Accounts.Count; i++)
+            {
+                var acc = _state.Accounts[i];
+                var isActive = acc.Id == _state.ActiveAccountId;
+                var label = acc.GetDisplayLabel(i);
+                var initials = acc.GetInitials(i);
+
+                var rowGrid = new Grid { ColumnSpacing = 12 };
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var avatar = new Border
+                {
+                    Width = 34,
+                    Height = 34,
+                    CornerRadius = new CornerRadius(17),
+                    Background = new SolidColorBrush(avatarPalette[i % avatarPalette.Length]),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock
+                    {
+                        Text = initials,
+                        FontSize = 12,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(Colors.White),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                };
+                Grid.SetColumn(avatar, 0);
+                rowGrid.Children.Add(avatar);
+
+                var meta = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+                var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                nameRow.Children.Add(new TextBlock
+                {
+                    Text = label,
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(_fgPrimary),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                if (isActive)
+                {
+                    nameRow.Children.Add(new Border
+                    {
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(7, 2, 7, 2),
+                        Background = new SolidColorBrush(Color.FromArgb(30, 0x00, 0x78, 0xD4)),
+                        Child = new TextBlock
+                        {
+                            Text = "● Active",
+                            FontSize = 11,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = new SolidColorBrush(FluentStyles.Win11Blue),
+                        },
+                    });
+                }
+                meta.Children.Add(nameRow);
+                meta.Children.Add(new TextBlock
+                {
+                    Text = acc.Email ?? "Sign in to sync this account",
+                    FontSize = 12,
+                    Foreground = new SolidColorBrush(_fgSecondary),
+                });
+                Grid.SetColumn(meta, 1);
+                rowGrid.Children.Add(meta);
+
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+                if (!isActive)
+                {
+                    var switchBtn = FluentStyles.CreateStandardButton("Switch", _isDark, _fgPrimary);
+                    var id = acc.Id;
+                    switchBtn.Click += (_, _) =>
+                    {
+                        _onSwitchAccount(id);
+                        PopulateAccountsList();
+                    };
+                    actions.Children.Add(switchBtn);
+                }
+                if (_state.Accounts.Count > 1)
+                {
+                    var removeBtn = FluentStyles.CreateDangerOutlineButton("Remove", _isDark);
+                    var id = acc.Id;
+                    removeBtn.Click += (_, _) =>
+                    {
+                        if (_state.RemoveAccount(id))
+                        {
+                            AccountsStore.Save(_config, _state);
+                            _onStateChanged();
+                            PopulateAccountsList();
+                        }
+                    };
+                    actions.Children.Add(removeBtn);
+                }
+                Grid.SetColumn(actions, 2);
+                rowGrid.Children.Add(actions);
+
+                var cardBrush = new SolidColorBrush(isActive ? FluentStyles.Win11Blue : _borderSubtle);
+                var card = new Border
+                {
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(16, 12, 16, 12),
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Background = new SolidColorBrush(_bgCard),
+                    BorderBrush = cardBrush,
+                    BorderThickness = isActive ? new Thickness(3, 1, 1, 1) : new Thickness(1),
+                    Child = rowGrid,
+                };
+                if (!isActive)
+                {
+                    card.PointerEntered += (_, _) => cardBrush.Color = _borderHover;
+                    card.PointerExited += (_, _) => cardBrush.Color = _borderSubtle;
+                }
+                accountsListPanel.Children.Add(card);
+            }
+        }
+
         addBtn.Click += (_, _) =>
         {
             _onAddAccount();
-            SelectTab("accounts");
+            PopulateAccountsList();
         };
         Grid.SetColumn(addBtn, 1);
         headerRow.Children.Add(addBtn);
         page.Children.Add(headerRow);
 
-        Color[] avatarPalette =
-        [
-            Color.FromArgb(255, 0x25, 0x63, 0xEB),
-            Color.FromArgb(255, 0x0D, 0x94, 0x88),
-            Color.FromArgb(255, 0xEA, 0x58, 0x0C),
-            Color.FromArgb(255, 0x7C, 0x3A, 0xED),
-        ];
-
-        for (var i = 0; i < _state.Accounts.Count; i++)
-        {
-            var acc = _state.Accounts[i];
-            var isActive = acc.Id == _state.ActiveAccountId;
-            var label = acc.GetDisplayLabel(i);
-            var initials = acc.GetInitials(i);
-
-            var rowGrid = new Grid { ColumnSpacing = 12 };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var avatar = new Border
-            {
-                Width = 34,
-                Height = 34,
-                CornerRadius = new CornerRadius(17),
-                Background = new SolidColorBrush(avatarPalette[i % avatarPalette.Length]),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = initials,
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Colors.White),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
-            Grid.SetColumn(avatar, 0);
-            rowGrid.Children.Add(avatar);
-
-            var meta = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            nameRow.Children.Add(new TextBlock
-            {
-                Text = label,
-                FontSize = 13.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(_fgPrimary),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            if (isActive)
-            {
-                nameRow.Children.Add(new Border
-                {
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(7, 2, 7, 2),
-                    Background = new SolidColorBrush(Color.FromArgb(30, 0x00, 0x78, 0xD4)),
-                    Child = new TextBlock
-                    {
-                        Text = "● Active",
-                        FontSize = 11,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(FluentStyles.Win11Blue),
-                    },
-                });
-            }
-            meta.Children.Add(nameRow);
-            meta.Children.Add(new TextBlock
-            {
-                Text = acc.Email ?? "Sign in to sync this account",
-                FontSize = 12,
-                Foreground = new SolidColorBrush(_fgSecondary),
-            });
-            Grid.SetColumn(meta, 1);
-            rowGrid.Children.Add(meta);
-
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            if (!isActive)
-            {
-                var switchBtn = FluentStyles.CreateStandardButton("Switch", _isDark, _fgPrimary);
-                var id = acc.Id;
-                switchBtn.Click += (_, _) =>
-                {
-                    _onSwitchAccount(id);
-                    SelectTab("accounts");
-                };
-                actions.Children.Add(switchBtn);
-            }
-            if (_state.Accounts.Count > 1)
-            {
-                var removeBtn = FluentStyles.CreateDangerOutlineButton("Remove", _isDark);
-                var id = acc.Id;
-                removeBtn.Click += (_, _) =>
-                {
-                    if (_state.RemoveAccount(id))
-                    {
-                        AccountsStore.Save(_config, _state);
-                        _onStateChanged();
-                        SelectTab("accounts");
-                    }
-                };
-                actions.Children.Add(removeBtn);
-            }
-            Grid.SetColumn(actions, 2);
-            rowGrid.Children.Add(actions);
-
-            var cardBrush = new SolidColorBrush(isActive ? FluentStyles.Win11Blue : _borderSubtle);
-            var card = new Border
-            {
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(16, 12, 16, 12),
-                Margin = new Thickness(0, 0, 0, 4),
-                Background = new SolidColorBrush(_bgCard),
-                BorderBrush = cardBrush,
-                BorderThickness = isActive ? new Thickness(3, 1, 1, 1) : new Thickness(1),
-                Child = rowGrid,
-            };
-            if (!isActive)
-            {
-                card.PointerEntered += (_, _) => cardBrush.Color = _borderHover;
-                card.PointerExited += (_, _) => cardBrush.Color = _borderSubtle;
-            }
-            page.Children.Add(card);
-        }
+        PopulateAccountsList();
+        page.Children.Add(accountsListPanel);
 
         return page;
     }
@@ -818,45 +798,53 @@ public sealed class SettingsWindow : Window
             ? "Control what device hardware and capabilities Calendar can access."
             : "Control what device hardware and capabilities Mail can access.");
 
+        var micToggle = FluentStyles.CreateToggleSwitch(_state.PermMic, _isDark, v =>
+        {
+            _state.PermMic = v;
+            AccountsStore.Save(_config, _state);
+        });
         page.Children.Add(CreateCard("mic", "Microphone",
             isCalendar
                 ? "Allow voice calls and meetings inside Calendar to access your microphone."
                 : "Allow Desktop Mail to access your microphone for audio and voice calls.",
-            FluentStyles.CreateToggleSwitch(_state.PermMic, _isDark, v =>
-            {
-                _state.PermMic = v;
-                AccountsStore.Save(_config, _state);
-            })));
+            micToggle));
 
+        var camToggle = FluentStyles.CreateToggleSwitch(_state.PermCamera, _isDark, v =>
+        {
+            _state.PermCamera = v;
+            AccountsStore.Save(_config, _state);
+        });
         page.Children.Add(CreateCard("camera", "Camera",
             isCalendar
                 ? "Allow video calls and meetings inside Calendar to access your camera."
                 : "Allow Desktop Mail to access your camera for video calls.",
-            FluentStyles.CreateToggleSwitch(_state.PermCamera, _isDark, v =>
-            {
-                _state.PermCamera = v;
-                AccountsStore.Save(_config, _state);
-            })));
+            camToggle));
 
+        var locToggle = FluentStyles.CreateToggleSwitch(_state.PermLocation, _isDark, v =>
+        {
+            _state.PermLocation = v;
+            AccountsStore.Save(_config, _state);
+        });
         page.Children.Add(CreateCard("location", "Location",
             isCalendar
                 ? "Allow Desktop Calendar to access approximate location for event addresses and directions."
                 : "Allow Desktop Mail to access approximate location for security alerts and sign-in verification.",
-            FluentStyles.CreateToggleSwitch(_state.PermLocation, _isDark, v =>
-            {
-                _state.PermLocation = v;
-                AccountsStore.Save(_config, _state);
-            })));
+            locToggle));
 
         var resetBtn = FluentStyles.CreateDangerOutlineButton("Reset stored permissions", _isDark);
         resetBtn.Margin = new Thickness(0, 10, 0, 0);
         resetBtn.HorizontalAlignment = HorizontalAlignment.Left;
-        resetBtn.Click += (_, _) =>
+        resetBtn.Click += async (_, _) =>
         {
             _state.ResetStoredPermissions();
             AccountsStore.Save(_config, _state);
+            micToggle.IsOn = false;
+            camToggle.IsOn = false;
+            locToggle.IsOn = false;
             _onStateChanged();
-            SelectTab("privacy");
+            resetBtn.Content = "Permissions reset";
+            await Task.Delay(1800);
+            resetBtn.Content = "Reset stored permissions";
         };
         page.Children.Add(resetBtn);
 
@@ -1048,8 +1036,13 @@ public sealed class SettingsWindow : Window
                 TextWrapping = TextWrapping.Wrap,
             });
 
-            var linksRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-            HyperlinkButton MakeDebugLink(string text, Action onClick)
+            var linksGrid = new Grid { ColumnSpacing = 20, RowSpacing = 2 };
+            linksGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            linksGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            linksGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            linksGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            HyperlinkButton MakeDebugLink(string text, Action onClick, int row, int col)
             {
                 var link = new HyperlinkButton
                 {
@@ -1059,16 +1052,18 @@ public sealed class SettingsWindow : Window
                     Foreground = new SolidColorBrush(FluentStyles.Win11Blue),
                 };
                 link.Click += (_, _) => onClick();
+                Grid.SetRow(link, row);
+                Grid.SetColumn(link, col);
                 return link;
             }
 
-            linksRow.Children.Add(MakeDebugLink("Startup / Welcome Page", () => _onOpenWelcome()));
-            linksRow.Children.Add(MakeDebugLink("Offline Error Page", () => _onPreviewErrorPage?.Invoke(null)));
-            linksRow.Children.Add(MakeDebugLink("Timeout Error Page", () =>
-                _onPreviewErrorPage?.Invoke($"Connection timed out while reaching {service} servers (ERR_TIMED_OUT).")));
-            linksRow.Children.Add(MakeDebugLink("Reset to Live View", () => _onClearErrorPage?.Invoke()));
+            linksGrid.Children.Add(MakeDebugLink("Startup / Welcome Page", () => _onOpenWelcome(), 0, 0));
+            linksGrid.Children.Add(MakeDebugLink("Offline Error Page", () => _onPreviewErrorPage?.Invoke(null), 0, 1));
+            linksGrid.Children.Add(MakeDebugLink("Timeout Error Page", () =>
+                _onPreviewErrorPage?.Invoke($"Connection timed out while reaching {service} servers (ERR_TIMED_OUT)."), 1, 0));
+            linksGrid.Children.Add(MakeDebugLink("Reset to Live View", () => _onClearErrorPage?.Invoke(), 1, 1));
 
-            debugStack.Children.Add(linksRow);
+            debugStack.Children.Add(linksGrid);
             page.Children.Add(WrapInCardBorder(debugStack));
         }
 
