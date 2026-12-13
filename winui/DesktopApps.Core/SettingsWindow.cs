@@ -702,31 +702,7 @@ public sealed class SettingsWindow : Window
                 });
                 if (isActive)
                 {
-                    var activeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
-                    activeRow.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
-                    {
-                        Width = 6,
-                        Height = 6,
-                        Fill = new SolidColorBrush(FluentStyles.Win11Blue),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                    activeRow.Children.Add(new TextBlock
-                    {
-                        Text = "Active",
-                        FontSize = 11,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(FluentStyles.Win11Blue),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                    nameRow.Children.Add(new Border
-                    {
-                        CornerRadius = new CornerRadius(10),
-                        Padding = new Thickness(8, 2, 8, 2),
-                        Background = new SolidColorBrush(Color.FromArgb(16, 0x00, 0x78, 0xD4)),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(44, 0x00, 0x78, 0xD4)),
-                        BorderThickness = new Thickness(1),
-                        Child = activeRow,
-                    });
+                    nameRow.Children.Add(FluentStyles.CreateStatusPill("Active", FluentStyles.Win11Blue));
                 }
                 meta.Children.Add(nameRow);
                 meta.Children.Add(new TextBlock

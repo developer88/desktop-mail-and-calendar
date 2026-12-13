@@ -94,6 +94,10 @@ public class VisualBaselineTests
             {
                 VerifyTitlebarAvatarRendering(actualBmp);
             }
+            else if (name == "11-mail-settings-accounts.png")
+            {
+                VerifyActivePillAlignment(actualBmp);
+            }
 
             var baselinePath = Path.Combine(baselinesDir, name);
             if (updateBaselines)
@@ -161,6 +165,43 @@ public class VisualBaselineTests
         var below = bmp.GetPixel(centerX, Math.Min(bmp.Height - 1, maxRingY + 2));
         Assert.True(above.R >= 240 && above.G >= 240 && above.B >= 240, $"Active ring appears clipped at top (y={minRingY}, above={above}).");
         Assert.True(below.R >= 240 && below.G >= 240 && below.B >= 240, $"Active ring appears clipped at bottom (y={maxRingY}, below={below}).");
+    }
+
+    private static void VerifyActivePillAlignment(Bitmap bmp)
+    {
+        var dotMinY = int.MaxValue;
+        var dotMaxY = int.MinValue;
+        var textMinY = int.MaxValue;
+        var textMaxY = int.MinValue;
+
+        for (var y = 165; y < 198 && y < bmp.Height; y++)
+        {
+            for (var x = 460; x < 540 && x < bmp.Width; x++)
+            {
+                var c = bmp.GetPixel(x, y);
+                if (c.R <= 60 && c.G >= 95 && c.G <= 155 && c.B >= 185)
+                {
+                    if (x < 480)
+                    {
+                        if (y < dotMinY) dotMinY = y;
+                        if (y > dotMaxY) dotMaxY = y;
+                    }
+                    else
+                    {
+                        if (y < textMinY) textMinY = y;
+                        if (y > textMaxY) textMaxY = y;
+                    }
+                }
+            }
+        }
+
+        Assert.True(dotMinY <= dotMaxY, "Could not locate Active pill dot pixels in 11-mail-settings-accounts.png.");
+        Assert.True(textMinY <= textMaxY, "Could not locate Active pill text pixels in 11-mail-settings-accounts.png.");
+        var dotCenterY = (dotMinY + dotMaxY) / 2.0;
+        var textCenterY = (textMinY + textMaxY) / 2.0;
+        Assert.True(
+            Math.Abs(dotCenterY - textCenterY) <= 1.0,
+            $"Active pill dot (centerY={dotCenterY:F1}) is misaligned with 'Active' text (centerY={textCenterY:F1}).");
     }
 
     private static string ResolveWinuiDirectory()

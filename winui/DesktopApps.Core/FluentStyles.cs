@@ -275,6 +275,49 @@ public static class FluentStyles
         return CreateAccentButton(row, accent, accentHover, accentPressed, height, cornerRadius);
     }
 
+    /// <summary>
+    /// Shared status pill badge (e.g. "• Active") with optical vertical alignment between dot and cap-height text.
+    /// </summary>
+    public static Border CreateStatusPill(string text, Color accentColor)
+    {
+        var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Fill = new SolidColorBrush(accentColor),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 1.5, 0, 0),
+        };
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(accentColor),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 1),
+        };
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 5,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        row.Children.Add(dot);
+        row.Children.Add(label);
+
+        return new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(8, 2, 8, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Color.FromArgb(16, accentColor.R, accentColor.G, accentColor.B)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(44, accentColor.R, accentColor.G, accentColor.B)),
+            BorderThickness = new Thickness(1),
+            Child = row,
+        };
+    }
+
     public static Style CreateCleanFlyoutPresenterStyle(bool isDark)
     {
         var style = new Style(typeof(FlyoutPresenter));
