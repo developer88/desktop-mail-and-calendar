@@ -133,4 +133,90 @@ public static class ContentScriptLoader
 
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Builds a script that opens Google Calendar's in-page quick-create event dialog
+    /// (focusing an already-open visible dialog, or clicking Create -> Event with 'c' shortcut fallback).
+    /// </summary>
+    public static string BuildCalendarNewEventScript()
+    {
+        return """
+        (function() {
+            function isVisible(el) {
+                if (!el || el.hidden) return false;
+                if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]')) return false;
+                let cur = el;
+                while (cur && cur.nodeType === 1) {
+                    const cs = getComputedStyle(cur);
+                    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+                    cur = cur.parentElement;
+                }
+                return true;
+            }
+
+            const visibleInputs = Array.from(document.querySelectorAll(
+                '[role="dialog"] input[aria-label="Add title"], [role="dialog"] input[placeholder*="Add title"], [role="dialog"] input[type="text"]'
+            )).filter(isVisible);
+            if (visibleInputs.length > 0) {
+                visibleInputs[0].focus();
+                return 'focused';
+            }
+
+            const createSelectors = [
+                'button[aria-label="Create"]',
+                '[role="button"][aria-label="Create"]',
+                '[data-is-create-button]',
+                'button[jsname="todz4c"]'
+            ];
+            let createBtn = null;
+            for (const sel of createSelectors) {
+                const match = Array.from(document.querySelectorAll(sel)).find(isVisible);
+                if (match) { createBtn = match; break; }
+            }
+            if (!createBtn) {
+                createBtn = Array.from(document.querySelectorAll('button[aria-haspopup="menu"], [role="button"][aria-haspopup="menu"]'))
+                    .find(el => isVisible(el) && (el.textContent || '').toLowerCase().includes('create')) || null;
+            }
+
+            if (createBtn) {
+                createBtn.click();
+                let attempts = 0;
+                const pickEvent = () => {
+                    const openedInputs = Array.from(document.querySelectorAll(
+                        '[role="dialog"] input[aria-label="Add title"], [role="dialog"] input[placeholder*="Add title"]'
+                    )).filter(isVisible);
+                    if (openedInputs.length > 0) {
+                        openedInputs[0].focus();
+                        return;
+                    }
+                    const eventItem = Array.from(document.querySelectorAll('[role="menuitem"][data-key="event"], [role="menuitem"], [role="menuitemradio"], [role="option"]'))
+                        .find(el => {
+                            if (!isVisible(el)) return false;
+                            if (el.getAttribute('data-key') === 'event') return true;
+                            const txt = (el.textContent || '').trim().toLowerCase();
+                            return txt === 'event' || (txt.startsWith('event') && !txt.includes('appointment'));
+                        });
+                    if (eventItem) {
+                        eventItem.click();
+                        return;
+                    }
+                    if (++attempts < 5) {
+                        setTimeout(pickEvent, 80);
+                    }
+                };
+                setTimeout(pickEvent, 80);
+                return 'clicked_create';
+            }
+
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+            const opts = { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true, cancelable: true };
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keydown', opts));
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keypress', opts));
+            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keyup', opts));
+            return 'key_c';
+        })();
+        """;
+    }
 }

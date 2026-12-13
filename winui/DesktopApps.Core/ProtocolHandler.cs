@@ -185,6 +185,15 @@ public static class ProtocolHandler
     public static bool IsNewEventRequest(string[] args) =>
         Array.Exists(args, a => a.Trim().Trim('"').Equals("--new-event", StringComparison.OrdinalIgnoreCase));
 
+    public static bool NeedsCalendarGridRedirectForNewEvent(string? currentUrl)
+    {
+        if (string.IsNullOrWhiteSpace(currentUrl)) return false;
+        return currentUrl.Contains("/tasks", StringComparison.OrdinalIgnoreCase)
+            || currentUrl.Contains("/eventedit", StringComparison.OrdinalIgnoreCase)
+            || currentUrl.Contains("/settings", StringComparison.OrdinalIgnoreCase)
+            || currentUrl.Contains("/trash", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string? ResolveActivationUrl(string[] args, AppKind kind)
     {
         foreach (var rawArg in args)
@@ -216,6 +225,7 @@ public static class ProtocolHandler
                 {
                     case "--today":
                     case "--day": return "https://calendar.google.com/calendar/u/0/r/day";
+                    case "--5-days-week": return "https://calendar.google.com/calendar/u/0/r/customday";
                     case "--week": return "https://calendar.google.com/calendar/u/0/r/week";
                     case "--tasks": return "https://calendar.google.com/calendar/u/0/r/tasks";
                 }

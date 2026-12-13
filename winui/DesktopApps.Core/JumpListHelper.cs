@@ -27,6 +27,7 @@ public static class JumpListHelper
         new("New Event", "Create a new calendar event", "--new-event"),
         new("Go to Today", "View today's schedule", "--url=https://calendar.google.com/calendar/u/0/r/day"),
         new("Day View", "View schedule for the day", "--url=https://calendar.google.com/calendar/u/0/r/day"),
+        new("5-Days Week", "View schedule for 5 days", "--url=https://calendar.google.com/calendar/u/0/r/customday"),
         new("Week View", "View schedule for the week", "--url=https://calendar.google.com/calendar/u/0/r/week"),
         new("Tasks", "View your tasks", "--url=https://calendar.google.com/calendar/u/0/r/tasks"),
     ];

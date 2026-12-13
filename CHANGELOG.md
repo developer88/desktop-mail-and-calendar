@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-rc4] - 2026-12-13
+
+### Added
+- **Native Windows 11 (WinUI 3) Shell:** Rebuilt Desktop Mail and Desktop Calendar as native Windows 11 WinUI 3 applications with Fluent 2 styling, crisp DPI-aware window and Alt+Tab icons, and neutral Settings and Welcome dialogs.
+- **Per-Account Adaptive Mail Titlebar:** Desktop Mail now shows a subtle iridescent waiting shimmer while your inbox loads, then smoothly fills the titlebar with a center-dot splash wave matching the top edge of your active Gmail theme. Each account remembers its own color and switches instantly without animation.
+- **Quick-Create Event & 5-Days Week Taskbar Shortcuts:** Right-clicking Desktop Calendar on the taskbar now includes a **5-Days Week** view shortcut, and **New Event** opens the in-page quick-create event popup directly on your calendar (automatically switching from Tasks back to the calendar view when needed).
+- **Polished Account Switcher & Settings:** Added overlapping circular profile avatars in the titlebar with smooth hover transitions, unclipped active rings, and click-anywhere account cards in Settings.
+
+### Fixed
+- **Google Sign-In & Profile Avatars:** Kept all Google sign-in and verification redirects inside the app window, cleared stale unread indicators on signed-out accounts, and ensured real account photos are cached instead of decorative rings.
+- **Titlebar Alignment & Taskbar Unread Badge:** Eliminated the 1px gap beneath the window close/minimize/maximize buttons, rendered the Mail unread badge at exact native DPI size, and prevented Settings tabs from blinking when toggling privacy or account options.
+
 ## [1.0.0-rc3] - 2026-12-12
 
 ### Added

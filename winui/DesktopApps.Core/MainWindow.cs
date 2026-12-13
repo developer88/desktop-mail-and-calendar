@@ -1142,7 +1142,7 @@ public sealed class MainWindow : Window
                 else if (_config.Kind == AppKind.Calendar && _pendingNewEventDialog)
                 {
                     _pendingNewEventDialog = false;
-                    _ = TriggerCalendarNewEventDialogAsync();
+                    _ = TriggerCalendarNewEventDialogAfterLoadAsync();
                 }
             }
             else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
@@ -1676,57 +1676,35 @@ public sealed class MainWindow : Window
         _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);
     }
 
+    private async Task TriggerCalendarNewEventDialogAfterLoadAsync()
+    {
+        await Task.Delay(250);
+        await TriggerCalendarNewEventDialogAsync();
+    }
+
     private async Task TriggerCalendarNewEventDialogAsync()
     {
         if (_config.Kind != AppKind.Calendar) return;
-        if (ActiveWebView?.CoreWebView2 is not { } core
+        if (ActiveWebView is not { } activeWv || activeWv.CoreWebView2 is not { } core
             || NavigationPolicy.ClassifyUrl(core.Source, AppKind.Calendar) != UrlCategory.InApp)
         {
             _pendingNewEventDialog = true;
             return;
         }
 
-        if (core.Source.Contains("/eventedit", StringComparison.OrdinalIgnoreCase))
+        if (ProtocolHandler.NeedsCalendarGridRedirectForNewEvent(core.Source))
         {
             _pendingNewEventDialog = true;
             core.Navigate(_config.InitialUrl);
             return;
         }
 
-        const string script = """
-        (function() {
-            const existingInput = document.querySelector('[role="dialog"] input[aria-label="Add title"], [role="dialog"] input[placeholder*="Add title"]');
-            if (existingInput) {
-                existingInput.focus();
-                return 'focused';
-            }
-            if (document.activeElement && typeof document.activeElement.blur === 'function') {
-                document.activeElement.blur();
-            }
-            const opts = { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true, cancelable: true };
-            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keydown', opts));
-            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keypress', opts));
-            (document.body || document.documentElement).dispatchEvent(new KeyboardEvent('keyup', opts));
-
-            setTimeout(() => {
-                if (document.querySelector('[role="dialog"]')) return;
-                const createBtn = document.querySelector('button[aria-label="Create"], [role="button"][aria-label="Create"], [data-is-create-button]');
-                if (createBtn) {
-                    createBtn.click();
-                    setTimeout(() => {
-                        const eventItem = Array.from(document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]'))
-                            .find(el => (el.textContent || '').trim().toLowerCase() === 'event');
-                        if (eventItem) eventItem.click();
-                    }, 80);
-                }
-            }, 140);
-            return 'triggered';
-        })();
-        """;
+        activeWv.Focus(FocusState.Programmatic);
+        await Task.Delay(60);
 
         try
         {
-            await core.ExecuteScriptAsync(script);
+            await core.ExecuteScriptAsync(ContentScriptLoader.BuildCalendarNewEventScript());
         }
         catch
         {
