@@ -34,10 +34,10 @@ public sealed class TitleBarAccountStack : Grid
 
     private static readonly Color[] AvatarPalette =
     [
-        Color.FromArgb(255, 0x25, 0x63, 0xEB),
-        Color.FromArgb(255, 0x0D, 0x94, 0x88),
-        Color.FromArgb(255, 0xEA, 0x58, 0x0C),
-        Color.FromArgb(255, 0x7C, 0x3A, 0xED),
+        Color.FromArgb(255, 0x0F, 0x6C, 0xBD), // Fluent Blue
+        Color.FromArgb(255, 0x0E, 0x7C, 0x7B), // Fluent Teal
+        Color.FromArgb(255, 0xC4, 0x3E, 0x1C), // Fluent Terracotta
+        Color.FromArgb(255, 0x6B, 0x4C, 0x9A), // Fluent Plum
     ];
 
     private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _itemRefs = new();
@@ -196,10 +196,10 @@ public sealed class TitleBarAccountStack : Grid
         Visibility = Visibility.Visible;
         var ringSeparator = isDarkBar ? Color.FromArgb(255, 0x24, 0x24, 0x24) : Colors.White;
 
-        // Render in reverse order with explicit Margin offsets so account 0 sits cleanly ON TOP of account 1 (Jira stack)
-        // Use 28x28 hit/render box around the 24x24 active ring so there are 2 full DIPs of clearance on all 4 sides.
+        // Render in reverse order with explicit Margin offsets so account 0 sits cleanly ON TOP of account 1 (Jira stack).
+        // Refined Fluent 2 proportions: 20px avatar, 22px titlebar-colored cutout, 25px 1.5px active ring inside 28x28 box.
         const int boxPx = 28;
-        const int stepPx = 15;
+        const int stepPx = 16;
         Width = boxPx + (state.Accounts.Count - 1) * stepPx;
         Height = boxPx;
 
@@ -226,7 +226,7 @@ public sealed class TitleBarAccountStack : Grid
                 Width = 24,
                 Height = 24,
                 Stroke = new SolidColorBrush(FluentStyles.Win11Blue),
-                StrokeThickness = 1.75,
+                StrokeThickness = 1.5,
                 Opacity = isActive ? 1.0 : 0.0,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -244,8 +244,8 @@ public sealed class TitleBarAccountStack : Grid
 
             avatarContent.Children.Add(new Ellipse
             {
-                Width = 18,
-                Height = 18,
+                Width = 19,
+                Height = 19,
                 Fill = new SolidColorBrush(AvatarPalette[i % AvatarPalette.Length]),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -259,6 +259,7 @@ public sealed class TitleBarAccountStack : Grid
                 Foreground = new SolidColorBrush(Colors.White),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 0.5),
             });
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
@@ -267,9 +268,9 @@ public sealed class TitleBarAccountStack : Grid
             {
                 avatarContent.Children.Add(new Border
                 {
-                    Width = 18,
-                    Height = 18,
-                    CornerRadius = new CornerRadius(9),
+                    Width = 19,
+                    Height = 19,
+                    CornerRadius = new CornerRadius(9.5),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new Image
@@ -286,10 +287,10 @@ public sealed class TitleBarAccountStack : Grid
                 Height = 7,
                 Fill = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x40, 0x34)),
                 Stroke = new SolidColorBrush(ringSeparator),
-                StrokeThickness = 1.5,
+                StrokeThickness = 1.25,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 2, 0),
+                Margin = new Thickness(0, 1, 1, 0),
                 Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed,
             };
             Canvas.SetZIndex(dot, 10);
