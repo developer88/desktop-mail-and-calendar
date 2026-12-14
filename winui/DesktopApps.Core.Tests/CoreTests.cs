@@ -166,6 +166,35 @@ public class CoreTests
     }
 
     [Fact]
+    public void AccountsState_RemoveActiveAccount_FallsBackToFirstAndTracksWasActive()
+    {
+        var state = new AccountsState();
+        state.Accounts[0].Email = "primary@example.com";
+        var acc2 = state.AddAccount();
+        var acc3 = state.AddAccount();
+        var acc4 = state.AddAccount();
+        var acc5 = state.AddAccount();
+
+        // Select the second (logged-out) account as active, then remove accounts 2..5.
+        state.ActiveAccountId = acc2.Id;
+        Assert.True(state.RemoveAccount(acc2.Id, out var wasActive2));
+        Assert.True(wasActive2);
+        Assert.Equal("default", state.ActiveAccountId);
+
+        Assert.True(state.RemoveAccount(acc3.Id, out var wasActive3));
+        Assert.False(wasActive3);
+        Assert.True(state.RemoveAccount(acc4.Id, out var wasActive4));
+        Assert.False(wasActive4);
+        Assert.True(state.RemoveAccount(acc5.Id, out var wasActive5));
+        Assert.False(wasActive5);
+
+        Assert.Single(state.Accounts);
+        Assert.Equal("default", state.ActiveAccountId);
+        Assert.False(state.RemoveAccount("default", out var wasActiveDefault));
+        Assert.False(wasActiveDefault);
+    }
+
+    [Fact]
     public void ToastBridge_ExtractsVideoCallUrlAndFormatsContent()
     {
         var url = ToastBridge.ExtractVideoCallUrl("Meeting starting now: (https://meet.google.com/abc-defg-hij).");

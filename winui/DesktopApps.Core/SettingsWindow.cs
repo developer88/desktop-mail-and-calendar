@@ -23,6 +23,7 @@ public sealed class SettingsWindow : Window
     private readonly Action _onStateChanged;
     private readonly Action<string> _onSwitchAccount;
     private readonly Action _onAddAccount;
+    private readonly Action<string>? _onRemoveAccount;
     private readonly Action _onOpenWelcome;
     private readonly Func<(bool PrimaryOk, string? PrimaryErr, bool TasksOk, string? TasksErr)>? _onApplyHotkeys;
     private readonly Action? _onFocusParentApp;
@@ -64,13 +65,15 @@ public sealed class SettingsWindow : Window
         Func<(bool PrimaryOk, string? PrimaryErr, bool TasksOk, string? TasksErr)>? onApplyHotkeys = null,
         Action? onFocusParentApp = null,
         Action<string?>? onPreviewErrorPage = null,
-        Action? onClearErrorPage = null)
+        Action? onClearErrorPage = null,
+        Action<string>? onRemoveAccount = null)
     {
         _config = config;
         _state = state;
         _onStateChanged = onStateChanged;
         _onSwitchAccount = onSwitchAccount;
         _onAddAccount = onAddAccount;
+        _onRemoveAccount = onRemoveAccount;
         _onOpenWelcome = onOpenWelcome;
         _onApplyHotkeys = onApplyHotkeys;
         _onFocusParentApp = onFocusParentApp;
@@ -722,7 +725,12 @@ public sealed class SettingsWindow : Window
                     removeBtn.Tapped += (_, e) => e.Handled = true;
                     removeBtn.Click += (_, _) =>
                     {
-                        if (_state.RemoveAccount(id))
+                        if (_onRemoveAccount is not null)
+                        {
+                            _onRemoveAccount(id);
+                            PopulateAccountsList();
+                        }
+                        else if (_state.RemoveAccount(id))
                         {
                             AccountsStore.Save(_config, _state);
                             _onStateChanged();

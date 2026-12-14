@@ -127,13 +127,17 @@ public sealed class AccountsState
         return acc;
     }
 
-    public bool RemoveAccount(string id)
+    public bool RemoveAccount(string id) => RemoveAccount(id, out _);
+
+    public bool RemoveAccount(string id, out bool wasActive)
     {
+        wasActive = false;
         if (Accounts.Count <= 1) return false;
         var idx = Accounts.FindIndex(a => a.Id == id);
         if (idx < 0) return false;
+        wasActive = ActiveAccountId == id;
         Accounts.RemoveAt(idx);
-        if (ActiveAccountId == id)
+        if (wasActive)
         {
             ActiveAccountId = Accounts[0].Id;
         }

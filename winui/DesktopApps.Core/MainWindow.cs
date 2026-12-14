@@ -902,6 +902,7 @@ public sealed class MainWindow : Window
 
         var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, profileDir, null);
         await webView.EnsureCoreWebView2Async(env);
+        if (!_accountWebViews.ContainsKey(accountId)) return;
         ConfigureCoreWebView(webView.CoreWebView2, accountId, isSubview: false);
 
         await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
@@ -971,7 +972,8 @@ public sealed class MainWindow : Window
             {
                 SetOfflinePreview(false);
                 FocusMainWindow();
-            }));
+            }),
+            onRemoveAccount: RemoveAccount);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Activate();
     }
@@ -1638,26 +1640,65 @@ public sealed class MainWindow : Window
         if (_accountsState.ActiveAccountId == accountId) return;
         _accountsState.ActiveAccountId = accountId;
         AccountsStore.Save(_config, _accountsState);
-        RefreshAccountSwitcher();
-        if (_config.Kind == AppKind.Mail)
+        ApplyActiveAccountVisuals(accountId);
+        _ = ActivateAccountWebViewAsync(accountId);
+    }
+
+    private void RemoveAccount(string accountId)
+    {
+        if (!_accountsState.RemoveAccount(accountId, out var wasActive)) return;
+        AccountsStore.Save(_config, _accountsState);
+
+        _accountTitleBarColors.Remove(accountId);
+        if (_accountWebViews.Remove(accountId, out var removedWv))
         {
-            _mailTitleBarSampleCts?.Cancel();
-            StopSplashWave();
-            var isAuth = _accountWebViews.TryGetValue(accountId, out var targetWv)
-                && targetWv.CoreWebView2 is { } targetCore
-                && NavigationPolicy.ClassifyUrl(targetCore.Source, _config.Kind) == UrlCategory.Auth;
-            if (!isAuth && _accountTitleBarColors.TryGetValue(accountId, out var cachedColor))
+            _webViewHost.Children.Remove(removedWv);
+            try
             {
-                SetTitleBarLoading(false);
-                ApplyTitleBarColors(cachedColor, animate: false);
+                removedWv.Close();
             }
-            else
+            catch
             {
-                ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
-                SetTitleBarLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
+                // Ignore disposal errors on already-closed WebView2
             }
         }
-        _ = ActivateAccountWebViewAsync(accountId);
+
+        UpdateUnreadBadge();
+        if (wasActive)
+        {
+            if (_subviewWebView.Visibility == Visibility.Visible)
+            {
+                CloseSubview();
+            }
+            ApplyActiveAccountVisuals(_accountsState.ActiveAccountId);
+            _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);
+        }
+        else
+        {
+            RefreshAccountSwitcher();
+        }
+    }
+
+    private void ApplyActiveAccountVisuals(string accountId)
+    {
+        RefreshAccountSwitcher();
+        if (_config.Kind != AppKind.Mail) return;
+
+        _mailTitleBarSampleCts?.Cancel();
+        StopSplashWave();
+        var isAuth = _accountWebViews.TryGetValue(accountId, out var targetWv)
+            && targetWv.CoreWebView2 is { } targetCore
+            && NavigationPolicy.ClassifyUrl(targetCore.Source, _config.Kind) == UrlCategory.Auth;
+        if (!isAuth && _accountTitleBarColors.TryGetValue(accountId, out var cachedColor))
+        {
+            SetTitleBarLoading(false);
+            ApplyTitleBarColors(cachedColor, animate: false);
+        }
+        else
+        {
+            ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+            SetTitleBarLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
+        }
     }
 
     private void AddNewAccount()
