@@ -39,10 +39,11 @@ echo ""
 echo "-> [1/4] Auditing Node.js dependencies (npm audit)..."
 npm audit
 
-# Step 2: Build WinUI 3 Release Apps & NSIS Installers into dist/
+# Step 2: Build WinUI 3 Release & Debug Preview Apps & NSIS Installers into dist/ and dist-debug/
 echo ""
-echo "-> [2/4] Building WinUI 3 Release apps and High-DPI NSIS installers..."
+echo "-> [2/4] Building WinUI 3 Release & Debug Preview apps and High-DPI NSIS installers..."
 npm run dist:winui
+npm run dist:winui:debug
 
 # Step 3: Run WinUI 3 Unit & Visual Baseline Tests
 echo ""

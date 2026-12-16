@@ -19,7 +19,7 @@ assert.strictEqual(
 for (const forbidden of ['cargo ', 'tauri', 'Cargo.toml']) {
   assert.ok(!ciSh.includes(forbidden), `scripts/ci.sh must not reference legacy "${forbidden}"`);
 }
-for (const check of ['npm audit', 'npm run dist:winui', 'npm run build', 'npm run test:dotnet', 'npm run test:ui', 'npm run test:e2e']) {
+for (const check of ['npm audit', 'npm run dist:winui', 'npm run dist:winui:debug', 'npm run build', 'npm run test:dotnet', 'npm run test:ui', 'npm run test:e2e']) {
   assert.ok(ciSh.includes(check), `scripts/ci.sh must include "${check}"`);
 }
 console.log('PASS: scripts/ci.sh uses LF and runs WinUI 3 + Node CI without Rust.');
