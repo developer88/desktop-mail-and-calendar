@@ -299,18 +299,18 @@ VIAddVersionKey "OriginalFilename" "${config.installerName}"
 
 Function .onInit
   InitPluginsDir
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
 FunctionEnd
 
 Function un.onInit
   InitPluginsDir
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
 FunctionEnd
 
 Section "Install"
   DetailPrint "Closing running instances of ${config.appName}..."
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM "${config.binaryName}"'
+  Sleep 500
   nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
-  Sleep 1000
+  Sleep 500
 
   SetOverwrite on
   SetOutPath "$INSTDIR"
@@ -348,8 +348,10 @@ SectionEnd
 
 Section "Uninstall"
   DetailPrint "Closing running instances of ${config.appName}..."
+  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM "${config.binaryName}"'
+  Sleep 500
   nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
-  Sleep 1000
+  Sleep 500
 
   Delete "$DESKTOP\\${config.appName}.lnk"
   Delete "$SMPROGRAMS\\${config.appName}\\${config.appName}.lnk"
@@ -358,6 +360,7 @@ Section "Uninstall"
 
   RMDir /r "$INSTDIR"
 
+  DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${config.appId}"
   DeleteRegKey HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}"
   DeleteRegKey HKCU "Software\\${config.appId}"
 

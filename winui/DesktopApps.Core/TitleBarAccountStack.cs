@@ -42,6 +42,7 @@ public sealed class TitleBarAccountStack : Grid
     ];
 
     private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _itemRefs = new();
+    private readonly Dictionary<string, (DateTime LastWriteUtc, BitmapImage Image)> _avatarBitmapCache = new(StringComparer.OrdinalIgnoreCase);
     private string? _lastStateSig;
     private string? _lastStructureSig;
 
@@ -132,21 +133,34 @@ public sealed class TitleBarAccountStack : Grid
         }
     }
 
-    private static BitmapImage? TryCreateAvatarBitmap(string cachedPath)
+    public void InvalidateAvatarCache(DesktopAppConfig config, string accountId)
+    {
+        var path = GetCachedAvatarPath(config, accountId);
+        _avatarBitmapCache.Remove(path);
+    }
+
+    private BitmapImage? TryCreateAvatarBitmap(string cachedPath)
     {
         if (File.Exists(cachedPath))
         {
             try
             {
+                var lastWriteUtc = File.GetLastWriteTimeUtc(cachedPath);
+                if (_avatarBitmapCache.TryGetValue(cachedPath, out var cached) && cached.LastWriteUtc == lastWriteUtc)
+                {
+                    return cached.Image;
+                }
+
                 var bytes = File.ReadAllBytes(cachedPath);
                 if (!IsOpaqueAvatarImage(bytes))
                 {
+                    _avatarBitmapCache.Remove(cachedPath);
                     try { File.Delete(cachedPath); } catch { }
                     return null;
                 }
                 if (bytes.Length >= 64)
                 {
-                    var ras = new InMemoryRandomAccessStream();
+                    using var ras = new InMemoryRandomAccessStream();
                     ras.WriteAsync(bytes.AsBuffer()).AsTask().GetAwaiter().GetResult();
                     ras.Seek(0);
                     var bmp = new BitmapImage
@@ -155,6 +169,7 @@ public sealed class TitleBarAccountStack : Grid
                         DecodePixelHeight = 48,
                     };
                     bmp.SetSource(ras);
+                    _avatarBitmapCache[cachedPath] = (lastWriteUtc, bmp);
                     return bmp;
                 }
             }
@@ -164,6 +179,7 @@ public sealed class TitleBarAccountStack : Grid
             }
         }
 
+        _avatarBitmapCache.Remove(cachedPath);
         return null;
     }
 

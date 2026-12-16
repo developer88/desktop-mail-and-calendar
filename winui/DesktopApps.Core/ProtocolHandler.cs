@@ -77,7 +77,29 @@ public static class ProtocolHandler
         return new MailtoData(to, cc, bcc, subject, body);
     }
 
-    public static string ToMailComposeUrl(MailtoData data)
+    public static string ExtractAccountPrefix(string? currentUrl, AppKind kind)
+    {
+        if (!string.IsNullOrWhiteSpace(currentUrl) && Uri.TryCreate(currentUrl, UriKind.Absolute, out var uri))
+        {
+            var host = uri.Host.ToLowerInvariant();
+            var expectedRoot = kind == AppKind.Mail ? "mail.google." : "calendar.google.";
+            var expectedSeg = kind == AppKind.Mail ? "mail" : "calendar";
+            if (host == $"{expectedRoot}com" || host.StartsWith(expectedRoot, StringComparison.Ordinal))
+            {
+                var segs = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (segs.Length >= 3 && segs[0] == expectedSeg && segs[1] == "u" && uint.TryParse(segs[2], out var idx))
+                {
+                    return $"u/{idx}";
+                }
+            }
+        }
+        return "u/0";
+    }
+
+    public static string MailComposeTargetUrl(string? currentUrl = null) =>
+        $"https://mail.google.com/mail/{ExtractAccountPrefix(currentUrl, AppKind.Mail)}/#inbox?compose=new";
+
+    public static string ToMailComposeUrl(MailtoData data, string? currentUrl = null)
     {
         var pairs = new List<string> { "view=cm", "fs=1", "tf=1" };
         if (!string.IsNullOrEmpty(data.To)) pairs.Add($"to={Uri.EscapeDataString(data.To)}");
@@ -85,10 +107,11 @@ public static class ProtocolHandler
         if (!string.IsNullOrEmpty(data.Body)) pairs.Add($"body={Uri.EscapeDataString(data.Body)}");
         if (!string.IsNullOrEmpty(data.Cc)) pairs.Add($"cc={Uri.EscapeDataString(data.Cc)}");
         if (!string.IsNullOrEmpty(data.Bcc)) pairs.Add($"bcc={Uri.EscapeDataString(data.Bcc)}");
-        return $"https://mail.google.com/mail/?{string.Join("&", pairs)}";
+        var prefix = string.IsNullOrWhiteSpace(currentUrl) ? "" : $"{ExtractAccountPrefix(currentUrl, AppKind.Mail)}/";
+        return $"https://mail.google.com/mail/{prefix}?{string.Join("&", pairs)}";
     }
 
-    public static string ToCalendarSubscribeUrl(string feedUrl)
+    public static string ToCalendarSubscribeUrl(string feedUrl, string? currentUrl = null)
     {
         string httpUrl;
         if (feedUrl.StartsWith("webcals://", StringComparison.OrdinalIgnoreCase))
@@ -102,11 +125,12 @@ public static class ProtocolHandler
         else
             httpUrl = feedUrl;
 
-        return $"https://calendar.google.com/calendar/u/0/r/settings/addcalendar?cid={Uri.EscapeDataString(httpUrl)}";
+        var prefix = ExtractAccountPrefix(currentUrl, AppKind.Calendar);
+        return $"https://calendar.google.com/calendar/{prefix}/r/settings/addcalendar?cid={Uri.EscapeDataString(httpUrl)}";
     }
 
-    public static string CalendarImportExportUrl() =>
-        "https://calendar.google.com/calendar/u/0/r/settings/export";
+    public static string CalendarImportExportUrl(string? currentUrl = null) =>
+        $"https://calendar.google.com/calendar/{ExtractAccountPrefix(currentUrl, AppKind.Calendar)}/r/settings/export";
 
     public static IcsEventData? ParseIcsContent(string ics)
     {
@@ -165,7 +189,7 @@ public static class ProtocolHandler
         return eventCount == 1 ? new IcsEventData(summary, desc, loc, start, end) : null;
     }
 
-    public static string ToCalendarEventUrl(IcsEventData ev)
+    public static string ToCalendarEventUrl(IcsEventData ev, string? currentUrl = null)
     {
         var pairs = new List<string>();
         if (!string.IsNullOrEmpty(ev.Summary)) pairs.Add($"text={Uri.EscapeDataString(ev.Summary)}");
@@ -176,7 +200,8 @@ public static class ProtocolHandler
         }
         if (!string.IsNullOrEmpty(ev.Description)) pairs.Add($"details={Uri.EscapeDataString(ev.Description)}");
         if (!string.IsNullOrEmpty(ev.Location)) pairs.Add($"location={Uri.EscapeDataString(ev.Location)}");
-        return $"https://calendar.google.com/calendar/u/0/r/eventedit?{string.Join("&", pairs)}";
+        var prefix = ExtractAccountPrefix(currentUrl, AppKind.Calendar);
+        return $"https://calendar.google.com/calendar/{prefix}/r/eventedit?{string.Join("&", pairs)}";
     }
 
     private static string UnescapeIcsText(string s) =>
@@ -194,8 +219,17 @@ public static class ProtocolHandler
             || currentUrl.Contains("/trash", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string? ResolveActivationUrl(string[] args, AppKind kind)
+    private static string ApplyAccountPrefixToUrl(string url, string accountPrefix, AppKind kind)
     {
+        if (accountPrefix == "u/0") return url;
+        var rootSeg = kind == AppKind.Mail ? "/mail/u/0/" : "/calendar/u/0/";
+        var replacement = kind == AppKind.Mail ? $"/mail/{accountPrefix}/" : $"/calendar/{accountPrefix}/";
+        return url.Replace(rootSeg, replacement, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string? ResolveActivationUrl(string[] args, AppKind kind, string? currentUrl = null)
+    {
+        var accountPrefix = ExtractAccountPrefix(currentUrl, kind);
         foreach (var rawArg in args)
         {
             if (string.IsNullOrWhiteSpace(rawArg)) continue;
@@ -205,18 +239,19 @@ public static class ProtocolHandler
             {
                 if (trimmed is "--compose" or "-c" or "--new-message")
                 {
-                    return "https://mail.google.com/mail/u/0/#inbox?compose=new";
+                    return $"https://mail.google.com/mail/{accountPrefix}/#inbox?compose=new";
                 }
                 if (trimmed.StartsWith("--url=", StringComparison.OrdinalIgnoreCase)
                     || trimmed.StartsWith("--nav=", StringComparison.OrdinalIgnoreCase))
                 {
                     var u = trimmed[6..];
-                    if (NavigationPolicy.ClassifyUrl(u, AppKind.Mail) == UrlCategory.InApp) return u;
+                    if (NavigationPolicy.ClassifyUrl(u, AppKind.Mail) == UrlCategory.InApp)
+                        return ApplyAccountPrefixToUrl(u, accountPrefix, AppKind.Mail);
                 }
                 var mailto = ParseMailtoUrl(trimmed);
                 if (mailto is not null)
                 {
-                    return ToMailComposeUrl(mailto);
+                    return ToMailComposeUrl(mailto, currentUrl);
                 }
             }
             else if (kind == AppKind.Calendar)
@@ -224,23 +259,24 @@ public static class ProtocolHandler
                 switch (trimmed.ToLowerInvariant())
                 {
                     case "--today":
-                    case "--day": return "https://calendar.google.com/calendar/u/0/r/day";
-                    case "--5-days-week": return "https://calendar.google.com/calendar/u/0/r/customday";
-                    case "--week": return "https://calendar.google.com/calendar/u/0/r/week";
-                    case "--tasks": return "https://calendar.google.com/calendar/u/0/r/tasks";
+                    case "--day": return $"https://calendar.google.com/calendar/{accountPrefix}/r/day";
+                    case "--5-days-week": return $"https://calendar.google.com/calendar/{accountPrefix}/r/customday";
+                    case "--week": return $"https://calendar.google.com/calendar/{accountPrefix}/r/week";
+                    case "--tasks": return $"https://calendar.google.com/calendar/{accountPrefix}/r/tasks";
                 }
 
                 if (trimmed.StartsWith("--url=", StringComparison.OrdinalIgnoreCase)
                     || trimmed.StartsWith("--nav=", StringComparison.OrdinalIgnoreCase))
                 {
                     var u = trimmed[6..];
-                    if (NavigationPolicy.ClassifyUrl(u, AppKind.Calendar) == UrlCategory.InApp) return u;
+                    if (NavigationPolicy.ClassifyUrl(u, AppKind.Calendar) == UrlCategory.InApp)
+                        return ApplyAccountPrefixToUrl(u, accountPrefix, AppKind.Calendar);
                 }
 
                 if (trimmed.StartsWith("webcal:", StringComparison.OrdinalIgnoreCase)
                     || trimmed.StartsWith("webcals:", StringComparison.OrdinalIgnoreCase))
                 {
-                    return ToCalendarSubscribeUrl(trimmed);
+                    return ToCalendarSubscribeUrl(trimmed, currentUrl);
                 }
 
                 if (trimmed.EndsWith(".ics", StringComparison.OrdinalIgnoreCase) && File.Exists(trimmed))
@@ -250,16 +286,16 @@ public static class ProtocolHandler
                         const long maxIcsFileBytes = 10 * 1024 * 1024;
                         if (new FileInfo(trimmed).Length > maxIcsFileBytes)
                         {
-                            return CalendarImportExportUrl();
+                            return CalendarImportExportUrl(currentUrl);
                         }
 
                         var icsText = File.ReadAllText(trimmed);
                         var single = ParseIcsContent(icsText);
-                        return single is not null ? ToCalendarEventUrl(single) : CalendarImportExportUrl();
+                        return single is not null ? ToCalendarEventUrl(single, currentUrl) : CalendarImportExportUrl(currentUrl);
                     }
                     catch
                     {
-                        return CalendarImportExportUrl();
+                        return CalendarImportExportUrl(currentUrl);
                     }
                 }
             }

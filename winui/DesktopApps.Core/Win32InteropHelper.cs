@@ -88,18 +88,36 @@ public static partial class Win32InteropHelper
     [ClassInterface(ClassInterfaceType.None)]
     private class TaskbarList { }
 
+    private static ITaskbarList3? _taskbarList;
+
     public static void SetTaskbarOverlayIcon(IntPtr hwnd, IntPtr hIcon, string? description)
     {
         if (hwnd == IntPtr.Zero) return;
         try
         {
-            var taskbar = (ITaskbarList3)new TaskbarList();
-            taskbar.HrInit();
+            var taskbar = _taskbarList;
+            if (taskbar is null)
+            {
+                taskbar = (ITaskbarList3)new TaskbarList();
+                taskbar.HrInit();
+                _taskbarList = taskbar;
+            }
             taskbar.SetOverlayIcon(hwnd, hIcon, description);
         }
         catch
         {
-            // Ignore if taskbar COM is unavailable
+            // Release stale RCW (e.g. if Explorer restarted) and ignore if taskbar COM is unavailable
+            ReleaseTaskbarList();
+        }
+    }
+
+    public static void ReleaseTaskbarList()
+    {
+        var taskbar = _taskbarList;
+        _taskbarList = null;
+        if (taskbar is not null)
+        {
+            try { Marshal.ReleaseComObject(taskbar); } catch { }
         }
     }
 

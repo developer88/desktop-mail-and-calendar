@@ -21,4 +21,28 @@ assert(installerScript.includes('DesktopCalendar.Url.webcal'), 'build-winui-dist
 assert(installerScript.includes('DesktopCalendar.Assoc.ics'), 'build-winui-dist.js must register DesktopCalendar.Assoc.ics');
 assert(installerScript.includes('.ics\\\\OpenWithProgids'), 'build-winui-dist.js must register .ics OpenWithProgids');
 
+// 4. ProgID consistency between AumidAndProtocolRegistrar.cs and NSIS installer
+const registrar = readWinuiCore('AumidAndProtocolRegistrar.cs');
+for (const progId of ['DesktopMail.Url.mailto', 'DesktopCalendar.Url.webcal', 'DesktopCalendar.Assoc.ics']) {
+  assert(registrar.includes(progId), `AumidAndProtocolRegistrar.cs must use standardized ProgID ${progId}`);
+}
+assert(registrar.includes('"DesktopMail"') && registrar.includes('"DesktopCalendar"'),
+  'AumidAndProtocolRegistrar.cs must register RegisteredApplications keys matching NSIS');
+
+// 5. NSIS uninstaller cleanup & graceful close before force-kill
+assert(installerScript.includes('DeleteRegValue HKCU "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run" "${config.appId}"'),
+  'NSIS Uninstall section must delete Run autostart registry value');
+const onInitMatch = installerScript.match(/Function \.onInit[\s\S]*?FunctionEnd/);
+assert(onInitMatch && !onInitMatch[0].includes('taskkill.exe'),
+  'NSIS .onInit must not abruptly taskkill running apps before user confirms install');
+assert(installerScript.includes('taskkill.exe" /IM "${config.binaryName}"'),
+  'NSIS Install/Uninstall must attempt graceful close before taskkill /F');
+
+// 6. Zoom persistence across account WebViews and subview
+const mainWindow = readWinuiCore('MainWindow.cs');
+assert(mainWindow.includes('ApplyZoomToAllWebViews') && mainWindow.includes('ApplyZoomToWebView(_subviewWebView)'),
+  'MainWindow.cs must apply zoom across all account WebViews and _subviewWebView');
+assert(mainWindow.includes('NavigationPolicy.IsAuthFlow(core.Source)'),
+  'MainWindow.cs must skip zoom script injection on auth flows');
+
 console.log('PASS: WinUI 3 Calendar protocol & .ics file association checks passed.');

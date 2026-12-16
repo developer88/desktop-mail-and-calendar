@@ -170,9 +170,22 @@ public sealed class MainWindow : Window
         Closed += (_, _) =>
         {
             _midnightTimer?.Stop();
+            _mailTitleBarSampleCts?.Cancel();
+            _mailTitleBarSampleCts?.Dispose();
+            _mailTitleBarSampleCts = null;
+            _shimmerStoryboard?.Stop();
+            _shimmerStoryboard = null;
+            _splashStoryboard?.Stop();
+            _splashStoryboard = null;
             UnregisterGlobalHotkeys();
             _welcomeWindow?.Close();
             _settingsWindow?.Close();
+            foreach (var wv in _accountWebViews.Values)
+            {
+                try { wv.Close(); } catch { }
+            }
+            _accountWebViews.Clear();
+            try { _subviewWebView.Close(); } catch { }
             if (_currentCustomIcon != IntPtr.Zero)
             {
                 ThemeAndBadgeHelper.DestroyIcon(_currentCustomIcon);
@@ -184,6 +197,7 @@ public sealed class MainWindow : Window
                 ThemeAndBadgeHelper.DestroyIcon(_currentOverlayIcon);
                 _currentOverlayIcon = IntPtr.Zero;
             }
+            Win32InteropHelper.ReleaseTaskbarList();
             _singleInstance.Dispose();
         };
 
@@ -633,7 +647,7 @@ public sealed class MainWindow : Window
                     var curUrl = wv.Source?.AbsoluteUri ?? "";
                     if (!NavigationPolicy.IsAuthFlow(curUrl))
                     {
-                        wv.Source = new Uri("https://mail.google.com/mail/u/0/#inbox?compose=new");
+                        wv.Source = new Uri(ProtocolHandler.MailComposeTargetUrl(curUrl));
                     }
                 }
                 else if (_config.Kind == AppKind.Calendar)
@@ -861,10 +875,31 @@ public sealed class MainWindow : Window
         {
             _zoomResetButton.Content = $"{Math.Round(_zoomFactor * 100)}%";
         }
-        if (ActiveWebView?.CoreWebView2 is not null)
+        ApplyZoomToAllWebViews();
+    }
+
+    private void ApplyZoomToAllWebViews()
+    {
+        foreach (var wv in _accountWebViews.Values)
         {
-            _ = ActiveWebView.ExecuteScriptAsync($"if(document.body) document.body.style.zoom = '{_zoomFactor:0.##}';");
+            ApplyZoomToWebView(wv);
         }
+        ApplyZoomToWebView(_subviewWebView);
+    }
+
+    private void ApplyZoomToWebView(WebView2 wv)
+    {
+        if (wv.CoreWebView2 is { } core)
+        {
+            ApplyZoomToCore(core);
+        }
+    }
+
+    private void ApplyZoomToCore(CoreWebView2 core)
+    {
+        if (NavigationPolicy.IsAuthFlow(core.Source)) return;
+        var zoomStr = _zoomFactor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        _ = core.ExecuteScriptAsync($"if(document.documentElement) document.documentElement.style.zoom = '{zoomStr}';");
     }
 
     private void ToggleFullscreen()
@@ -882,8 +917,9 @@ public sealed class MainWindow : Window
             kv.Value.Visibility = kv.Key == accountId ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        if (_accountWebViews.ContainsKey(accountId))
+        if (_accountWebViews.TryGetValue(accountId, out var existingWv))
         {
+            ApplyZoomToWebView(existingWv);
             return;
         }
 
@@ -904,6 +940,7 @@ public sealed class MainWindow : Window
         await webView.EnsureCoreWebView2Async(env);
         if (!_accountWebViews.ContainsKey(accountId)) return;
         ConfigureCoreWebView(webView.CoreWebView2, accountId, isSubview: false);
+        ApplyZoomToWebView(webView);
 
         await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
             ContentScriptLoader.BuildWebViewBridgeScript(_config.Kind));
@@ -918,6 +955,7 @@ public sealed class MainWindow : Window
             if (_subviewWebView.CoreWebView2 is { } subCore)
             {
                 ConfigureCoreWebView(subCore, accountId, isSubview: true);
+                ApplyZoomToWebView(_subviewWebView);
             }
         }
 
@@ -1067,6 +1105,10 @@ public sealed class MainWindow : Window
 
         core.NavigationCompleted += (_, args) =>
         {
+            if (args.IsSuccess && Math.Abs(_zoomFactor - 1.0) > 0.001)
+            {
+                ApplyZoomToCore(core);
+            }
             if (isSubview || accountId != _accountsState.ActiveAccountId) return;
             if (!args.IsSuccess && args.WebErrorStatus is CoreWebView2WebErrorStatus.Disconnected
                 or CoreWebView2WebErrorStatus.HostNameNotResolved
@@ -1646,10 +1688,12 @@ public sealed class MainWindow : Window
 
     private void RemoveAccount(string accountId)
     {
+        var removedAccount = _accountsState.Accounts.Find(a => a.Id == accountId);
         if (!_accountsState.RemoveAccount(accountId, out var wasActive)) return;
         AccountsStore.Save(_config, _accountsState);
 
         _accountTitleBarColors.Remove(accountId);
+        _avatarStack.InvalidateAvatarCache(_config, accountId);
         if (_accountWebViews.Remove(accountId, out var removedWv))
         {
             _webViewHost.Children.Remove(removedWv);
@@ -1662,6 +1706,12 @@ public sealed class MainWindow : Window
                 // Ignore disposal errors on already-closed WebView2
             }
         }
+
+        var avatarPath = TitleBarAccountStack.GetCachedAvatarPath(_config, accountId);
+        var profileDir = removedAccount is not null && !string.IsNullOrWhiteSpace(removedAccount.ProfileSubdir)
+            ? _accountsState.GetProfileDirectory(_config, removedAccount)
+            : null;
+        _ = CleanupRemovedAccountFilesAsync(avatarPath, profileDir);
 
         UpdateUnreadBadge();
         if (wasActive)
@@ -1676,6 +1726,37 @@ public sealed class MainWindow : Window
         else
         {
             RefreshAccountSwitcher();
+        }
+    }
+
+    public static async Task CleanupRemovedAccountFilesAsync(string? avatarPath, string? profileDir, int maxAttempts = 6, int delayMs = 300)
+    {
+        if (!string.IsNullOrWhiteSpace(avatarPath))
+        {
+            try
+            {
+                if (File.Exists(avatarPath)) File.Delete(avatarPath);
+            }
+            catch { }
+        }
+
+        if (string.IsNullOrWhiteSpace(profileDir) || !Directory.Exists(profileDir)) return;
+
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            try
+            {
+                Directory.Delete(profileDir, recursive: true);
+                return;
+            }
+            catch when (attempt < maxAttempts - 1)
+            {
+                await Task.Delay(delayMs).ConfigureAwait(false);
+            }
+            catch
+            {
+                return;
+            }
         }
     }
 
@@ -1735,7 +1816,7 @@ public sealed class MainWindow : Window
         if (ProtocolHandler.NeedsCalendarGridRedirectForNewEvent(core.Source))
         {
             _pendingNewEventDialog = true;
-            core.Navigate(_config.InitialUrl);
+            core.Navigate(HotkeyParser.CalendarViewTargetUrl(core.Source, tasksView: false) ?? _config.InitialUrl);
             return;
         }
 
@@ -1762,7 +1843,7 @@ public sealed class MainWindow : Window
             return;
         }
 
-        var url = ProtocolHandler.ResolveActivationUrl(args, _config.Kind);
+        var url = ProtocolHandler.ResolveActivationUrl(args, _config.Kind, ActiveWebView?.Source?.AbsoluteUri);
         if (!string.IsNullOrWhiteSpace(url) && ActiveWebView is { } activeWv)
         {
             activeWv.Source = new Uri(url);

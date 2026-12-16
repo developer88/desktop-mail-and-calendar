@@ -159,13 +159,14 @@ public static partial class AumidAndProtocolRegistrar
                 }
                 using (var urlAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\URLAssociations", true))
                 {
-                    urlAssoc?.SetValue("mailto", "DesktopMail.mailto", RegistryValueKind.String);
+                    urlAssoc?.SetValue("mailto", "DesktopMail.Url.mailto", RegistryValueKind.String);
                 }
                 using (var regApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications", true))
                 {
                     regApps?.SetValue("Desktop Mail", capPath, RegistryValueKind.String);
+                    regApps?.SetValue("DesktopMail", capPath, RegistryValueKind.String);
                 }
-                RegisterProgId("DesktopMail.mailto", "URL:MailTo Protocol", isUrlProtocol: true, config.AppId, "Desktop Mail", iconStr, openCmd);
+                RegisterProgId("DesktopMail.Url.mailto", "URL:MailTo Protocol", isUrlProtocol: true, config.AppId, "Desktop Mail", iconStr, openCmd);
 
                 using (var client = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Desktop Mail", true))
                 {
@@ -192,23 +193,24 @@ public static partial class AumidAndProtocolRegistrar
                 }
                 using (var urlAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\URLAssociations", true))
                 {
-                    urlAssoc?.SetValue("webcal", "DesktopCalendar.webcal", RegistryValueKind.String);
-                    urlAssoc?.SetValue("webcals", "DesktopCalendar.webcal", RegistryValueKind.String);
+                    urlAssoc?.SetValue("webcal", "DesktopCalendar.Url.webcal", RegistryValueKind.String);
+                    urlAssoc?.SetValue("webcals", "DesktopCalendar.Url.webcal", RegistryValueKind.String);
                 }
                 using (var fileAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\FileAssociations", true))
                 {
-                    fileAssoc?.SetValue(".ics", "DesktopCalendar.ics", RegistryValueKind.String);
+                    fileAssoc?.SetValue(".ics", "DesktopCalendar.Assoc.ics", RegistryValueKind.String);
                 }
                 using (var regApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications", true))
                 {
                     regApps?.SetValue("Desktop Calendar", capPath, RegistryValueKind.String);
+                    regApps?.SetValue("DesktopCalendar", capPath, RegistryValueKind.String);
                 }
-                RegisterProgId("DesktopCalendar.webcal", "URL:WebCal Protocol", isUrlProtocol: true, config.AppId, "Desktop Calendar", iconStr, openCmd);
-                RegisterProgId("DesktopCalendar.ics", "iCalendar File", isUrlProtocol: false, config.AppId, "Desktop Calendar", iconStr, openCmd);
+                RegisterProgId("DesktopCalendar.Url.webcal", "URL:WebCal Protocol", isUrlProtocol: true, config.AppId, "Desktop Calendar", iconStr, openCmd);
+                RegisterProgId("DesktopCalendar.Assoc.ics", "iCalendar File", isUrlProtocol: false, config.AppId, "Desktop Calendar", iconStr, openCmd);
 
                 using (var icsOpenWith = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.ics\OpenWithProgids", true))
                 {
-                    icsOpenWith?.SetValue("DesktopCalendar.ics", string.Empty, RegistryValueKind.String);
+                    icsOpenWith?.SetValue("DesktopCalendar.Assoc.ics", string.Empty, RegistryValueKind.String);
                 }
             }
 

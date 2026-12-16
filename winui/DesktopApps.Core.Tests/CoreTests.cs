@@ -599,4 +599,64 @@ public class CoreTests
             }
         }
     }
+
+    [Fact]
+    public void ProtocolHandler_PreservesActiveAccountIndex_ForMailAndCalendar()
+    {
+        const string mailUrl = "https://mail.google.com/mail/u/2/#inbox";
+        const string calUrl = "https://calendar.google.com/calendar/u/3/r/week";
+
+        Assert.Equal("u/2", ProtocolHandler.ExtractAccountPrefix(mailUrl, AppKind.Mail));
+        Assert.Equal("u/3", ProtocolHandler.ExtractAccountPrefix(calUrl, AppKind.Calendar));
+        Assert.Equal("u/0", ProtocolHandler.ExtractAccountPrefix("https://accounts.google.com/v3/signin", AppKind.Mail));
+
+        Assert.Equal("https://mail.google.com/mail/u/2/#inbox?compose=new",
+            ProtocolHandler.MailComposeTargetUrl(mailUrl));
+        Assert.Equal("https://mail.google.com/mail/u/2/#inbox?compose=new",
+            ProtocolHandler.ResolveActivationUrl(["--compose"], AppKind.Mail, mailUrl));
+        Assert.Equal("https://mail.google.com/mail/u/2/#starred",
+            ProtocolHandler.ResolveActivationUrl(["--url=https://mail.google.com/mail/u/0/#starred"], AppKind.Mail, mailUrl));
+
+        var mailto = ProtocolHandler.ParseMailtoUrl("mailto:bob@example.com?subject=Hi");
+        Assert.NotNull(mailto);
+        Assert.StartsWith("https://mail.google.com/mail/u/2/?", ProtocolHandler.ToMailComposeUrl(mailto!, mailUrl));
+
+        Assert.Equal("https://calendar.google.com/calendar/u/3/r/day",
+            ProtocolHandler.ResolveActivationUrl(["--today"], AppKind.Calendar, calUrl));
+        Assert.Equal("https://calendar.google.com/calendar/u/3/r/tasks",
+            ProtocolHandler.ResolveActivationUrl(["--url=https://calendar.google.com/calendar/u/0/r/tasks"], AppKind.Calendar, calUrl));
+        Assert.StartsWith("https://calendar.google.com/calendar/u/3/r/settings/addcalendar?cid=",
+            ProtocolHandler.ToCalendarSubscribeUrl("webcal://example.com/cal.ics", calUrl));
+        Assert.StartsWith("https://calendar.google.com/calendar/u/3/r/eventedit?",
+            ProtocolHandler.ToCalendarEventUrl(new IcsEventData(Summary: "Sync"), calUrl));
+        Assert.Equal("https://calendar.google.com/calendar/u/3/r/settings/export",
+            ProtocolHandler.CalendarImportExportUrl(calUrl));
+    }
+
+    [Fact]
+    public async Task CleanupRemovedAccountFilesAsync_DeletesAvatarAndProfileDirectory()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"dga_cleanup_{Guid.NewGuid():N}");
+        var avatarPath = Path.Combine(tempRoot, "avatars", "acc-test.img");
+        var profileDir = Path.Combine(tempRoot, "profiles", "acc-test");
+        Directory.CreateDirectory(Path.GetDirectoryName(avatarPath)!);
+        Directory.CreateDirectory(Path.Combine(profileDir, "Default"));
+        await File.WriteAllTextAsync(avatarPath, "avatar-bytes");
+        await File.WriteAllTextAsync(Path.Combine(profileDir, "Default", "Cookies"), "cookie-data");
+
+        try
+        {
+            await MainWindow.CleanupRemovedAccountFilesAsync(avatarPath, profileDir, maxAttempts: 2, delayMs: 10);
+
+            Assert.False(File.Exists(avatarPath));
+            Assert.False(Directory.Exists(profileDir));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }
