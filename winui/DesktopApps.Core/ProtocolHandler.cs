@@ -247,6 +247,12 @@ public static class ProtocolHandler
                 {
                     try
                     {
+                        const long maxIcsFileBytes = 10 * 1024 * 1024;
+                        if (new FileInfo(trimmed).Length > maxIcsFileBytes)
+                        {
+                            return CalendarImportExportUrl();
+                        }
+
                         var icsText = File.ReadAllText(trimmed);
                         var single = ParseIcsContent(icsText);
                         return single is not null ? ToCalendarEventUrl(single) : CalendarImportExportUrl();

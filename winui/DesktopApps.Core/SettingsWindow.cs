@@ -79,8 +79,6 @@ public sealed class SettingsWindow : Window
         _onFocusParentApp = onFocusParentApp;
         _onPreviewErrorPage = onPreviewErrorPage;
         _onClearErrorPage = onClearErrorPage;
-        _onApplyHotkeys = onApplyHotkeys;
-        _onFocusParentApp = onFocusParentApp;
 
         _isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
         _bgSidebar = _isDark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Color.FromArgb(255, 0xF3, 0xF3, 0xF3);

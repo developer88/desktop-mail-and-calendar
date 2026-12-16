@@ -88,12 +88,12 @@ public static class NavigationPolicy
         }
 
         var host = uri.Host.ToLowerInvariant();
-        if (host.StartsWith("accounts.google.", StringComparison.Ordinal)
+        if ((IsGoogleHost(host) && (host.StartsWith("accounts.google.", StringComparison.Ordinal)
+                || host.StartsWith("myaccount.google.", StringComparison.Ordinal)
+                || host.StartsWith("consent.google.", StringComparison.Ordinal)))
             || host.EndsWith(".accounts.google.com", StringComparison.Ordinal)
-            || host.StartsWith("myaccount.google.", StringComparison.Ordinal)
             || host == "accounts.youtube.com"
-            || host == "gds.google.com"
-            || host.StartsWith("consent.google.", StringComparison.Ordinal))
+            || host == "gds.google.com")
         {
             return true;
         }

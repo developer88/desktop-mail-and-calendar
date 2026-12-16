@@ -63,7 +63,7 @@ public sealed record DesktopAppConfig(
             return infoAttr.InformationalVersion.Split('+')[0];
         }
 
-        return typeof(DesktopAppConfig).Assembly.GetName().Version?.ToString(3) ?? "1.0.0-rc3";
+        return typeof(DesktopAppConfig).Assembly.GetName().Version?.ToString(3) ?? "1.0.0-rc5";
     }
 
     public static DesktopAppConfig ForMail() => new(

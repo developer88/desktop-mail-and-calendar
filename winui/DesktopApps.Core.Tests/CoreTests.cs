@@ -506,4 +506,97 @@ public class CoreTests
         Assert.Contains("isVisible", newEventScript);
         Assert.Contains("Add title", newEventScript);
     }
+
+    [Theory]
+    [InlineData("https://accounts.google.co.uk/v3/signin")]
+    [InlineData("https://accounts.google.fr/ServiceLogin")]
+    [InlineData("https://www.google.co.jp/accounts/SetSID?ssdc=1")]
+    [InlineData("https://www.google.co.uk/accounts/Logout")]
+    [InlineData("https://myaccount.google.de/security")]
+    [InlineData("https://consent.google.de/m?continue=https://mail.google.com")]
+    [InlineData("https://accounts.youtube.com/accounts/SetSID")]
+    [InlineData("https://sub.accounts.google.com/v3/signin")]
+    public void NavigationPolicy_CountryTldAndAccountsRedirects_StayInAuthFlow(string url)
+    {
+        Assert.True(NavigationPolicy.IsAuthFlow(url));
+        Assert.Equal(UrlCategory.Auth, NavigationPolicy.ClassifyUrl(url, AppKind.Mail));
+        Assert.Equal(UrlCategory.Auth, NavigationPolicy.ClassifyUrl(url, AppKind.Calendar));
+    }
+
+    [Theory]
+    [InlineData("https://accounts.google.com.evil.test/v3/signin")]
+    [InlineData("https://www.google.com/search?q=accounts")]
+    [InlineData("https://mail.google.com/mail/u/0/")]
+    [InlineData("not-a-url")]
+    [InlineData(null)]
+    public void NavigationPolicy_NonAuthUrls_AreNotClassifiedAsAuthFlow(string? url)
+    {
+        Assert.False(NavigationPolicy.IsAuthFlow(url));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/path?a=1", true)]
+    [InlineData("  http://localhost:8080/callback  ", true)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///C:/Windows/System32/cmd.exe", false)]
+    [InlineData("data:text/html,<script>alert(1)</script>", false)]
+    [InlineData("mailto:alice@example.com", false)]
+    [InlineData("/relative/path", false)]
+    [InlineData("", false)]
+    public void NavigationPolicy_TryValidateExternalUrl_EnforcesHttpAndHttpsWithHost(string rawUrl, bool expectedValid)
+    {
+        var ok = NavigationPolicy.TryValidateExternalUrl(rawUrl, out var validUri);
+        Assert.Equal(expectedValid, ok);
+        if (expectedValid)
+        {
+            Assert.NotNull(validUri);
+            Assert.True(validUri!.Scheme == Uri.UriSchemeHttps || validUri.Scheme == Uri.UriSchemeHttp);
+        }
+        else
+        {
+            Assert.Null(validUri);
+        }
+    }
+
+    [Fact]
+    public void NavigationPolicy_ExtractRedirectTarget_ValidatesHostAndPath()
+    {
+        var qTarget = NavigationPolicy.ExtractRedirectTarget(
+            new Uri("https://www.google.com/url?q=https%3A%2F%2Fexample.org%2Fdoc&sa=D"));
+        Assert.Equal("https://example.org/doc", qTarget);
+
+        var urlTarget = NavigationPolicy.ExtractRedirectTarget(
+            new Uri("https://www.google.co.uk/url?url=https%3A%2F%2Fexample.net%2Fmeet"));
+        Assert.Equal("https://example.net/meet", urlTarget);
+
+        Assert.Null(NavigationPolicy.ExtractRedirectTarget(
+            new Uri("https://evil.com/url?q=https://example.org")));
+        Assert.Null(NavigationPolicy.ExtractRedirectTarget(
+            new Uri("https://www.google.com/search?q=https://example.org")));
+        Assert.Null(NavigationPolicy.ExtractRedirectTarget(
+            new Uri("https://www.google.com/url?q=%20%20")));
+    }
+
+    [Fact]
+    public void ProtocolHandler_RejectsOversizedIcsFile()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"oversized_{Guid.NewGuid():N}.ics");
+        try
+        {
+            using (var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                fs.SetLength((10L * 1024 * 1024) + 128);
+            }
+
+            var resolved = ProtocolHandler.ResolveActivationUrl([tempPath], AppKind.Calendar);
+            Assert.Equal("https://calendar.google.com/calendar/u/0/r/settings/export", resolved);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
 }
