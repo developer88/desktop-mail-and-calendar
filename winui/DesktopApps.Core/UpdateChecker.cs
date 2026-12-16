@@ -21,6 +21,8 @@ public sealed record UpdateCheckResult(
 public static class UpdateChecker
 {
     private const string ReleasesApiUrl = "https://api.github.com/repos/developer88/desktop-mail-and-calendar/releases/latest";
+    internal const long MaxSumsBytes = 1 * 1024 * 1024;
+    internal const long MaxInstallerBytes = 512 * 1024 * 1024;
 
     private static readonly HttpClient Http = new()
     {
@@ -54,6 +56,7 @@ public static class UpdateChecker
             var latest = tag.TrimStart('v', 'V');
             if (string.IsNullOrWhiteSpace(latest) || !IsNewerVersion(latest, currentVersion))
             {
+                CleanupStaleStagedInstallers(config);
                 return new UpdateCheckResult(false, string.IsNullOrWhiteSpace(latest) ? currentVersion : latest, htmlUrl, null, null);
             }
 
@@ -67,6 +70,7 @@ public static class UpdateChecker
                 {
                     var name = asset.TryGetProperty("name", out var np) ? np.GetString() : null;
                     var url = asset.TryGetProperty("browser_download_url", out var up) ? up.GetString() : null;
+                    if (!IsHttpsUrl(url)) continue;
                     if (string.Equals(name, expectedAsset, StringComparison.OrdinalIgnoreCase))
                     {
                         assetUrl = url;
@@ -81,8 +85,11 @@ public static class UpdateChecker
             string? sha256 = null;
             if (!string.IsNullOrWhiteSpace(sumsUrl))
             {
-                var sumsText = await Http.GetStringAsync(sumsUrl);
-                sha256 = ParseSha256ForAsset(sumsText, expectedAsset);
+                var sumsText = await FetchBoundedTextAsync(sumsUrl, MaxSumsBytes);
+                if (!string.IsNullOrEmpty(sumsText))
+                {
+                    sha256 = ParseSha256ForAsset(sumsText, expectedAsset);
+                }
             }
 
             string? stagedPath = null;
@@ -91,11 +98,12 @@ public static class UpdateChecker
                 stagedPath = await TryDownloadAndVerifyInstallerAsync(config, latest, assetUrl, sha256);
             }
 
+            var hasVerifiedAsset = !string.IsNullOrWhiteSpace(assetUrl) && !string.IsNullOrWhiteSpace(sha256);
             return new UpdateCheckResult(
-                UpdateAvailable: !string.IsNullOrWhiteSpace(assetUrl),
+                UpdateAvailable: hasVerifiedAsset,
                 LatestVersion: latest,
                 ReleaseUrl: htmlUrl,
-                DownloadUrl: assetUrl,
+                DownloadUrl: hasVerifiedAsset ? assetUrl : null,
                 ExpectedSha256: sha256,
                 StagedInstallerPath: stagedPath);
         }
@@ -113,6 +121,11 @@ public static class UpdateChecker
     {
         try
         {
+            if (!IsHttpsUrl(downloadUrl))
+            {
+                return null;
+            }
+
             var updatesDir = Path.Combine(config.DataDirectory, "updates");
             Directory.CreateDirectory(updatesDir);
             var stem = config.Kind == AppKind.Mail ? "desktop-mail-setup" : "desktop-calendar-setup";
@@ -120,6 +133,7 @@ public static class UpdateChecker
 
             if (File.Exists(destPath) && HasPeMzHeader(destPath) && await VerifyFileSha256Async(destPath, expectedSha256))
             {
+                CleanupStaleStagedInstallers(config, destPath);
                 return destPath;
             }
 
@@ -127,9 +141,14 @@ public static class UpdateChecker
             using (var resp = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
             {
                 resp.EnsureSuccessStatusCode();
+                if (resp.Content.Headers.ContentLength is long contentLength && contentLength > MaxInstallerBytes)
+                {
+                    return null;
+                }
+
                 await using var netStream = await resp.Content.ReadAsStreamAsync();
                 await using var fileStream = File.Create(tmpPath);
-                await netStream.CopyToAsync(fileStream);
+                await CopyWithLimitAsync(netStream, fileStream, MaxInstallerBytes);
             }
 
             if (!HasPeMzHeader(tmpPath) || !await VerifyFileSha256Async(tmpPath, expectedSha256))
@@ -139,11 +158,77 @@ public static class UpdateChecker
             }
 
             File.Move(tmpPath, destPath, overwrite: true);
+            CleanupStaleStagedInstallers(config, destPath);
             return destPath;
         }
         catch
         {
             return null;
+        }
+    }
+
+    public static bool IsHttpsUrl(string? url)
+    {
+        return !string.IsNullOrWhiteSpace(url)
+            && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void CleanupStaleStagedInstallers(DesktopAppConfig config, string? keepPath = null)
+    {
+        try
+        {
+            var updatesDir = Path.Combine(config.DataDirectory, "updates");
+            if (!Directory.Exists(updatesDir)) return;
+
+            var normalizedKeep = string.IsNullOrWhiteSpace(keepPath) ? null : Path.GetFullPath(keepPath);
+            foreach (var file in Directory.EnumerateFiles(updatesDir, "desktop-*-setup-v*"))
+            {
+                var full = Path.GetFullPath(file);
+                if (normalizedKeep is not null && string.Equals(full, normalizedKeep, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(full); } catch { }
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup
+        }
+    }
+
+    private static async Task<string?> FetchBoundedTextAsync(string url, long maxBytes)
+    {
+        if (!IsHttpsUrl(url)) return null;
+        using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        if (!resp.IsSuccessStatusCode) return null;
+        if (resp.Content.Headers.ContentLength is long len && len > maxBytes) return null;
+
+        await using var netStream = await resp.Content.ReadAsStreamAsync();
+        using var ms = new MemoryStream();
+        await CopyWithLimitAsync(netStream, ms, maxBytes);
+        return System.Text.Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    private static async Task CopyWithLimitAsync(Stream source, Stream destination, long maxBytes)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer);
+            if (read == 0) break;
+            total += read;
+            if (total > maxBytes)
+            {
+                throw new IOException($"Download exceeded maximum allowed size of {maxBytes} bytes.");
+            }
+            await destination.WriteAsync(buffer.AsMemory(0, read));
         }
     }
 

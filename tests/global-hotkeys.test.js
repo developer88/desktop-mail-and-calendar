@@ -5,7 +5,7 @@ console.log('Running WinUI 3 Global Hotkeys & Shortcut Input Tests...');
 
 const hotkeyParser = readWinuiCore('HotkeyParser.cs');
 const mainWindow = readWinuiCore('MainWindow.cs');
-const settingsWindow = readWinuiCore('SettingsWindow.cs');
+const settingsWindow = readWinuiCore('HotkeyRecorderControl.cs');
 
 // 1. HotkeyParser defaults & validation
 assert(hotkeyParser.includes('DefaultForApp'), 'HotkeyParser.cs must define DefaultForApp');

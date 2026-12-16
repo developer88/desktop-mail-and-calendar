@@ -659,4 +659,71 @@ public class CoreTests
             }
         }
     }
+
+    [Fact]
+    public void ContentScriptLoader_AuthGuardMatchesNavigationPolicyPatterns()
+    {
+        var script = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail);
+        Assert.Contains("isGoogleHost(", script);
+        Assert.Contains("accounts.google.", script);
+        Assert.Contains("myaccount.google.", script);
+        Assert.Contains("consent.google.", script);
+        Assert.Contains("gds.google.com", script);
+        Assert.Contains("accounts.youtube.com", script);
+        Assert.Contains("'/accounts'", script);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/developer88/desktop-mail-and-calendar/releases/download/1.0.0/desktop-mail-setup.exe", true)]
+    [InlineData("http://github.com/file.exe", false)]
+    [InlineData("file:///C:/setup.exe", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void UpdateChecker_IsHttpsUrl_RejectsInsecureSchemes(string? url, bool expected)
+    {
+        Assert.Equal(expected, UpdateChecker.IsHttpsUrl(url));
+    }
+
+    [Fact]
+    public void UpdateChecker_CleanupStaleStagedInstallers_RemovesOlderVersionsAndParts()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"dga_updates_{Guid.NewGuid():N}");
+        DesktopAppConfig.DataDirectoryOverride = tempRoot;
+        try
+        {
+            var config = DesktopAppConfig.ForMail();
+            var updatesDir = Path.Combine(config.DataDirectory, "updates");
+            Directory.CreateDirectory(updatesDir);
+
+            var oldExe = Path.Combine(updatesDir, "desktop-mail-setup-v0.9.0.exe");
+            var oldPart = Path.Combine(updatesDir, "desktop-mail-setup-v1.0.0.exe.part");
+            var keepExe = Path.Combine(updatesDir, "desktop-mail-setup-v1.0.1.exe");
+            File.WriteAllText(oldExe, "old");
+            File.WriteAllText(oldPart, "part");
+            File.WriteAllText(keepExe, "keep");
+
+            UpdateChecker.CleanupStaleStagedInstallers(config, keepExe);
+
+            Assert.False(File.Exists(oldExe));
+            Assert.False(File.Exists(oldPart));
+            Assert.True(File.Exists(keepExe));
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = null;
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SingleInstanceManager_DisposeFromAnotherThread_DoesNotThrow()
+    {
+        var config = DesktopAppConfig.ForMail();
+        var manager = SingleInstanceManager.CreateIsolatedForHarness(config);
+        await Task.Run(() => manager.Dispose());
+    }
 }

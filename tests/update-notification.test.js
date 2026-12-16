@@ -5,7 +5,7 @@ console.log('Running WinUI 3 Auto-Updater & Update Pill Tests...');
 
 const updater = readWinuiCore('UpdateChecker.cs');
 const mainWindow = readWinuiCore('MainWindow.cs');
-const settingsWindow = readWinuiCore('SettingsWindow.cs');
+const settingsWindow = readWinuiCore('SettingsAboutPage.cs');
 const appConfig = readWinuiCore('AppConfig.cs');
 
 // 1. UpdateChecker version comparison, SHA-256 verification, and silent relaunch

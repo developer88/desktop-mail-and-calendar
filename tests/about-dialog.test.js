@@ -3,7 +3,7 @@ const { readWinuiCore } = require('./winui-test-helpers');
 
 console.log('Running WinUI 3 About Dialog & Support Button Tests...');
 
-const settings = readWinuiCore('SettingsWindow.cs');
+const settings = readWinuiCore('SettingsAboutPage.cs');
 
 // 1. Legal disclaimer & non-affiliation notice
 assert(settings.includes('Disclaimer & Legal Notice'), 'SettingsWindow.cs must render Disclaimer & Legal Notice');

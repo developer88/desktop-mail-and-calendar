@@ -12,9 +12,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Web.WebView2.Core;
 using Windows.System;
 using Windows.UI;
@@ -77,17 +75,7 @@ public sealed class MainWindow : Window
     private UpdateCheckResult? _activeUpdate;
     private readonly SolidColorBrush _titleBarBgBrush = new(Colors.White);
     private readonly Grid _titleBarEffectsHost = new() { IsHitTestVisible = false };
-    private readonly Rectangle _titleBarShimmerBand = new()
-    {
-        Width = 4200,
-        HorizontalAlignment = HorizontalAlignment.Left,
-        VerticalAlignment = VerticalAlignment.Stretch,
-        Visibility = Visibility.Collapsed,
-        IsHitTestVisible = false,
-    };
-    private readonly TranslateTransform _shimmerTransform = new();
-    private Storyboard? _shimmerStoryboard;
-    private Storyboard? _splashStoryboard;
+    private readonly TitleBarEffectsController _titleBarEffects;
     private readonly Dictionary<string, Color> _accountTitleBarColors = new();
     private CancellationTokenSource? _mailTitleBarSampleCts;
     private bool _pendingNewEventDialog;
@@ -132,8 +120,15 @@ public sealed class MainWindow : Window
         _appWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
         _appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
+        _titleBarEffects = new TitleBarEffectsController(
+            _config,
+            _titleBarGrid,
+            _titleBarEffectsHost,
+            _titleBarBgBrush,
+            UpdateTitleBarForeground);
+
         BuildLayout();
-        ApplyTitleBarColors(GetDefaultTitleBarColor());
+        _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor());
         ConfigureIcons();
         ConfigureMenu();
         RefreshAccountSwitcher();
@@ -173,10 +168,7 @@ public sealed class MainWindow : Window
             _mailTitleBarSampleCts?.Cancel();
             _mailTitleBarSampleCts?.Dispose();
             _mailTitleBarSampleCts = null;
-            _shimmerStoryboard?.Stop();
-            _shimmerStoryboard = null;
-            _splashStoryboard?.Stop();
-            _splashStoryboard = null;
+            _titleBarEffects.StopAll();
             UnregisterGlobalHotkeys();
             _welcomeWindow?.Close();
             _settingsWindow?.Close();
@@ -308,7 +300,7 @@ public sealed class MainWindow : Window
         _titleBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 5: Menu
         _titleBarGrid.ColumnDefinitions.Add(_captionSpacerCol); // 6: System caption buttons inset
 
-        ConfigureTitleBarEffects();
+        _titleBarEffects.Configure();
         Grid.SetColumnSpan(_titleBarEffectsHost, 7);
         _titleBarGrid.Children.Add(_titleBarEffectsHost);
 
@@ -676,186 +668,16 @@ public sealed class MainWindow : Window
 
     private void ConfigureMenu()
     {
-        var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        var fg = isDark ? Color.FromArgb(255, 0xF3, 0xF3, 0xF3) : Color.FromArgb(255, 0x1F, 0x1F, 0x1F);
-        var fgIcon = isDark ? Color.FromArgb(255, 0xC4, 0xC7, 0xC5) : Color.FromArgb(255, 0x5F, 0x63, 0x68);
-        var exitRed = Color.FromArgb(255, 0xD9, 0x30, 0x25);
-
-        var panel = new StackPanel { Spacing = 1, Width = 216 };
-
-        panel.Children.Add(CreateMenuRow("reload", "Reload", "Ctrl+R", fgIcon, fg, () =>
-        {
-            _menuFlyout?.Hide();
-            ActiveWebView?.Reload();
-        }));
-
-        // Inline Zoom Row matching 18-floating-menu.png / shell.css .desktop-fmenu-zoom-controls
-        var zoomRow = new Grid { Padding = new Thickness(8, 2, 6, 2), ColumnSpacing = 8, Height = 32 };
-        zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        zoomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var zIcon = BrandAssets.CreateSvgIcon("zoom", fgIcon, 15);
-        zIcon.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(zIcon, 0);
-        zoomRow.Children.Add(zIcon);
-
-        var zLabel = new TextBlock { Text = "Zoom", FontSize = 13, Foreground = new SolidColorBrush(fg), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(zLabel, 1);
-        zoomRow.Children.Add(zLabel);
-
-        var zoomOutBtn = new Button
-        {
-            Content = "−",
-            Width = 24,
-            Height = 22,
-            CornerRadius = new CornerRadius(11),
-            Padding = new Thickness(0),
-            FontSize = 14,
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        zoomOutBtn.Click += (_, _) => SetZoom(_zoomFactor - 0.1);
-
-        _zoomResetButton = new Button
-        {
-            Content = "100%",
-            MinWidth = 42,
-            Height = 22,
-            Padding = new Thickness(4, 0, 4, 0),
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        _zoomResetButton.Click += (_, _) => SetZoom(1.0);
-        ToolTipService.SetToolTip(_zoomResetButton, "Reset Zoom (Ctrl+0)");
-
-        var zoomInBtn = new Button
-        {
-            Content = "+",
-            Width = 24,
-            Height = 22,
-            CornerRadius = new CornerRadius(11),
-            Padding = new Thickness(0),
-            FontSize = 14,
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        zoomInBtn.Click += (_, _) => SetZoom(_zoomFactor + 0.1);
-
-        var zoomPill = new Border
-        {
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(2),
-            Background = new SolidColorBrush(isDark ? Color.FromArgb(255, 0x14, 0x15, 0x17) : Color.FromArgb(255, 0xF3, 0xF5, 0xF9)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(22, isDark ? (byte)255 : (byte)0, isDark ? (byte)255 : (byte)0, isDark ? (byte)255 : (byte)0)),
-            BorderThickness = new Thickness(1),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 2,
-                Children = { zoomOutBtn, _zoomResetButton, zoomInBtn },
-            },
-        };
-        Grid.SetColumn(zoomPill, 2);
-        zoomRow.Children.Add(zoomPill);
-        panel.Children.Add(zoomRow);
-
-        panel.Children.Add(CreateMenuRow("fullscreen", "Fullscreen", "F11", fgIcon, fg, () =>
-        {
-            _menuFlyout?.Hide();
-            ToggleFullscreen();
-        }));
-
-        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 3, 6, 3) });
-
-        panel.Children.Add(CreateMenuRow("gear", "Settings...", "", fgIcon, fg, () =>
-        {
-            _menuFlyout?.Hide();
-            OpenSettings(0);
-        }));
-
-        panel.Children.Add(CreateMenuRow("info", "About", "", fgIcon, fg, () =>
-        {
-            _menuFlyout?.Hide();
-            OpenSettings(3);
-        }));
-
-        panel.Children.Add(new MenuFlyoutSeparator { Margin = new Thickness(6, 3, 6, 3) });
-
-        panel.Children.Add(CreateMenuRow("exit", "Exit", "Alt+F4", exitRed, exitRed, () =>
-        {
-            _menuFlyout?.Hide();
-            Close();
-        }));
-
-        _menuFlyout = new Flyout
-        {
-            Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight,
-            Content = panel,
-        };
+        var (flyout, zoomResetBtn) = FloatingMenuBuilder.Build(
+            onReload: () => ActiveWebView?.Reload(),
+            onZoomDelta: delta => SetZoom(_zoomFactor + delta),
+            onZoomReset: () => SetZoom(1.0),
+            onToggleFullscreen: ToggleFullscreen,
+            onOpenSettings: OpenSettings,
+            onExit: Close);
+        _menuFlyout = flyout;
+        _zoomResetButton = zoomResetBtn;
         _menuButton.Flyout = _menuFlyout;
-    }
-
-    private static Button CreateMenuRow(string iconName, string text, string kbdHint, Color iconColor, Color textColor, Action onClick)
-    {
-        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, ColumnSpacing = 9 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var icon = BrandAssets.CreateSvgIcon(iconName, iconColor, 14);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(icon, 0);
-        row.Children.Add(icon);
-
-        var label = new TextBlock
-        {
-            Text = text,
-            FontSize = 12.5,
-            Foreground = new SolidColorBrush(textColor),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(label, 1);
-        row.Children.Add(label);
-
-        if (!string.IsNullOrEmpty(kbdHint))
-        {
-            var kbd = new TextBlock
-            {
-                Text = kbdHint,
-                FontSize = 11,
-                Foreground = new SolidColorBrush(iconColor),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(kbd, 2);
-            row.Children.Add(kbd);
-        }
-
-        var btn = new Button
-        {
-            Content = row,
-            Height = 30,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(8, 0, 8, 0),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(6),
-        };
-        var isDangerRow = textColor.R > 180 && textColor.G < 90;
-        var hoverTint = Application.Current.RequestedTheme == ApplicationTheme.Dark ? (byte)255 : (byte)0;
-        FluentStyles.ApplyButtonStateBrushes(
-            btn,
-            bgNormal: Colors.Transparent,
-            bgHover: isDangerRow ? Color.FromArgb(22, 220, 38, 38) : Color.FromArgb(13, hoverTint, hoverTint, hoverTint),
-            bgPressed: isDangerRow ? Color.FromArgb(40, 220, 38, 38) : Color.FromArgb(24, hoverTint, hoverTint, hoverTint),
-            fgNormal: textColor,
-            fgHover: textColor,
-            borderNormal: Colors.Transparent,
-            borderHover: Colors.Transparent);
-        btn.Click += (_, _) => onClick();
-        return btn;
     }
 
     private void RefreshAccountSwitcher(bool forceRebuild = false)
@@ -925,7 +747,7 @@ public sealed class MainWindow : Window
 
         if (_config.Kind == AppKind.Mail && accountId == _accountsState.ActiveAccountId && !_accountTitleBarColors.ContainsKey(accountId))
         {
-            SetTitleBarLoading(true);
+            _titleBarEffects.SetLoading(true);
         }
 
         var account = _accountsState.Accounts.Find(a => a.Id == accountId) ?? _accountsState.ActiveAccount;
@@ -1121,9 +943,8 @@ public sealed class MainWindow : Window
                 if (_config.Kind == AppKind.Mail)
                 {
                     _mailTitleBarSampleCts?.Cancel();
-                    SetTitleBarLoading(false);
-                    StopSplashWave();
-                    ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+                    _titleBarEffects.StopAll();
+                    _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
                 }
             }
             else if (args.IsSuccess)
@@ -1132,9 +953,8 @@ public sealed class MainWindow : Window
                 if (_config.Kind == AppKind.Mail && NavigationPolicy.ClassifyUrl(core.Source, _config.Kind) != UrlCategory.InApp)
                 {
                     _mailTitleBarSampleCts?.Cancel();
-                    SetTitleBarLoading(false);
-                    StopSplashWave();
-                    ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+                    _titleBarEffects.StopAll();
+                    _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
                 }
             }
         };
@@ -1201,13 +1021,13 @@ public sealed class MainWindow : Window
                 else if (_config.Kind == AppKind.Calendar)
                 {
                     var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
-                    if (TryParseCssRgb(bgStr, out var bgColor))
+                    if (TitleBarEffectsController.TryParseCssRgb(bgStr, out var bgColor))
                     {
                         var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
                         var fixedCalBg = lum < 0.55
                             ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F)
                             : Color.FromArgb(255, 0xF8, 0xFA, 0xFD);
-                        ApplyTitleBarColors(fixedCalBg, animate: true);
+                        _titleBarEffects.ApplyColors(fixedCalBg, animate: true);
                     }
                 }
             }
@@ -1262,6 +1082,7 @@ public sealed class MainWindow : Window
         {
             return;
         }
+        UpdateChecker.CleanupStaleStagedInstallers(_config);
         var currentVersion = DesktopAppConfig.GetVersionString();
         var res = await UpdateChecker.CheckForUpdatesAsync(_config, currentVersion, stageInstaller: true);
         if (res.UpdateAvailable)
@@ -1276,187 +1097,6 @@ public sealed class MainWindow : Window
                 _updatePill.Visibility = Visibility.Visible;
             });
         }
-    }
-
-    private void ConfigureTitleBarEffects()
-    {
-        var gradient = new LinearGradientBrush
-        {
-            MappingMode = BrushMappingMode.RelativeToBoundingBox,
-            SpreadMethod = GradientSpreadMethod.Pad,
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 0),
-        };
-        for (var k = 0; k < 3; k++)
-        {
-            var b = k / 3.0;
-            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(14, 0xEA, 0x58, 0x0C), Offset = b + 0.0 / 3.0 });
-            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(32, 0xF9, 0x73, 0x16), Offset = b + 0.2 / 3.0 });
-            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(28, 0xEC, 0x48, 0x99), Offset = b + 0.4 / 3.0 });
-            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(34, 0x63, 0x66, 0xF1), Offset = b + 0.6 / 3.0 });
-            gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(28, 0x0E, 0xA5, 0xE9), Offset = b + 0.8 / 3.0 });
-        }
-        gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(14, 0xEA, 0x58, 0x0C), Offset = 1.0 });
-
-        _titleBarShimmerBand.Fill = gradient;
-        _titleBarShimmerBand.RenderTransform = _shimmerTransform;
-        _titleBarEffectsHost.Children.Add(_titleBarShimmerBand);
-        _titleBarGrid.SizeChanged += (_, e) =>
-        {
-            _titleBarEffectsHost.Clip = new RectangleGeometry
-            {
-                Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height)
-            };
-        };
-    }
-
-    private void SetTitleBarLoading(bool loading)
-    {
-        if (_config.Kind != AppKind.Mail || !string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
-        {
-            _titleBarShimmerBand.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        if (loading)
-        {
-            if (_titleBarShimmerBand.Visibility == Visibility.Visible && _shimmerStoryboard is not null)
-            {
-                return;
-            }
-            _titleBarShimmerBand.Visibility = Visibility.Visible;
-            _shimmerStoryboard?.Stop();
-            var anim = new DoubleAnimation
-            {
-                From = 0,
-                To = -1400,
-                Duration = new Duration(TimeSpan.FromMilliseconds(2200)),
-                AutoReverse = true,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                RepeatBehavior = RepeatBehavior.Forever,
-            };
-            var sb = new Storyboard();
-            Storyboard.SetTarget(anim, _shimmerTransform);
-            Storyboard.SetTargetProperty(anim, "X");
-            sb.Children.Add(anim);
-            _shimmerStoryboard = sb;
-            sb.Begin();
-        }
-        else
-        {
-            _shimmerStoryboard?.Stop();
-            _shimmerStoryboard = null;
-            _titleBarShimmerBand.Visibility = Visibility.Collapsed;
-            _shimmerTransform.X = 0;
-        }
-    }
-
-    private void StopSplashWave()
-    {
-        _splashStoryboard?.Stop();
-        _splashStoryboard = null;
-        for (var i = _titleBarEffectsHost.Children.Count - 1; i >= 0; i--)
-        {
-            if (_titleBarEffectsHost.Children[i] is Ellipse)
-            {
-                _titleBarEffectsHost.Children.RemoveAt(i);
-            }
-        }
-    }
-
-    private void PlayTitleBarSplashWave(Color targetColor)
-    {
-        if (!string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride) || _titleBarGrid.ActualWidth <= 0)
-        {
-            SetTitleBarLoading(false);
-            ApplyTitleBarColors(targetColor, animate: false);
-            return;
-        }
-
-        StopSplashWave();
-        UpdateTitleBarForeground(targetColor);
-
-        const double dotSize = 18.0;
-        var maxScale = Math.Max(40.0, (_titleBarGrid.ActualWidth / dotSize) * 1.15);
-
-        var fillScale = new ScaleTransform { ScaleX = 0, ScaleY = 0 };
-        var fillEllipse = new Ellipse
-        {
-            Width = dotSize,
-            Height = dotSize,
-            Fill = new SolidColorBrush(targetColor),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
-            RenderTransform = fillScale,
-            IsHitTestVisible = false,
-        };
-
-        var waveScale = new ScaleTransform { ScaleX = 0, ScaleY = 0 };
-        var waveRing = new Ellipse
-        {
-            Width = dotSize,
-            Height = dotSize,
-            Stroke = new SolidColorBrush(Color.FromArgb(128, 255, 255, 255)),
-            StrokeThickness = 1.5,
-            Opacity = 0.85,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
-            RenderTransform = waveScale,
-            IsHitTestVisible = false,
-        };
-
-        _titleBarEffectsHost.Children.Add(fillEllipse);
-        _titleBarEffectsHost.Children.Add(waveRing);
-
-        var sb = new Storyboard();
-        var easeFill = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var easeWave = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        var fillX = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(750)), EasingFunction = easeFill };
-        var fillY = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(750)), EasingFunction = easeFill };
-        var waveX = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
-        var waveY = new DoubleAnimation { From = 0, To = maxScale, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
-        var waveOp = new DoubleAnimation { From = 0.85, To = 0.0, Duration = new Duration(TimeSpan.FromMilliseconds(900)), EasingFunction = easeWave };
-
-        Storyboard.SetTarget(fillX, fillScale);
-        Storyboard.SetTargetProperty(fillX, "ScaleX");
-        Storyboard.SetTarget(fillY, fillScale);
-        Storyboard.SetTargetProperty(fillY, "ScaleY");
-        Storyboard.SetTarget(waveX, waveScale);
-        Storyboard.SetTargetProperty(waveX, "ScaleX");
-        Storyboard.SetTarget(waveY, waveScale);
-        Storyboard.SetTargetProperty(waveY, "ScaleY");
-        Storyboard.SetTarget(waveOp, waveRing);
-        Storyboard.SetTargetProperty(waveOp, "Opacity");
-
-        sb.Children.Add(fillX);
-        sb.Children.Add(fillY);
-        sb.Children.Add(waveX);
-        sb.Children.Add(waveY);
-        sb.Children.Add(waveOp);
-
-        sb.Completed += (_, _) =>
-        {
-            if (_splashStoryboard != sb) return;
-            _splashStoryboard = null;
-            SetTitleBarLoading(false);
-            ApplyTitleBarColors(targetColor, animate: false);
-            _titleBarEffectsHost.Children.Remove(fillEllipse);
-            _titleBarEffectsHost.Children.Remove(waveRing);
-        };
-
-        _splashStoryboard = sb;
-        sb.Begin();
-    }
-
-    private Color GetDefaultTitleBarColor()
-    {
-        var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        return _config.Kind == AppKind.Calendar
-            ? (isDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Color.FromArgb(255, 0xF8, 0xFA, 0xFD))
-            : (isDark ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F) : Colors.White);
     }
 
     private void ScheduleMailTitleBarSample(string accountId)
@@ -1489,11 +1129,11 @@ public sealed class MainWindow : Window
             if (sampled is { } color)
             {
                 _accountTitleBarColors[accountId] = color;
-                PlayTitleBarSplashWave(color);
+                _titleBarEffects.PlaySplashWave(color);
             }
             else
             {
-                SetTitleBarLoading(false);
+                _titleBarEffects.SetLoading(false);
             }
         }
         catch (OperationCanceledException)
@@ -1503,20 +1143,6 @@ public sealed class MainWindow : Window
         {
             // Ignore transient capture errors
         }
-    }
-
-    private void ApplyTitleBarColors(Color bgColor, bool animate = false)
-    {
-        if (animate)
-        {
-            FluentStyles.AnimateBrushColor(_titleBarBgBrush, bgColor);
-        }
-        else
-        {
-            _titleBarBgBrush.Color = bgColor;
-        }
-
-        UpdateTitleBarForeground(bgColor);
     }
 
     private void UpdateTitleBarForeground(Color bgColor)
@@ -1547,30 +1173,6 @@ public sealed class MainWindow : Window
                 : Color.FromArgb(20, 0, 0, 0);
             _appWindow.TitleBar.ButtonHoverForegroundColor = fg;
         }
-    }
-
-    private static bool TryParseCssRgb(string? css, out Color color)
-    {
-        color = Colors.White;
-        if (string.IsNullOrWhiteSpace(css)) return false;
-        var s = css.Trim();
-        if (!s.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) && !s.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-        var open = s.IndexOf('(');
-        var close = s.LastIndexOf(')');
-        if (open < 0 || close <= open) return false;
-        var parts = s[(open + 1)..close].Split(',');
-        if (parts.Length < 3) return false;
-        if (byte.TryParse(parts[0].Trim(), out var r)
-            && byte.TryParse(parts[1].Trim(), out var g)
-            && byte.TryParse(parts[2].Trim(), out var b))
-        {
-            color = Color.FromArgb(255, r, g, b);
-            return true;
-        }
-        return false;
     }
 
     public void SetOfflinePreview(bool offline)
@@ -1766,19 +1368,19 @@ public sealed class MainWindow : Window
         if (_config.Kind != AppKind.Mail) return;
 
         _mailTitleBarSampleCts?.Cancel();
-        StopSplashWave();
+        _titleBarEffects.StopSplashWave();
         var isAuth = _accountWebViews.TryGetValue(accountId, out var targetWv)
             && targetWv.CoreWebView2 is { } targetCore
             && NavigationPolicy.ClassifyUrl(targetCore.Source, _config.Kind) == UrlCategory.Auth;
         if (!isAuth && _accountTitleBarColors.TryGetValue(accountId, out var cachedColor))
         {
-            SetTitleBarLoading(false);
-            ApplyTitleBarColors(cachedColor, animate: false);
+            _titleBarEffects.SetLoading(false);
+            _titleBarEffects.ApplyColors(cachedColor, animate: false);
         }
         else
         {
-            ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
-            SetTitleBarLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
+            _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
+            _titleBarEffects.SetLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
         }
     }
 
@@ -1790,9 +1392,8 @@ public sealed class MainWindow : Window
         if (_config.Kind == AppKind.Mail)
         {
             _mailTitleBarSampleCts?.Cancel();
-            StopSplashWave();
-            SetTitleBarLoading(false);
-            ApplyTitleBarColors(GetDefaultTitleBarColor(), animate: false);
+            _titleBarEffects.StopAll();
+            _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
         }
         _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);
     }

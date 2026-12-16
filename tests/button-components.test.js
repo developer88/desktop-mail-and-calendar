@@ -6,7 +6,14 @@ const { readWinuiCore } = require('./winui-test-helpers');
 console.log('Running Shared Button Components & Alignment Tests...');
 
 const fluent = readWinuiCore('FluentStyles.cs');
-const settings = readWinuiCore('SettingsWindow.cs');
+const settings = [
+  readWinuiCore('SettingsWindow.cs'),
+  readWinuiCore('SettingsGeneralPage.cs'),
+  readWinuiCore('SettingsAccountsPage.cs'),
+  readWinuiCore('SettingsPrivacyPage.cs'),
+  readWinuiCore('SettingsAboutPage.cs'),
+  readWinuiCore('HotkeyRecorderControl.cs'),
+].join('\n');
 const welcome = readWinuiCore('WelcomeWindow.cs');
 const mainWindow = readWinuiCore('MainWindow.cs');
 

@@ -5,7 +5,7 @@ console.log('Running WinUI 3 Multi-Account & Titlebar Avatar Stack Tests...');
 
 const accountsStore = readWinuiCore('AccountsStore.cs');
 const mainWindow = readWinuiCore('MainWindow.cs');
-const settingsWindow = readWinuiCore('SettingsWindow.cs');
+const settingsWindow = readWinuiCore('SettingsAccountsPage.cs');
 
 // 1. AccountsStore persistence & profile directory isolation
 assert(accountsStore.includes('GetProfileDirectory'), 'AccountsStore.cs must isolate profile directories per account');
@@ -30,7 +30,7 @@ assert(settingsWindow.includes('CreateIconTextButton'), 'SettingsWindow.cs must 
 assert(mainWindow.includes('CreateIconTextButton'), 'MainWindow.cs must use shared FluentStyles.CreateIconTextButton for Retry Connection');
 
 // 3. SettingsWindow Accounts tab (click whole card to switch, no separate Switch button)
-assert(settingsWindow.includes('BuildAccountsPage'), 'SettingsWindow.cs must render Accounts tab');
+assert(settingsWindow.includes('SettingsAccountsPage'), 'SettingsAccountsPage.cs must render Accounts tab');
 assert(!settingsWindow.includes('CreateStandardButton("Switch"'), 'SettingsWindow.cs must not render a Switch button; clicking the account card switches');
 assert(settingsWindow.includes('card.Tapped') && settingsWindow.includes('removeBtn.Tapped'), 'SettingsWindow.cs must switch on card.Tapped and stop propagation on removeBtn.Tapped');
 

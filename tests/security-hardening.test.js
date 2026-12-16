@@ -16,15 +16,53 @@ assert(nav.includes('Uri.UriSchemeHttps') && nav.includes('Uri.UriSchemeHttp'), 
 assert(nav.includes('bool TryValidateExternalUrl('), 'NavigationPolicy.cs must expose TryValidateExternalUrl');
 assert(nav.includes('ExtractRedirectTarget(Uri uri)'), 'NavigationPolicy.cs must expose ExtractRedirectTarget');
 
-// 2. UpdateChecker SHA-256 verification before launching installer
+// 2. UpdateChecker SHA-256 verification, HTTPS enforcement, size caps & cleanup
 const updater = readWinuiCore('UpdateChecker.cs');
 assert(updater.includes('SHA256') || updater.includes('Sha256'), 'UpdateChecker.cs must verify SHA-256 checksums');
 assert(updater.includes('SHA256SUMS.txt'), 'UpdateChecker.cs must fetch and verify SHA256SUMS.txt');
+assert(updater.includes('IsHttpsUrl('), 'UpdateChecker.cs must validate https:// scheme on download URLs');
+assert(updater.includes('MaxSumsBytes') && updater.includes('MaxInstallerBytes'), 'UpdateChecker.cs must enforce download byte limits');
+assert(updater.includes('CleanupStaleStagedInstallers'), 'UpdateChecker.cs must prune stale staged installers');
 
 // 3. ContentScriptLoader auth flow isolation & zero innerHTML
 const loader = readWinuiCore('ContentScriptLoader.cs');
 assert(/if\s*\(isAuthFlow\(\)\)\s*\{?\s*return;/.test(loader), 'ContentScriptLoader.cs must exit immediately on auth flows');
 assert(!loader.includes('.innerHTML'), 'ContentScriptLoader.cs must never use innerHTML');
+
+const authFnMatch = loader.match(/(function isGoogleHost\(h\)[\s\S]*?function isAuthFlow\(\)[\s\S]*?\n {12}\})/);
+assert(authFnMatch, 'ContentScriptLoader.cs must define isGoogleHost and isAuthFlow');
+const evalAuthFlow = (hostname, pathname = '/') => {
+  const fn = new Function('location', `${authFnMatch[1]}; return isAuthFlow();`);
+  return fn({ hostname, pathname });
+};
+for (const [host, path] of [
+  ['accounts.google.com', '/v3/signin'],
+  ['accounts.google.de', '/ServiceLogin'],
+  ['accounts.google.co.uk', '/v3/signin'],
+  ['sub.accounts.google.com', '/v3/signin'],
+  ['myaccount.google.de', '/security'],
+  ['consent.google.de', '/m'],
+  ['gds.google.com', '/'],
+  ['accounts.youtube.com', '/accounts/SetSID'],
+  ['www.google.de', '/accounts/SetSID'],
+  ['www.google.co.uk', '/accounts/Logout'],
+]) {
+  assert.strictEqual(evalAuthFlow(host, path), true, `ContentScriptLoader isAuthFlow() must bail out on ${host}${path}`);
+}
+for (const [host, path] of [
+  ['accounts.google.com.evil.test', '/v3/signin'],
+  ['www.google.com', '/search'],
+  ['mail.google.com', '/mail/u/0/'],
+  ['calendar.google.com', '/calendar/u/0/r'],
+]) {
+  assert.strictEqual(evalAuthFlow(host, path), false, `ContentScriptLoader isAuthFlow() must not classify ${host}${path} as auth`);
+}
+
+// 4. SingleInstanceManager pipe isolation & backoff
+const singleInstance = readWinuiCore('SingleInstanceManager.cs');
+assert(singleInstance.includes('PipeOptions.CurrentUserOnly'), 'SingleInstanceManager.cs must restrict named pipe to CurrentUserOnly');
+assert(singleInstance.includes('Task.Delay(250, token)'), 'SingleInstanceManager.cs must back off on transient pipe errors');
+assert(singleInstance.includes('_ownerThreadId'), 'SingleInstanceManager.cs must only release Mutex on acquiring thread');
 
 // 4. ProtocolHandler safe argument, URL handling & .ics size cap
 const proto = readWinuiCore('ProtocolHandler.cs');

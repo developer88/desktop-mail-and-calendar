@@ -11,6 +11,7 @@ public sealed class SingleInstanceManager : IDisposable
     private readonly Mutex _mutex;
     private readonly bool _isPrimary;
     private readonly DesktopAppConfig _config;
+    private readonly int _ownerThreadId;
     private CancellationTokenSource? _cts;
 
     public event Action<string[]>? ActivationReceived;
@@ -20,6 +21,7 @@ public sealed class SingleInstanceManager : IDisposable
         _config = config;
         _mutex = mutex;
         _isPrimary = isPrimary;
+        _ownerThreadId = Environment.CurrentManagedThreadId;
     }
 
     public bool IsPrimary => _isPrimary;
@@ -60,7 +62,7 @@ public sealed class SingleInstanceManager : IDisposable
                         PipeDirection.In,
                         1,
                         PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous);
+                        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
                     await server.WaitForConnectionAsync(token);
                     using var reader = new StreamReader(server);
@@ -76,7 +78,14 @@ public sealed class SingleInstanceManager : IDisposable
                 }
                 catch
                 {
-                    // Continue listening on transient pipe errors
+                    try
+                    {
+                        await Task.Delay(250, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
                 }
             }
         }, token);
@@ -86,7 +95,7 @@ public sealed class SingleInstanceManager : IDisposable
     {
         try
         {
-            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
+            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(1500);
             using var writer = new StreamWriter(client);
             writer.Write(string.Join('\n', args));
@@ -102,7 +111,7 @@ public sealed class SingleInstanceManager : IDisposable
     {
         _cts?.Cancel();
         _cts?.Dispose();
-        if (_isPrimary)
+        if (_isPrimary && Environment.CurrentManagedThreadId == _ownerThreadId)
         {
             try { _mutex.ReleaseMutex(); } catch { }
         }

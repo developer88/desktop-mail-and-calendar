@@ -5,7 +5,7 @@ console.log('Running WinUI 3 Notification E2E Simulation Tests...');
 
 const toastBridge = readWinuiCore('ToastBridge.cs');
 const mainWindow = readWinuiCore('MainWindow.cs');
-const settingsWindow = readWinuiCore('SettingsWindow.cs');
+const settingsWindow = readWinuiCore('SettingsGeneralPage.cs');
 
 // 1. ToastBridge handles Windows ToastGeneric XML, attribution, and Meet URL extraction
 assert(toastBridge.includes('FormatToastContent'), 'ToastBridge.cs must format toast content');
