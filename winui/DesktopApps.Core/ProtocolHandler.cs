@@ -207,18 +207,6 @@ public static class ProtocolHandler
     private static string UnescapeIcsText(string s) =>
         s.Replace("\\n", "\n").Replace("\\N", "\n").Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
 
-    public static bool IsNewEventRequest(string[] args) =>
-        Array.Exists(args, a => a.Trim().Trim('"').Equals("--new-event", StringComparison.OrdinalIgnoreCase));
-
-    public static bool NeedsCalendarGridRedirectForNewEvent(string? currentUrl)
-    {
-        if (string.IsNullOrWhiteSpace(currentUrl)) return false;
-        return currentUrl.Contains("/tasks", StringComparison.OrdinalIgnoreCase)
-            || currentUrl.Contains("/eventedit", StringComparison.OrdinalIgnoreCase)
-            || currentUrl.Contains("/settings", StringComparison.OrdinalIgnoreCase)
-            || currentUrl.Contains("/trash", StringComparison.OrdinalIgnoreCase);
-    }
-
     private static string ApplyAccountPrefixToUrl(string url, string accountPrefix, AppKind kind)
     {
         if (accountPrefix == "u/0") return url;

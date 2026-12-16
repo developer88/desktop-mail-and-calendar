@@ -78,7 +78,6 @@ public sealed class MainWindow : Window
     private readonly TitleBarEffectsController _titleBarEffects;
     private readonly Dictionary<string, Color> _accountTitleBarColors = new();
     private CancellationTokenSource? _mailTitleBarSampleCts;
-    private bool _pendingNewEventDialog;
     private Win32InteropHelper.SubclassProc? _subclassProc;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
@@ -201,10 +200,6 @@ public sealed class MainWindow : Window
         }
         else if (!isCaptureHarness)
         {
-            if (config.Kind == AppKind.Calendar && ProtocolHandler.IsNewEventRequest(initialArgs))
-            {
-                _pendingNewEventDialog = true;
-            }
             _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId, initialArgs);
         }
         if (OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
@@ -1006,11 +1001,6 @@ public sealed class MainWindow : Window
                 {
                     ScheduleMailTitleBarSample(accountId);
                 }
-                else if (_config.Kind == AppKind.Calendar && _pendingNewEventDialog)
-                {
-                    _pendingNewEventDialog = false;
-                    _ = TriggerCalendarNewEventDialogAfterLoadAsync();
-                }
             }
             else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
             {
@@ -1398,51 +1388,9 @@ public sealed class MainWindow : Window
         _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);
     }
 
-    private async Task TriggerCalendarNewEventDialogAfterLoadAsync()
-    {
-        await Task.Delay(250);
-        await TriggerCalendarNewEventDialogAsync();
-    }
-
-    private async Task TriggerCalendarNewEventDialogAsync()
-    {
-        if (_config.Kind != AppKind.Calendar) return;
-        if (ActiveWebView is not { } activeWv || activeWv.CoreWebView2 is not { } core
-            || NavigationPolicy.ClassifyUrl(core.Source, AppKind.Calendar) != UrlCategory.InApp)
-        {
-            _pendingNewEventDialog = true;
-            return;
-        }
-
-        if (ProtocolHandler.NeedsCalendarGridRedirectForNewEvent(core.Source))
-        {
-            _pendingNewEventDialog = true;
-            core.Navigate(HotkeyParser.CalendarViewTargetUrl(core.Source, tasksView: false) ?? _config.InitialUrl);
-            return;
-        }
-
-        activeWv.Focus(FocusState.Programmatic);
-        await Task.Delay(60);
-
-        try
-        {
-            await core.ExecuteScriptAsync(ContentScriptLoader.BuildCalendarNewEventScript());
-        }
-        catch
-        {
-            // Ignore transient script errors
-        }
-    }
-
     private void HandleActivation(string[] args)
     {
         FocusMainWindow();
-
-        if (_config.Kind == AppKind.Calendar && ProtocolHandler.IsNewEventRequest(args))
-        {
-            _ = TriggerCalendarNewEventDialogAsync();
-            return;
-        }
 
         var url = ProtocolHandler.ResolveActivationUrl(args, _config.Kind, ActiveWebView?.Source?.AbsoluteUri);
         if (!string.IsNullOrWhiteSpace(url) && ActiveWebView is { } activeWv)

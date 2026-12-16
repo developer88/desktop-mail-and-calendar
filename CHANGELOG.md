@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-rc5] - 2026-12-16
+
+### Changed
+- **Shared Fluent 2 Button Components & Elevation:** Unified `CreateStandardButton`, `CreateAccentButton`, `CreateDangerOutlineButton`, and `CreateIconTextButton` across Desktop Mail and Desktop Calendar with Windows 11 elevation bevels, optical vertical alignment, and neutral danger hover states.
+- **Modular Window Architecture & Hardening:** Split `MainWindow` and `SettingsWindow` into focused partial/page components and hardened auth flow routing, single-instance IPC, zoom synchronization, ProgID registration, and background auto-update verification.
+- **Calendar Jump List Cleanup:** Removed the **New Event** Jump List shortcut and associated in-page DOM automation from Desktop Calendar while keeping **Go to Today**, **Day View**, **5-Days Week**, **Week View**, and **Tasks**.
+
+### Fixed
+- **Active Account Removal & Resource Cleanup:** Fixed WebView cleanup when removing the active account and resolved resource leaks across window/icon lifecycles.
+
 ## [1.0.0-rc4] - 2026-12-13
 
 ### Added

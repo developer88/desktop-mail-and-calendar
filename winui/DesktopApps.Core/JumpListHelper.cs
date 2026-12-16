@@ -24,7 +24,6 @@ public static class JumpListHelper
 
     public static IReadOnlyList<JumpListTask> GetCalendarTasks() =>
     [
-        new("New Event", "Create a new calendar event", "--new-event"),
         new("Go to Today", "View today's schedule", "--url=https://calendar.google.com/calendar/u/0/r/day"),
         new("Day View", "View schedule for the day", "--url=https://calendar.google.com/calendar/u/0/r/day"),
         new("5-Days Week", "View schedule for 5 days", "--url=https://calendar.google.com/calendar/u/0/r/customday"),

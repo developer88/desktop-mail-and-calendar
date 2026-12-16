@@ -486,25 +486,15 @@ public class CoreTests
     }
 
     [Fact]
-    public void NewEventJumpListTask_UsesInPageDialogFlag_AndRedirectsFromTasks()
+    public void CalendarJumpListTasks_ExcludeNewEvent_AndSupportCalendarViews()
     {
         var tasks = JumpListHelper.GetCalendarTasks();
-        Assert.Contains(tasks, t => t.Title == "New Event" && t.Arguments == "--new-event");
+        Assert.DoesNotContain(tasks, t => t.Title == "New Event" || t.Arguments == "--new-event");
+        Assert.Contains(tasks, t => t.Title == "Go to Today" && t.Arguments.Contains("/r/day"));
         Assert.Contains(tasks, t => t.Title == "5-Days Week" && t.Arguments.Contains("/r/customday"));
-        Assert.True(ProtocolHandler.IsNewEventRequest(["desktop-calendar.exe", "--new-event"]));
-        Assert.False(ProtocolHandler.IsNewEventRequest(["desktop-calendar.exe", "--today"]));
         Assert.Null(ProtocolHandler.ResolveActivationUrl(["--new-event"], AppKind.Calendar));
         Assert.Equal("https://calendar.google.com/calendar/u/0/r/customday",
             ProtocolHandler.ResolveActivationUrl(["--5-days-week"], AppKind.Calendar));
-
-        Assert.True(ProtocolHandler.NeedsCalendarGridRedirectForNewEvent("https://calendar.google.com/calendar/u/0/r/tasks"));
-        Assert.True(ProtocolHandler.NeedsCalendarGridRedirectForNewEvent("https://calendar.google.com/calendar/u/0/r/eventedit"));
-        Assert.False(ProtocolHandler.NeedsCalendarGridRedirectForNewEvent("https://calendar.google.com/calendar/u/0/r/week"));
-        Assert.False(ProtocolHandler.NeedsCalendarGridRedirectForNewEvent("https://calendar.google.com/calendar/u/0/r/customday"));
-
-        var newEventScript = ContentScriptLoader.BuildCalendarNewEventScript();
-        Assert.Contains("isVisible", newEventScript);
-        Assert.Contains("Add title", newEventScript);
     }
 
     [Theory]
