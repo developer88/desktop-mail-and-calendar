@@ -150,7 +150,7 @@ internal static class SettingsGeneralPage
             defaultAppBtn));
 
         var regAssocBtn = FluentStyles.CreateStandardButton("Register Associations", chrome.IsDark, chrome.FgPrimary);
-        regAssocBtn.Click += async (_, _) => await RunAutoAssociateAsync(regAssocBtn, "Register Associations", openSettingsIfNeeded: false);
+        regAssocBtn.Click += async (_, _) => await RunAutoAssociateAsync(regAssocBtn, "Register Associations", openSettingsIfNeeded: true);
         page.Children.Add(chrome.CreateCard("link",
             isCalendar ? "Protocol & File Associations" : "Protocol Associations",
             isCalendar

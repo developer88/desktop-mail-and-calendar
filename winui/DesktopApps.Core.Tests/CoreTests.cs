@@ -853,7 +853,7 @@ public class CoreTests
     }
 
     [Fact]
-    public void AumidAndProtocolRegistrar_PreservesExistingThirdPartyDefaultsAndDetectsUserChoiceLatest()
+    public void AumidAndProtocolRegistrar_TakesOverClassDefaultsAndDetectsUserChoiceLatest()
     {
         if (!OperatingSystem.IsWindows()) return;
         var subPath = $@"Software\DesktopAppsTests_{Guid.NewGuid():N}";
@@ -874,17 +874,17 @@ public class CoreTests
             Assert.True(AumidAndProtocolRegistrar.RegisterProtocolAssociations(
                 cal, @"C:\Program Files\DesktopCalendar\desktop-calendar.exe", testHive));
 
-            // Existing third-party defaults must not be overwritten
+            // User-triggered registration updates HKCU class defaults to Desktop Calendar
             using (var icsRead = testHive.OpenSubKey(@"Software\Classes\.ics", writable: false))
             {
-                Assert.Equal("OtherApp.ics", icsRead?.GetValue(null) as string);
+                Assert.Equal("DesktopCalendar.Assoc.ics", icsRead?.GetValue(null) as string);
             }
             using (var webcalRead = testHive.OpenSubKey(@"Software\Classes\webcal\shell\open\command", writable: false))
             {
-                Assert.Equal("\"C:\\OtherApp\\cal.exe\" \"%1\"", webcalRead?.GetValue(null) as string);
+                Assert.Equal("\"C:\\Program Files\\DesktopCalendar\\desktop-calendar.exe\" \"%1\"", webcalRead?.GetValue(null) as string);
             }
 
-            // UserChoiceLatest\ProgId (Windows 11 24H2+) should also be detected
+            // UserChoiceLatest\ProgId (Windows 11 24H2+) is still detected when OS locks UserChoice to another app
             using (var ucl = testHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ics\UserChoiceLatest\ProgId", writable: true))
             {
                 ucl?.SetValue("ProgId", "OtherApp.ics");
@@ -893,7 +893,7 @@ public class CoreTests
             var status = AumidAndProtocolRegistrar.GetAssociationStatus(cal, testHive);
             Assert.False(status.IsDefaultForAll);
             Assert.Contains(".ics", status.UnassignedTargets);
-            Assert.Contains("webcal://", status.UnassignedTargets);
+            Assert.DoesNotContain("webcal://", status.UnassignedTargets);
         }
         finally
         {

@@ -227,12 +227,7 @@ public static partial class AumidAndProtocolRegistrar
                 {
                     if (icsClass is not null)
                     {
-                        var currentDefault = icsClass.GetValue(null) as string;
-                        if (string.IsNullOrWhiteSpace(currentDefault) ||
-                            string.Equals(currentDefault, "DesktopCalendar.Assoc.ics", StringComparison.OrdinalIgnoreCase))
-                        {
-                            icsClass.SetValue(null, "DesktopCalendar.Assoc.ics", RegistryValueKind.String);
-                        }
+                        icsClass.SetValue(null, "DesktopCalendar.Assoc.ics", RegistryValueKind.String);
                         icsClass.SetValue("Content Type", "text/calendar", RegistryValueKind.String);
                         icsClass.SetValue("PerceivedType", "text", RegistryValueKind.String);
                     }
@@ -345,16 +340,6 @@ public static partial class AumidAndProtocolRegistrar
         string iconStr,
         string openCmd)
     {
-        using var existingCmd = root.OpenSubKey($@"Software\Classes\{scheme}\shell\open\command", writable: false);
-        var existingVal = existingCmd?.GetValue(null) as string;
-        if (!string.IsNullOrWhiteSpace(existingVal) &&
-            !string.Equals(existingVal, openCmd, StringComparison.OrdinalIgnoreCase) &&
-            !existingVal.Contains(expectedProgId, StringComparison.OrdinalIgnoreCase))
-        {
-            // Keep existing explicit HKCU protocol handler intact
-            return;
-        }
-
         using var cls = root.CreateSubKey($@"Software\Classes\{scheme}", true);
         cls?.SetValue(null, description, RegistryValueKind.String);
         cls?.SetValue("URL Protocol", string.Empty, RegistryValueKind.String);
