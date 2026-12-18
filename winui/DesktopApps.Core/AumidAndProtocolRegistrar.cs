@@ -6,6 +6,11 @@ using Microsoft.Win32;
 
 namespace DesktopApps.Core;
 
+public sealed record AssociationStatus(
+    bool IsRegistered,
+    bool IsDefaultForAll,
+    System.Collections.Generic.IReadOnlyList<string> UnassignedTargets);
+
 [SupportedOSPlatform("windows")]
 public static partial class AumidAndProtocolRegistrar
 {
@@ -138,46 +143,54 @@ public static partial class AumidAndProtocolRegistrar
     /// <summary>
     /// Registers Windows 11 Default Apps, Capabilities, URL protocols, and file associations in HKCU.
     /// </summary>
-    public static bool RegisterProtocolAssociations(DesktopAppConfig config)
+    public static bool RegisterProtocolAssociations(DesktopAppConfig config) =>
+        RegisterProtocolAssociations(config, exePathOverride: null, hiveOverride: null);
+
+    public static bool RegisterProtocolAssociations(
+        DesktopAppConfig config,
+        string? exePathOverride,
+        RegistryKey? hiveOverride)
     {
         try
         {
-            var exePath = Environment.ProcessPath;
+            var exePath = exePathOverride ?? Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exePath)) return false;
 
+            var root = hiveOverride ?? Registry.CurrentUser;
             var iconStr = $"\"{exePath}\",0";
             var openCmd = $"\"{exePath}\" \"%1\"";
 
             if (config.Kind == AppKind.Mail)
             {
                 const string capPath = @"Software\DesktopMail\Capabilities";
-                using (var cap = Registry.CurrentUser.CreateSubKey(capPath, true))
+                using (var cap = root.CreateSubKey(capPath, true))
                 {
                     cap?.SetValue("ApplicationName", "Desktop Mail", RegistryValueKind.String);
                     cap?.SetValue("ApplicationDescription", "Independent Windows 11 Desktop Client for Mail", RegistryValueKind.String);
                     cap?.SetValue("ApplicationIcon", iconStr, RegistryValueKind.String);
                 }
-                using (var urlAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\URLAssociations", true))
+                using (var urlAssoc = root.CreateSubKey($@"{capPath}\URLAssociations", true))
                 {
                     urlAssoc?.SetValue("mailto", "DesktopMail.Url.mailto", RegistryValueKind.String);
                 }
-                using (var regApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications", true))
+                using (var regApps = root.CreateSubKey(@"Software\RegisteredApplications", true))
                 {
                     regApps?.SetValue("Desktop Mail", capPath, RegistryValueKind.String);
                     regApps?.SetValue("DesktopMail", capPath, RegistryValueKind.String);
                 }
-                RegisterProgId("DesktopMail.Url.mailto", "URL:MailTo Protocol", isUrlProtocol: true, config.AppId, "Desktop Mail", iconStr, openCmd);
+                RegisterProgId(root, "DesktopMail.Url.mailto", "URL:MailTo Protocol", isUrlProtocol: true, config.AppId, "Desktop Mail", iconStr, openCmd);
+                EnsureUrlProtocolFallback(root, "mailto", "URL:MailTo Protocol", "DesktopMail.Url.mailto", iconStr, openCmd);
 
-                using (var client = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Desktop Mail", true))
+                using (var client = root.CreateSubKey(@"Software\Clients\Mail\Desktop Mail", true))
                 {
                     client?.SetValue(null, "Desktop Mail", RegistryValueKind.String);
                     client?.SetValue("Capabilities", capPath, RegistryValueKind.String);
                 }
-                using (var clientIcon = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Desktop Mail\DefaultIcon", true))
+                using (var clientIcon = root.CreateSubKey(@"Software\Clients\Mail\Desktop Mail\DefaultIcon", true))
                 {
                     clientIcon?.SetValue(null, iconStr, RegistryValueKind.String);
                 }
-                using (var clientCmd = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Desktop Mail\shell\open\command", true))
+                using (var clientCmd = root.CreateSubKey(@"Software\Clients\Mail\Desktop Mail\shell\open\command", true))
                 {
                     clientCmd?.SetValue(null, openCmd, RegistryValueKind.String);
                 }
@@ -185,36 +198,56 @@ public static partial class AumidAndProtocolRegistrar
             else
             {
                 const string capPath = @"Software\DesktopCalendar\Capabilities";
-                using (var cap = Registry.CurrentUser.CreateSubKey(capPath, true))
+                using (var cap = root.CreateSubKey(capPath, true))
                 {
                     cap?.SetValue("ApplicationName", "Desktop Calendar", RegistryValueKind.String);
                     cap?.SetValue("ApplicationDescription", "Independent Windows 11 Desktop Client for Calendar", RegistryValueKind.String);
                     cap?.SetValue("ApplicationIcon", iconStr, RegistryValueKind.String);
                 }
-                using (var urlAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\URLAssociations", true))
+                using (var urlAssoc = root.CreateSubKey($@"{capPath}\URLAssociations", true))
                 {
                     urlAssoc?.SetValue("webcal", "DesktopCalendar.Url.webcal", RegistryValueKind.String);
                     urlAssoc?.SetValue("webcals", "DesktopCalendar.Url.webcal", RegistryValueKind.String);
                 }
-                using (var fileAssoc = Registry.CurrentUser.CreateSubKey($@"{capPath}\FileAssociations", true))
+                using (var fileAssoc = root.CreateSubKey($@"{capPath}\FileAssociations", true))
                 {
                     fileAssoc?.SetValue(".ics", "DesktopCalendar.Assoc.ics", RegistryValueKind.String);
                 }
-                using (var regApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications", true))
+                using (var regApps = root.CreateSubKey(@"Software\RegisteredApplications", true))
                 {
                     regApps?.SetValue("Desktop Calendar", capPath, RegistryValueKind.String);
                     regApps?.SetValue("DesktopCalendar", capPath, RegistryValueKind.String);
                 }
-                RegisterProgId("DesktopCalendar.Url.webcal", "URL:WebCal Protocol", isUrlProtocol: true, config.AppId, "Desktop Calendar", iconStr, openCmd);
-                RegisterProgId("DesktopCalendar.Assoc.ics", "iCalendar File", isUrlProtocol: false, config.AppId, "Desktop Calendar", iconStr, openCmd);
+                RegisterProgId(root, "DesktopCalendar.Url.webcal", "URL:WebCal Protocol", isUrlProtocol: true, config.AppId, "Desktop Calendar", iconStr, openCmd);
+                RegisterProgId(root, "DesktopCalendar.Assoc.ics", "iCalendar File", isUrlProtocol: false, config.AppId, "Desktop Calendar", iconStr, openCmd);
+                EnsureUrlProtocolFallback(root, "webcal", "URL:WebCal Protocol", "DesktopCalendar.Url.webcal", iconStr, openCmd);
+                EnsureUrlProtocolFallback(root, "webcals", "URL:WebCals Protocol", "DesktopCalendar.Url.webcal", iconStr, openCmd);
 
-                using (var icsOpenWith = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.ics\OpenWithProgids", true))
+                using (var icsClass = root.CreateSubKey(@"Software\Classes\.ics", true))
+                {
+                    if (icsClass is not null)
+                    {
+                        var currentDefault = icsClass.GetValue(null) as string;
+                        if (string.IsNullOrWhiteSpace(currentDefault) ||
+                            string.Equals(currentDefault, "DesktopCalendar.Assoc.ics", StringComparison.OrdinalIgnoreCase))
+                        {
+                            icsClass.SetValue(null, "DesktopCalendar.Assoc.ics", RegistryValueKind.String);
+                        }
+                        icsClass.SetValue("Content Type", "text/calendar", RegistryValueKind.String);
+                        icsClass.SetValue("PerceivedType", "text", RegistryValueKind.String);
+                    }
+                }
+
+                using (var icsOpenWith = root.CreateSubKey(@"Software\Classes\.ics\OpenWithProgids", true))
                 {
                     icsOpenWith?.SetValue("DesktopCalendar.Assoc.ics", string.Empty, RegistryValueKind.String);
                 }
             }
 
-            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+            if (hiveOverride is null)
+            {
+                SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+            }
             return true;
         }
         catch
@@ -223,7 +256,118 @@ public static partial class AumidAndProtocolRegistrar
         }
     }
 
+    public static AssociationStatus GetAssociationStatus(DesktopAppConfig config, RegistryKey? hiveOverride = null)
+    {
+        var root = hiveOverride ?? Registry.CurrentUser;
+        var unassigned = new System.Collections.Generic.List<string>();
+        bool registered;
+
+        if (config.Kind == AppKind.Mail)
+        {
+            using var cap = root.OpenSubKey(@"Software\DesktopMail\Capabilities", writable: false);
+            registered = cap is not null;
+
+            if (!IsUrlAssociationOwned(root, "mailto", "DesktopMail.Url.mailto"))
+            {
+                unassigned.Add("mailto:");
+            }
+        }
+        else
+        {
+            using var cap = root.OpenSubKey(@"Software\DesktopCalendar\Capabilities", writable: false);
+            registered = cap is not null;
+
+            if (!IsFileExtensionOwned(root, ".ics", "DesktopCalendar.Assoc.ics"))
+            {
+                unassigned.Add(".ics");
+            }
+            if (!IsUrlAssociationOwned(root, "webcal", "DesktopCalendar.Url.webcal"))
+            {
+                unassigned.Add("webcal://");
+            }
+            if (!IsUrlAssociationOwned(root, "webcals", "DesktopCalendar.Url.webcal"))
+            {
+                unassigned.Add("webcals://");
+            }
+        }
+
+        return new AssociationStatus(registered, registered && unassigned.Count == 0, unassigned);
+    }
+
+    private static bool IsFileExtensionOwned(RegistryKey root, string ext, string expectedProgId)
+    {
+        var userProgId = ReadUserChoiceProgId(root, $@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}");
+        if (!string.IsNullOrWhiteSpace(userProgId))
+        {
+            return string.Equals(userProgId, expectedProgId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using var cls = root.OpenSubKey($@"Software\Classes\{ext}", writable: false);
+        var defaultProgId = cls?.GetValue(null) as string;
+        return string.Equals(defaultProgId, expectedProgId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsUrlAssociationOwned(RegistryKey root, string scheme, string expectedProgId)
+    {
+        var userProgId = ReadUserChoiceProgId(root, $@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}");
+        if (!string.IsNullOrWhiteSpace(userProgId))
+        {
+            return string.Equals(userProgId, expectedProgId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using var cmd = root.OpenSubKey($@"Software\Classes\{scheme}\shell\open\command", writable: false);
+        var cmdVal = cmd?.GetValue(null) as string;
+        if (string.IsNullOrWhiteSpace(cmdVal)) return false;
+
+        using var progIdCmd = root.OpenSubKey($@"Software\Classes\{expectedProgId}\shell\open\command", writable: false);
+        var expectedCmd = progIdCmd?.GetValue(null) as string;
+        return !string.IsNullOrWhiteSpace(expectedCmd) &&
+               string.Equals(cmdVal, expectedCmd, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ReadUserChoiceProgId(RegistryKey root, string basePath)
+    {
+        // Windows 11 24H2+ writes UserChoiceLatest\ProgId alongside or instead of UserChoice\ProgId
+        using var latest = root.OpenSubKey($@"{basePath}\UserChoiceLatest\ProgId", writable: false)
+            ?? root.OpenSubKey($@"{basePath}\UserChoiceLatest", writable: false);
+        var latestProgId = latest?.GetValue("ProgId") as string;
+        if (!string.IsNullOrWhiteSpace(latestProgId)) return latestProgId;
+
+        using var legacy = root.OpenSubKey($@"{basePath}\UserChoice", writable: false);
+        return legacy?.GetValue("ProgId") as string;
+    }
+
+    private static void EnsureUrlProtocolFallback(
+        RegistryKey root,
+        string scheme,
+        string description,
+        string expectedProgId,
+        string iconStr,
+        string openCmd)
+    {
+        using var existingCmd = root.OpenSubKey($@"Software\Classes\{scheme}\shell\open\command", writable: false);
+        var existingVal = existingCmd?.GetValue(null) as string;
+        if (!string.IsNullOrWhiteSpace(existingVal) &&
+            !string.Equals(existingVal, openCmd, StringComparison.OrdinalIgnoreCase) &&
+            !existingVal.Contains(expectedProgId, StringComparison.OrdinalIgnoreCase))
+        {
+            // Keep existing explicit HKCU protocol handler intact
+            return;
+        }
+
+        using var cls = root.CreateSubKey($@"Software\Classes\{scheme}", true);
+        cls?.SetValue(null, description, RegistryValueKind.String);
+        cls?.SetValue("URL Protocol", string.Empty, RegistryValueKind.String);
+
+        using var icon = root.CreateSubKey($@"Software\Classes\{scheme}\DefaultIcon", true);
+        icon?.SetValue(null, iconStr, RegistryValueKind.String);
+
+        using var cmd = root.CreateSubKey($@"Software\Classes\{scheme}\shell\open\command", true);
+        cmd?.SetValue(null, openCmd, RegistryValueKind.String);
+    }
+
     private static void RegisterProgId(
+        RegistryKey root,
         string progId,
         string description,
         bool isUrlProtocol,
@@ -233,7 +377,7 @@ public static partial class AumidAndProtocolRegistrar
         string openCmd)
     {
         var basePath = $@"Software\Classes\{progId}";
-        using (var cls = Registry.CurrentUser.CreateSubKey(basePath, true))
+        using (var cls = root.CreateSubKey(basePath, true))
         {
             cls?.SetValue(null, description, RegistryValueKind.String);
             cls?.SetValue("FriendlyTypeName", description, RegistryValueKind.String);
@@ -243,18 +387,18 @@ public static partial class AumidAndProtocolRegistrar
                 cls?.SetValue("URL Protocol", string.Empty, RegistryValueKind.String);
             }
         }
-        using (var app = Registry.CurrentUser.CreateSubKey($@"{basePath}\Application", true))
+        using (var app = root.CreateSubKey($@"{basePath}\Application", true))
         {
             app?.SetValue("ApplicationName", appName, RegistryValueKind.String);
             app?.SetValue("ApplicationCompany", "Andrey Eremin", RegistryValueKind.String);
             app?.SetValue("ApplicationIcon", iconStr, RegistryValueKind.String);
             app?.SetValue("AppUserModelId", aumid, RegistryValueKind.String);
         }
-        using (var icon = Registry.CurrentUser.CreateSubKey($@"{basePath}\DefaultIcon", true))
+        using (var icon = root.CreateSubKey($@"{basePath}\DefaultIcon", true))
         {
             icon?.SetValue(null, iconStr, RegistryValueKind.String);
         }
-        using (var cmd = Registry.CurrentUser.CreateSubKey($@"{basePath}\shell\open\command", true))
+        using (var cmd = root.CreateSubKey($@"{basePath}\shell\open\command", true))
         {
             cmd?.SetValue(null, openCmd, RegistryValueKind.String);
         }

@@ -45,4 +45,24 @@ assert(mainWindow.includes('ApplyZoomToAllWebViews') && mainWindow.includes('App
 assert(mainWindow.includes('NavigationPolicy.IsAuthFlow(core.Source)'),
   'MainWindow.cs must skip zoom script injection on auth flows');
 
+// 7. Single-instance foreground activation & Win32 BringWindowToFront on .ics activation
+const singleInstance = readWinuiCore('SingleInstanceManager.cs');
+const win32 = readWinuiCore('Win32InteropHelper.cs');
+assert(singleInstance.includes('AllowSetForegroundWindow'),
+  'SingleInstanceManager.cs must grant foreground activation rights before forwarding args');
+assert(win32.includes('BringWindowToFront') && win32.includes('SetForegroundWindow'),
+  'Win32InteropHelper.cs must provide BringWindowToFront via SetForegroundWindow');
+assert(mainWindow.includes('Win32InteropHelper.BringWindowToFront(_hwnd)'),
+  'MainWindow.FocusMainWindow must call BringWindowToFront');
+
+// 8. Auto-association & Default Apps integration
+const autostart = readWinuiCore('AutostartAndAssociationHelper.cs');
+const settingsGeneral = readWinuiCore('SettingsGeneralPage.cs');
+assert(registrar.includes('GetAssociationStatus') && registrar.includes('DesktopCalendar.Assoc.ics'),
+  'AumidAndProtocolRegistrar.cs must expose GetAssociationStatus and register .ics class default');
+assert(autostart.includes('BuildDefaultAppsSettingsUri') && autostart.includes('registeredAppUser='),
+  'AutostartAndAssociationHelper.cs must deep-link directly to the app in Windows Default Apps');
+assert(settingsGeneral.includes('RunAutoAssociateAsync') && settingsGeneral.includes('GetAssociationStatus'),
+  'SettingsGeneralPage.cs must automate registration + default status check + Windows Settings fallback');
+
 console.log('PASS: WinUI 3 Calendar protocol & .ics file association checks passed.');

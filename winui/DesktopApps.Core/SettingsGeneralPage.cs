@@ -108,26 +108,49 @@ internal static class SettingsGeneralPage
             $"Start {config.Title} automatically when you sign into Windows.",
             autostartSwitch));
 
-        var openWinSettingsBtn = FluentStyles.CreateStandardButton("Open Windows Settings", chrome.IsDark, chrome.FgPrimary);
-        openWinSettingsBtn.Click += (_, _) => AutostartAndAssociationHelper.OpenWindowsDefaultAppsSettings();
+        async Task RunAutoAssociateAsync(Button targetBtn, string idleLabel, bool openSettingsIfNeeded)
+        {
+            targetBtn.IsEnabled = false;
+            targetBtn.Content = "Registering...";
+            var ok = OperatingSystem.IsWindows() && AumidAndProtocolRegistrar.RegisterProtocolAssociations(config);
+            if (!ok)
+            {
+                targetBtn.Content = "Registration Failed";
+            }
+            else
+            {
+                var status = AumidAndProtocolRegistrar.GetAssociationStatus(config);
+                if (status.IsDefaultForAll)
+                {
+                    targetBtn.Content = "Assigned ✓";
+                }
+                else if (openSettingsIfNeeded)
+                {
+                    targetBtn.Content = "Confirm in Windows Settings";
+                    AutostartAndAssociationHelper.OpenWindowsDefaultAppsSettings(config);
+                }
+                else
+                {
+                    targetBtn.Content = "Registered ✓ (Set Default above)";
+                }
+            }
+
+            await Task.Delay(2500);
+            targetBtn.IsEnabled = true;
+            targetBtn.Content = idleLabel;
+        }
+
+        var defaultAppBtn = FluentStyles.CreateStandardButton("Set as Default", chrome.IsDark, chrome.FgPrimary);
+        defaultAppBtn.Click += async (_, _) => await RunAutoAssociateAsync(defaultAppBtn, "Set as Default", openSettingsIfNeeded: true);
         page.Children.Add(chrome.CreateCard("link",
             isCalendar ? "Default Calendar App" : "Default Email App",
             isCalendar
-                ? "To set as default for calendar links (.ics & webcal://), select Desktop Calendar under Default apps in Windows Settings."
-                : "To set as default for mailto: links, select Desktop Mail under Default apps in Windows Settings.",
-            openWinSettingsBtn));
+                ? "Automatically register and set Desktop Calendar as default for .ics, webcal://, and webcals://."
+                : "Automatically register and set Desktop Mail as default for mailto: links.",
+            defaultAppBtn));
 
         var regAssocBtn = FluentStyles.CreateStandardButton("Register Associations", chrome.IsDark, chrome.FgPrimary);
-        regAssocBtn.Click += async (_, _) =>
-        {
-            regAssocBtn.IsEnabled = false;
-            regAssocBtn.Content = "Registering...";
-            var ok = OperatingSystem.IsWindows() && AumidAndProtocolRegistrar.RegisterProtocolAssociations(config);
-            regAssocBtn.Content = ok ? "Registered ✓" : "Registration Failed";
-            await Task.Delay(2500);
-            regAssocBtn.IsEnabled = true;
-            regAssocBtn.Content = "Register Associations";
-        };
+        regAssocBtn.Click += async (_, _) => await RunAutoAssociateAsync(regAssocBtn, "Register Associations", openSettingsIfNeeded: false);
         page.Children.Add(chrome.CreateCard("link",
             isCalendar ? "Protocol & File Associations" : "Protocol Associations",
             isCalendar

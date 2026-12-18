@@ -658,6 +658,7 @@ public sealed class MainWindow : Window
             p.Restore();
         }
         _appWindow?.Show();
+        Win32InteropHelper.BringWindowToFront(_hwnd);
         Activate();
     }
 
@@ -1391,6 +1392,11 @@ public sealed class MainWindow : Window
     private void HandleActivation(string[] args)
     {
         FocusMainWindow();
+
+        if (_subviewWebView.Visibility == Visibility.Visible)
+        {
+            CloseSubview();
+        }
 
         var url = ProtocolHandler.ResolveActivationUrl(args, _config.Kind, ActiveWebView?.Source?.AbsoluteUri);
         if (!string.IsNullOrWhiteSpace(url) && ActiveWebView is { } activeWv)

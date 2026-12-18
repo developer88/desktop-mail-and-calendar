@@ -51,18 +51,41 @@ public static class AutostartAndAssociationHelper
         }
     }
 
-    public static void OpenWindowsDefaultAppsSettings()
+    public static string BuildDefaultAppsSettingsUri(DesktopAppConfig? config = null)
     {
+        if (config is null || string.IsNullOrWhiteSpace(config.Title))
+        {
+            return "ms-settings:defaultapps";
+        }
+        return $"ms-settings:defaultapps?registeredAppUser={Uri.EscapeDataString(config.Title)}";
+    }
+
+    public static void OpenWindowsDefaultAppsSettings(DesktopAppConfig? config = null)
+    {
+        var targetUri = BuildDefaultAppsSettingsUri(config);
         try
         {
-            Process.Start(new ProcessStartInfo("ms-settings:defaultapps")
+            Process.Start(new ProcessStartInfo(targetUri)
             {
                 UseShellExecute = true,
             });
         }
         catch
         {
-            // Ignore if shell cannot launch settings
+            if (targetUri != "ms-settings:defaultapps")
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("ms-settings:defaultapps")
+                    {
+                        UseShellExecute = true,
+                    });
+                }
+                catch
+                {
+                    // Ignore if shell cannot launch settings
+                }
+            }
         }
     }
 

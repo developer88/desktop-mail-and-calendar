@@ -95,6 +95,13 @@ public sealed class SingleInstanceManager : IDisposable
     {
         try
         {
+            // Grant foreground activation rights to the already-running primary instance
+            // before forwarding (e.g., when launched by Explorer on .ics / mailto: / webcal:).
+            if (OperatingSystem.IsWindows())
+            {
+                Win32InteropHelper.AllowSetForegroundWindow(Win32InteropHelper.ASFW_ANY);
+            }
+
             using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(1500);
             using var writer = new StreamWriter(client);

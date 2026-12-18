@@ -716,4 +716,188 @@ public class CoreTests
         var manager = SingleInstanceManager.CreateIsolatedForHarness(config);
         await Task.Run(() => manager.Dispose());
     }
+
+    [Fact]
+    public void Win32InteropHelper_BringWindowToFront_ZeroHwndIsSafeNoOp()
+    {
+        Win32InteropHelper.BringWindowToFront(IntPtr.Zero);
+    }
+
+    [Fact]
+    public void ProtocolHandler_IcsActivation_RoutesToActiveAccountPrefix()
+    {
+        var tempIcs = Path.Combine(Path.GetTempPath(), $"dga_test_{Guid.NewGuid():N}.ics");
+        try
+        {
+            File.WriteAllText(tempIcs,
+                "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Dentist\r\nDTSTART:20270311T160000\r\nDTEND:20270311T164500\r\nEND:VEVENT\r\nEND:VCALENDAR");
+
+            var urlU2 = ProtocolHandler.ResolveActivationUrl(
+                new[] { tempIcs },
+                AppKind.Calendar,
+                "https://calendar.google.com/calendar/u/2/r/week");
+            Assert.NotNull(urlU2);
+            Assert.StartsWith("https://calendar.google.com/calendar/u/2/r/eventedit?", urlU2);
+            Assert.Contains("text=Dentist", urlU2);
+
+            var urlDefault = ProtocolHandler.ResolveActivationUrl(
+                new[] { tempIcs },
+                AppKind.Calendar,
+                null);
+            Assert.NotNull(urlDefault);
+            Assert.StartsWith("https://calendar.google.com/calendar/u/0/r/eventedit?", urlDefault);
+
+            // Multi-event .ics falls back to import/export page while preserving active account prefix
+            File.WriteAllText(tempIcs,
+                "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:One\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Two\r\nEND:VEVENT\r\nEND:VCALENDAR");
+            var multiUrl = ProtocolHandler.ResolveActivationUrl(
+                new[] { tempIcs },
+                AppKind.Calendar,
+                "https://calendar.google.com/calendar/u/2/r/week");
+            Assert.Equal("https://calendar.google.com/calendar/u/2/r/settings/export", multiUrl);
+        }
+        finally
+        {
+            if (File.Exists(tempIcs)) File.Delete(tempIcs);
+        }
+    }
+
+    [Fact]
+    public void AutostartAndAssociationHelper_BuildDefaultAppsSettingsUri_FormatsAppQuery()
+    {
+        Assert.Equal(
+            "ms-settings:defaultapps?registeredAppUser=Desktop%20Calendar",
+            AutostartAndAssociationHelper.BuildDefaultAppsSettingsUri(DesktopAppConfig.ForCalendar()));
+        Assert.Equal(
+            "ms-settings:defaultapps?registeredAppUser=Desktop%20Mail",
+            AutostartAndAssociationHelper.BuildDefaultAppsSettingsUri(DesktopAppConfig.ForMail()));
+        Assert.Equal(
+            "ms-settings:defaultapps",
+            AutostartAndAssociationHelper.BuildDefaultAppsSettingsUri(null));
+    }
+
+    [Fact]
+    public void AumidAndProtocolRegistrar_Calendar_RegistersIcsAndDetectsUserChoiceConflict()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var subPath = $@"Software\DesktopAppsTests_{Guid.NewGuid():N}";
+        using var testHive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subPath, writable: true);
+        Assert.NotNull(testHive);
+        try
+        {
+            var cal = DesktopAppConfig.ForCalendar();
+            var ok = AumidAndProtocolRegistrar.RegisterProtocolAssociations(
+                cal, @"C:\Program Files\DesktopCalendar\desktop-calendar.exe", testHive);
+            Assert.True(ok);
+
+            using (var icsCls = testHive.OpenSubKey(@"Software\Classes\.ics", writable: false))
+            {
+                Assert.Equal("DesktopCalendar.Assoc.ics", icsCls?.GetValue(null) as string);
+                Assert.Equal("text/calendar", icsCls?.GetValue("Content Type") as string);
+            }
+
+            var statusClean = AumidAndProtocolRegistrar.GetAssociationStatus(cal, testHive);
+            Assert.True(statusClean.IsRegistered);
+            Assert.True(statusClean.IsDefaultForAll);
+            Assert.Empty(statusClean.UnassignedTargets);
+
+            using (var uc = testHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ics\UserChoice", writable: true))
+            {
+                uc?.SetValue("ProgId", "AppX18q1gk8kdws5gt2g5c62cxc6qydq7tsw");
+            }
+
+            var statusConflict = AumidAndProtocolRegistrar.GetAssociationStatus(cal, testHive);
+            Assert.True(statusConflict.IsRegistered);
+            Assert.False(statusConflict.IsDefaultForAll);
+            Assert.Contains(".ics", statusConflict.UnassignedTargets);
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subPath, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void AumidAndProtocolRegistrar_Mail_RegistersMailtoAndDetectsUserChoiceConflict()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var subPath = $@"Software\DesktopAppsTests_{Guid.NewGuid():N}";
+        using var testHive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subPath, writable: true);
+        Assert.NotNull(testHive);
+        try
+        {
+            var mail = DesktopAppConfig.ForMail();
+            var ok = AumidAndProtocolRegistrar.RegisterProtocolAssociations(
+                mail, @"C:\Program Files\DesktopMail\desktop-mail.exe", testHive);
+            Assert.True(ok);
+
+            var statusClean = AumidAndProtocolRegistrar.GetAssociationStatus(mail, testHive);
+            Assert.True(statusClean.IsRegistered);
+            Assert.True(statusClean.IsDefaultForAll);
+            Assert.Empty(statusClean.UnassignedTargets);
+
+            using (var uc = testHive.CreateSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto\UserChoice", writable: true))
+            {
+                uc?.SetValue("ProgId", "AppXydk58wgm44se4b399557yyyj1w7mbmvd");
+            }
+
+            var statusConflict = AumidAndProtocolRegistrar.GetAssociationStatus(mail, testHive);
+            Assert.True(statusConflict.IsRegistered);
+            Assert.False(statusConflict.IsDefaultForAll);
+            Assert.Contains("mailto:", statusConflict.UnassignedTargets);
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subPath, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void AumidAndProtocolRegistrar_PreservesExistingThirdPartyDefaultsAndDetectsUserChoiceLatest()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var subPath = $@"Software\DesktopAppsTests_{Guid.NewGuid():N}";
+        using var testHive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subPath, writable: true);
+        Assert.NotNull(testHive);
+        try
+        {
+            using (var ics = testHive.CreateSubKey(@"Software\Classes\.ics", writable: true))
+            {
+                ics?.SetValue(null, "OtherApp.ics");
+            }
+            using (var webcalCmd = testHive.CreateSubKey(@"Software\Classes\webcal\shell\open\command", writable: true))
+            {
+                webcalCmd?.SetValue(null, "\"C:\\OtherApp\\cal.exe\" \"%1\"");
+            }
+
+            var cal = DesktopAppConfig.ForCalendar();
+            Assert.True(AumidAndProtocolRegistrar.RegisterProtocolAssociations(
+                cal, @"C:\Program Files\DesktopCalendar\desktop-calendar.exe", testHive));
+
+            // Existing third-party defaults must not be overwritten
+            using (var icsRead = testHive.OpenSubKey(@"Software\Classes\.ics", writable: false))
+            {
+                Assert.Equal("OtherApp.ics", icsRead?.GetValue(null) as string);
+            }
+            using (var webcalRead = testHive.OpenSubKey(@"Software\Classes\webcal\shell\open\command", writable: false))
+            {
+                Assert.Equal("\"C:\\OtherApp\\cal.exe\" \"%1\"", webcalRead?.GetValue(null) as string);
+            }
+
+            // UserChoiceLatest\ProgId (Windows 11 24H2+) should also be detected
+            using (var ucl = testHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ics\UserChoiceLatest\ProgId", writable: true))
+            {
+                ucl?.SetValue("ProgId", "OtherApp.ics");
+            }
+
+            var status = AumidAndProtocolRegistrar.GetAssociationStatus(cal, testHive);
+            Assert.False(status.IsDefaultForAll);
+            Assert.Contains(".ics", status.UnassignedTargets);
+            Assert.Contains("webcal://", status.UnassignedTargets);
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subPath, throwOnMissingSubKey: false);
+        }
+    }
 }
