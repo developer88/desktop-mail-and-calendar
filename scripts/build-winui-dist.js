@@ -104,7 +104,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopMail" "Software\\DesktopMail\\Capabilities"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationName" "${config.appName}"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationCompany" "Andrey Eremin"
-  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Mail"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationDescription" "Independent Windows 11 Desktop Client for Mail"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities\\URLAssociations" "mailto" "DesktopMail.Url.mailto"
 
@@ -121,19 +121,20 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "" '"$INSTDIR\\${config.binaryName}"'
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "Path" '"$INSTDIR"'
 
-  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "" "URL:MailTo Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "URL Protocol" ""
-  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "FriendlyTypeName" "URL:MailTo Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "AppUserModelId" "com.andrey.desktop-mail"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationName" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationCompany" "Andrey Eremin"
-  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Mail"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Mail"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "AppUserModelId" "com.andrey.desktop-mail"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
 
   WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail" "Capabilities" "Software\\DesktopMail\\Capabilities"
   WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail" "DLLPath" ""
   WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Clients\\Mail\\Desktop Mail\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
@@ -165,7 +166,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopCalendar" "Software\\DesktopCalendar\\Capabilities"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationName" "${config.appName}"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationCompany" "Andrey Eremin"
-  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\URLAssociations" "webcal" "DesktopCalendar.Url.webcal"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\URLAssociations" "webcals" "DesktopCalendar.Url.webcal"
@@ -184,24 +185,24 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "" '"$INSTDIR\\${config.binaryName}"'
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${config.binaryName}" "Path" '"$INSTDIR"'
 
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "" "URL:WebCal Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "URL Protocol" ""
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "FriendlyTypeName" "URL:WebCal Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationName" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationCompany" "Andrey Eremin"
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\shell\\open\\command" "" '"$INSTDIR\\${config.binaryName}" "%1"'
 
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "FriendlyTypeName" "${config.appName}"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "" "iCalendar File"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "FriendlyTypeName" "iCalendar File"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationName" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationCompany" "Andrey Eremin"
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationDescription" "Native-feeling Windows 11 desktop wrapper for Calendar"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
@@ -312,6 +313,58 @@ VIAddVersionKey "OriginalFilename" "${config.installerName}"
 
 Function .onInit
   InitPluginsDir
+
+  ; Skip prerequisite UI prompts during silent auto-updates
+  IfSilent skip_prereq_check 0
+    Push $0
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+
+    StrCpy $2 ""
+    StrCpy $3 "0"
+    StrCpy $4 "0"
+
+    ; Check .NET 8 Desktop Runtime (x64)
+    nsExec::ExecToStack \`"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command "if (Get-ChildItem -Path (Join-Path $$env:ProgramFiles 'dotnet\\shared\\Microsoft.WindowsDesktop.App\\8.*') -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"\`
+    Pop $0
+    Pop $1
+    \${If} $0 != "0"
+      StrCpy $3 "1"
+      StrCpy $2 "$2$\\r$\\n- .NET 8 Desktop Runtime (x64)"
+    \${EndIf}
+
+    ; Check Windows App Runtime 1.8 (x64)
+    nsExec::ExecToStack \`"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command "if (Get-AppxPackage -Name 'Microsoft.WindowsAppRuntime.1.8' -ErrorAction SilentlyContinue | Where-Object { $$_.Architecture -eq 'X64' }) { exit 0 } else { exit 1 }"\`
+    Pop $0
+    Pop $1
+    \${If} $0 != "0"
+      StrCpy $4 "1"
+      StrCpy $2 "$2$\\r$\\n- Windows App Runtime 1.8 (x64)"
+    \${EndIf}
+
+    \${If} $2 != ""
+      MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION "${config.appName} requires the following missing runtime(s):$\\r$\\n$2$\\r$\\n$\\r$\\nOpen official Microsoft download page(s) now? (Click No to continue installing anyway, or Cancel to exit.)" IDYES open_prereq_downloads IDNO prereqs_ok
+      Abort
+
+      open_prereq_downloads:
+      \${If} $3 == "1"
+        ExecShell "open" "https://dotnet.microsoft.com/en-us/download/dotnet/8.0"
+      \${EndIf}
+      \${If} $4 == "1"
+        ExecShell "open" "https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads"
+      \${EndIf}
+      Abort
+    \${EndIf}
+
+    prereqs_ok:
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+  skip_prereq_check:
 FunctionEnd
 
 Function un.onInit
@@ -367,6 +420,18 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\\${config.appName}\\Uninstall.lnk"
   RMDir "$SMPROGRAMS\\${config.appName}"
 
+  ; Safety check: never recursively delete a drive root or a directory missing app marker files
+  StrLen $R9 "$INSTDIR"
+  \${If} $R9 <= 3
+    DetailPrint "Skipping recursive removal of unsafe install path: $INSTDIR"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Uninstaller refused to recursively delete '$INSTDIR' because it appears to be a root directory." /SD IDOK
+    Abort
+  \${EndIf}
+  \${IfNot} \${FileExists} "$INSTDIR\\${config.binaryName}"
+    DetailPrint "Skipping recursive removal: marker file '${config.binaryName}' not found in $INSTDIR"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Uninstaller refused to recursively delete '$INSTDIR' because '${config.binaryName}' was not found there." /SD IDOK
+    Abort
+  \${EndIf}
   RMDir /r "$INSTDIR"
 
   DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${config.appId}"

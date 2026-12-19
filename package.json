@@ -6,7 +6,7 @@
   "scripts": {
     "test": "npm run test:dotnet && npm run test:ui && npm run test:e2e",
     "test:dotnet": "dotnet test winui/DesktopApps.Core.Tests/DesktopApps.Core.Tests.csproj -p:Platform=x64 -c Release",
-    "test:ui": "node tests/run-suite.js tests/about-dialog.test.js tests/button-components.test.js tests/icon-assets.test.js tests/observers.test.js tests/legal-guardrails.test.js tests/security-hardening.test.js tests/notification-bridge.test.js tests/notification-e2e-simulation.test.js tests/update-notification.test.js tests/multi-account.test.js tests/global-hotkeys.test.js tests/ci-config.test.js",
+    "test:ui": "node tests/run-suite.js tests/about-dialog.test.js tests/button-components.test.js tests/icon-assets.test.js tests/observers.test.js tests/legal-guardrails.test.js tests/security-hardening.test.js tests/notification-bridge.test.js tests/notification-e2e-simulation.test.js tests/update-notification.test.js tests/multi-account.test.js tests/global-hotkeys.test.js tests/installer-hardening.test.js tests/ci-config.test.js",
     "test:e2e": "node tests/run-suite.js tests/e2e-bundle.test.js tests/e2e-binaries.test.js tests/calendar-date-e2e.test.js tests/calendar-protocol.test.js tests/accent-color.test.js tests/jumplist.test.js",
     "test:update-baselines": "node -e \"process.env.UPDATE_WINUI_BASELINES='1'; require('child_process').execFileSync('dotnet', ['test', 'winui/DesktopApps.Core.Tests/DesktopApps.Core.Tests.csproj', '-p:Platform=x64', '-c', 'Release'], { stdio: 'inherit' })\"",
     "audit": "npm audit",

@@ -16,6 +16,7 @@ public partial class App : Application
             CrashLogger.LogException(DesktopAppConfig.ForCalendar(), "WinUI.UnhandledException", e.Exception, e.Message);
     }
 
+#if DEBUG
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var cmdArgs = Environment.GetCommandLineArgs();
@@ -27,6 +28,13 @@ public partial class App : Application
             await ScreenshotHarness.RunCaptureSuiteAsync(config, shotDir);
             return;
         }
+#else
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        var cmdArgs = Environment.GetCommandLineArgs();
+        DesktopAppConfig.ConfigureDebugPreviewFromArgs(cmdArgs);
+        var config = DesktopAppConfig.ForCalendar();
+#endif
 
         _singleInstance = SingleInstanceManager.TryAcquire(config, cmdArgs);
 

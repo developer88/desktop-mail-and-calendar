@@ -51,7 +51,9 @@ public static partial class AumidAndProtocolRegistrar
     {
         var logoPngPath = BrandAssets.EnsureAppLogoPng(config, 128);
         var appPngPath = Path.Combine(config.DataDirectory, "app.png");
-        var iconPath = File.Exists(appPngPath) ? appPngPath : logoPngPath;
+        var iconUri = File.Exists(appPngPath) ? appPngPath : logoPngPath;
+        var appIcoPath = Path.Combine(AppContext.BaseDirectory, "app.ico");
+        var iconPath = File.Exists(appIcoPath) ? appIcoPath : BrandAssets.EnsureAppIcoPath(config);
 
         try
         {
@@ -67,7 +69,7 @@ public static partial class AumidAndProtocolRegistrar
             {
                 key.SetValue("DisplayName", config.Title, RegistryValueKind.String);
                 key.SetValue("ShowInSettings", 1, RegistryValueKind.DWord);
-                key.SetValue("IconUri", iconPath, RegistryValueKind.String);
+                key.SetValue("IconUri", iconUri, RegistryValueKind.String);
                 key.SetValue("IconPath", iconPath, RegistryValueKind.String);
                 key.SetValue("IconBackgroundColor", "0", RegistryValueKind.String);
             }
@@ -80,7 +82,7 @@ public static partial class AumidAndProtocolRegistrar
             SetWindowPropertyStore(hwnd, config.AppId, config.Title);
         }
 
-        return iconPath;
+        return iconUri;
     }
 
     private static unsafe void SetWindowPropertyStore(IntPtr hwnd, string appId, string displayName)
@@ -332,6 +334,8 @@ public static partial class AumidAndProtocolRegistrar
         return legacy?.GetValue("ProgId") as string;
     }
 
+    // Intentional per commit b252aeb: RegisterProtocolAssociations is invoked on explicit user action
+    // and updates HKCU class defaults directly; OS-locked UserChoice/UserChoiceLatest still routes to Default Apps.
     private static void EnsureUrlProtocolFallback(
         RegistryKey root,
         string scheme,

@@ -1,3 +1,4 @@
+#if DEBUG
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -296,3 +297,4 @@ public static partial class ScreenshotHarness
         scaledBmp.Save(outputPath, ImageFormat.Png);
     }
 }
+#endif
