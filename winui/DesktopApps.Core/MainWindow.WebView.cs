@@ -11,6 +11,13 @@ public sealed partial class MainWindow
 {
     private async Task ActivateAccountWebViewAsync(string accountId, string[]? args = null)
     {
+        if (!_config.HasAcceptedTerms())
+        {
+            _webViewHost.Visibility = Visibility.Collapsed;
+            _subviewWebView.Visibility = Visibility.Collapsed;
+            return;
+        }
+
         foreach (var kv in _accountWebViews)
         {
             kv.Value.Visibility = kv.Key == accountId ? Visibility.Visible : Visibility.Collapsed;
@@ -51,12 +58,6 @@ public sealed partial class MainWindow
                 ConfigureCoreWebView(subCore, accountId, isSubview: true);
                 ApplyZoomToWebView(_subviewWebView);
             }
-        }
-
-        if (!_welcomeShown && _config.IsFirstRun())
-        {
-            _welcomeShown = true;
-            OpenWelcomeWindow(isRevisit: false);
         }
     }
 

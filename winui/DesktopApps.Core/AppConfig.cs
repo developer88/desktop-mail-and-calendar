@@ -161,9 +161,35 @@ public sealed record DesktopAppConfig(
         }
     }
 
+    public const string CurrentTermsVersion = "1";
+
     public string FirstRunMarkerPath => Path.Combine(DataDirectory, ".first_run_completed");
+    public string TermsAcceptedMarkerPath => Path.Combine(DataDirectory, ".terms_accepted");
 
     public bool IsFirstRun() => !File.Exists(FirstRunMarkerPath);
+
+    public bool HasAcceptedTerms()
+    {
+        try
+        {
+            if (!File.Exists(TermsAcceptedMarkerPath))
+            {
+                return false;
+            }
+            return string.Equals(File.ReadAllText(TermsAcceptedMarkerPath).Trim(), CurrentTermsVersion, StringComparison.Ordinal);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void MarkTermsAccepted()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        File.WriteAllText(TermsAcceptedMarkerPath, CurrentTermsVersion);
+        MarkFirstRunCompleted();
+    }
 
     public void MarkFirstRunCompleted()
     {

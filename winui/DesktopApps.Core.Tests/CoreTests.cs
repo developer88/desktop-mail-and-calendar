@@ -1182,4 +1182,51 @@ public class CoreTests
         Win32InteropHelper.ReleaseTaskbarList();
         Assert.True(Win32InteropHelper.IsTaskbarListOwnedByCurrentThread());
     }
+
+    [Fact]
+    public void DesktopAppConfig_HasAcceptedTerms_PromptsFreshAndUpgradedUsers()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"dga_terms_{Guid.NewGuid():N}");
+        var prevOverride = DesktopAppConfig.DataDirectoryOverride;
+        DesktopAppConfig.DataDirectoryOverride = tempRoot;
+        try
+        {
+            var config = DesktopAppConfig.ForMail();
+
+            // Fresh install: neither marker exists -> must prompt for terms
+            Assert.True(config.IsFirstRun());
+            Assert.False(config.HasAcceptedTerms());
+
+            // Older version upgrade: only .first_run_completed exists -> must still prompt for terms
+            config.MarkFirstRunCompleted();
+            Assert.False(config.IsFirstRun());
+            Assert.False(config.HasAcceptedTerms());
+
+            // Stale terms version -> must re-prompt for terms
+            File.WriteAllText(config.TermsAcceptedMarkerPath, "0");
+            Assert.False(config.HasAcceptedTerms());
+
+            // Accepting current terms persists both markers
+            config.MarkTermsAccepted();
+            Assert.True(config.HasAcceptedTerms());
+            Assert.False(config.IsFirstRun());
+            Assert.Equal(DesktopAppConfig.CurrentTermsVersion, File.ReadAllText(config.TermsAcceptedMarkerPath).Trim());
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = prevOverride;
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void LegalTerms_ContainsDisclaimerAndMitLicense()
+    {
+        Assert.Contains("NO AFFILIATION WITH GOOGLE", LegalTerms.LicenseAndDisclaimerText);
+        Assert.Contains("MIT LICENSE", LegalTerms.LicenseAndDisclaimerText);
+        Assert.Contains("WITHOUT WARRANTY OF ANY KIND", LegalTerms.LicenseAndDisclaimerText);
+    }
 }

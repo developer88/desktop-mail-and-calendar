@@ -60,10 +60,32 @@ assert(contentLoader.includes('isAuthFlow()'), 'ContentScriptLoader.cs must guar
 assert(contentLoader.includes('accounts.google.com'), 'ContentScriptLoader.cs must protect accounts.google.com');
 assert(!contentLoader.includes("createElement('style')"), 'ContentScriptLoader.cs must never inject <style> into Google web pages');
 
-// 4. Check installer disclaimer exists and states non-affiliation
+// 4. Check installer disclaimer exists, states non-affiliation, and matches LegalTerms.cs
 const disclaimerPath = path.join(ROOT, 'shared', 'installer', 'disclaimer.txt');
 assert(fs.existsSync(disclaimerPath), 'shared/installer/disclaimer.txt must exist');
 const disclaimer = fs.readFileSync(disclaimerPath, 'utf8');
 assert(disclaimer.toLowerCase().includes('no affiliation'), 'disclaimer.txt must state non-affiliation with Google');
+
+const legalTermsCs = readWinuiCore('LegalTerms.cs');
+const rawMatch = legalTermsCs.match(/"""\r?\n([\s\S]*?)\r?\n\s*""";/);
+assert(rawMatch, 'LegalTerms.cs must define LicenseAndDisclaimerText as a raw string literal');
+const normalizedDisk = disclaimer.replace(/\r\n/g, '\n').trim();
+const normalizedCode = rawMatch[1].replace(/\r\n/g, '\n').split('\n').map((l) => l.replace(/^        /, '')).join('\n').trim();
+assert.strictEqual(normalizedCode, normalizedDisk, 'LegalTerms.cs must stay in sync with shared/installer/disclaimer.txt');
+
+// 5. Check mandatory terms gating in WelcomeWindow and MainWindow
+const welcomeCs = readWinuiCore('WelcomeWindow.cs');
+assert(welcomeCs.includes('Accept & Continue') && welcomeCs.includes('Decline & Exit'),
+  'WelcomeWindow.cs must display Accept & Continue and Decline & Exit buttons in mandatory mode');
+assert(welcomeCs.includes('MarkTermsAccepted()') && welcomeCs.includes('LegalTerms.LicenseAndDisclaimerText'),
+  'WelcomeWindow.cs must render LegalTerms and call MarkTermsAccepted() only on acceptance');
+const mainCs = readWinuiCore('MainWindow.cs');
+assert(mainCs.includes('HasAcceptedTerms()') && mainCs.includes('OpenMandatoryTermsWindow'),
+  'MainWindow.cs must gate startup on HasAcceptedTerms() and open mandatory terms window');
+assert(mainCs.includes('Application.Current.Exit()'),
+  'MainWindow.cs must exit when the user declines or closes mandatory terms');
+const mainWebViewCs = readWinuiCore('MainWindow.WebView.cs');
+assert(mainWebViewCs.includes('if (!_config.HasAcceptedTerms())'),
+  'MainWindow.WebView.cs must refuse to load WebViews before terms are accepted');
 
 console.log('PASS: All legal, trademark, zero-telemetry, and auth-guardrail checks passed.');

@@ -13,7 +13,18 @@ namespace DesktopApps.Core;
 
 public sealed class WelcomeWindow : Window
 {
-    public WelcomeWindow(DesktopAppConfig config, bool isRevisit = false, Action? onClosed = null)
+    public const int WindowWidthDip = 520;
+    public const int WindowHeightDip = 650;
+
+    private bool _accepted;
+    private bool _decisionInvoked;
+
+    public WelcomeWindow(
+        DesktopAppConfig config,
+        bool isRevisit = false,
+        Action? onClosed = null,
+        Action? onAccepted = null,
+        Action? onDeclined = null)
     {
         Title = $"Welcome to {config.Title}";
         ExtendsContentIntoTitleBar = true;
@@ -21,6 +32,7 @@ public sealed class WelcomeWindow : Window
         var isDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
         var bgPage = isDark ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Color.FromArgb(255, 0xF9, 0xF9, 0xF9);
         var bgCard = isDark ? Color.FromArgb(255, 0x2B, 0x2B, 0x2B) : Colors.White;
+        var bgTermsBox = isDark ? Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Color.FromArgb(255, 0xF5, 0xF5, 0xF5);
         var borderCard = isDark ? Color.FromArgb(22, 255, 255, 255) : Color.FromArgb(20, 0, 0, 0);
         var borderCardHover = isDark ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(48, 0, 0, 0);
         var bgIconBox = isDark ? Color.FromArgb(255, 0x37, 0x39, 0x3B) : Color.FromArgb(255, 0xF3, 0xF3, 0xF3);
@@ -31,7 +43,7 @@ public sealed class WelcomeWindow : Window
         var hwnd = WindowNative.GetWindowHandle(this);
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
         appWindow.SetIcon(BrandAssets.EnsureAppIcoPath(config));
-        appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, 520, 560));
+        appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, WindowWidthDip, WindowHeightDip));
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsResizable = false;
@@ -68,34 +80,35 @@ public sealed class WelcomeWindow : Window
             Padding = new Thickness(24, 0, 24, 20),
         };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Cards
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Cards
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Terms box
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
         var header = new StackPanel
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             Spacing = 4,
-            Margin = new Thickness(0, 0, 0, 12),
+            Margin = new Thickness(0, 0, 0, 10),
         };
 
         var iconBadge = new Border
         {
-            Width = 48,
-            Height = 48,
+            Width = 44,
+            Height = 44,
             CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(badgeBg),
             BorderBrush = new SolidColorBrush(badgeBorder),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 6),
-            Child = BrandAssets.CreateBrandLogoImage(config, 36),
+            Margin = new Thickness(0, 0, 0, 4),
+            Child = BrandAssets.CreateBrandLogoImage(config, 32),
         };
         header.Children.Add(iconBadge);
 
         header.Children.Add(new TextBlock
         {
             Text = $"Welcome to {config.Title}",
-            FontSize = 21,
+            FontSize = 20,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(fgPrimary),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -105,7 +118,7 @@ public sealed class WelcomeWindow : Window
         header.Children.Add(new TextBlock
         {
             Text = $"An independent, fast, and focused desktop experience for {serviceName}.",
-            FontSize = 13,
+            FontSize = 12.5,
             Foreground = new SolidColorBrush(fgMuted),
             HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center,
@@ -114,7 +127,7 @@ public sealed class WelcomeWindow : Window
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
-        var cards = new StackPanel { Spacing = 6 };
+        var cards = new StackPanel { Spacing = 5 };
         cards.Children.Add(CreateFeatureCard("window", "Independent Wrapper",
             $"{config.Title} is an unofficial desktop client created solely to provide a focused native window for {serviceName}.",
             bgCard, borderCard, borderCardHover, bgIconBox, fgIcon, fgPrimary, fgMuted));
@@ -133,23 +146,104 @@ public sealed class WelcomeWindow : Window
         Grid.SetRow(cards, 1);
         root.Children.Add(cards);
 
-        var getStartedBtn = FluentStyles.CreateAccentButton(
-            isRevisit ? "Got It" : "Get Started",
+        var termsSection = new Grid
+        {
+            Margin = new Thickness(0, 10, 0, 0),
+            RowSpacing = 4,
+        };
+        termsSection.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        termsSection.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var termsHeader = new TextBlock
+        {
+            Text = LegalTerms.Title,
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(fgPrimary),
+        };
+        Grid.SetRow(termsHeader, 0);
+        termsSection.Children.Add(termsHeader);
+
+        var termsScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(10, 8, 12, 8),
+            Content = new TextBlock
+            {
+                Text = LegalTerms.LicenseAndDisclaimerText,
+                FontSize = 10.5,
+                LineHeight = 15,
+                Foreground = new SolidColorBrush(fgMuted),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            },
+        };
+
+        var termsBorder = new Border
+        {
+            CornerRadius = new CornerRadius(6),
+            Background = new SolidColorBrush(bgTermsBox),
+            BorderBrush = new SolidColorBrush(borderCard),
+            BorderThickness = new Thickness(1),
+            Child = termsScroll,
+        };
+        Grid.SetRow(termsBorder, 1);
+        termsSection.Children.Add(termsBorder);
+
+        Grid.SetRow(termsSection, 2);
+        root.Children.Add(termsSection);
+
+        void AcceptAndClose()
+        {
+            _accepted = true;
+            config.MarkTermsAccepted();
+            Close();
+        }
+
+        var footer = new Grid
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        if (!isRevisit)
+        {
+            var declineBtn = FluentStyles.CreateStandardButton("Decline & Exit", isDark, fgMuted, minWidth: 120);
+            declineBtn.Height = 36;
+            declineBtn.CornerRadius = new CornerRadius(6);
+            declineBtn.Click += (_, _) => Close();
+            Grid.SetColumn(declineBtn, 0);
+            footer.Children.Add(declineBtn);
+        }
+
+        var acceptBtn = FluentStyles.CreateAccentButton(
+            isRevisit ? "Got It" : "Accept & Continue",
             btnAccent,
             btnHover,
             btnPressed,
             height: 36,
             cornerRadius: 6);
-        getStartedBtn.MinWidth = 140;
-        getStartedBtn.HorizontalAlignment = HorizontalAlignment.Right;
-        getStartedBtn.Margin = new Thickness(0, 12, 0, 0);
-        getStartedBtn.Click += (_, _) =>
+        acceptBtn.MinWidth = isRevisit ? 140 : 156;
+        acceptBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        acceptBtn.Click += (_, _) =>
         {
-            config.MarkFirstRunCompleted();
-            Close();
+            if (isRevisit)
+            {
+                Close();
+            }
+            else
+            {
+                AcceptAndClose();
+            }
         };
-        Grid.SetRow(getStartedBtn, 2);
-        root.Children.Add(getStartedBtn);
+        Grid.SetColumn(acceptBtn, 2);
+        footer.Children.Add(acceptBtn);
+
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
 
         Grid.SetRow(root, 1);
         outer.Children.Add(root);
@@ -159,7 +253,6 @@ public sealed class WelcomeWindow : Window
         {
             if (e.Key == VirtualKey.Escape)
             {
-                config.MarkFirstRunCompleted();
                 Close();
             }
         };
@@ -169,8 +262,19 @@ public sealed class WelcomeWindow : Window
 
         Closed += (_, _) =>
         {
-            config.MarkFirstRunCompleted();
             onClosed?.Invoke();
+            if (!isRevisit && !_decisionInvoked)
+            {
+                _decisionInvoked = true;
+                if (_accepted)
+                {
+                    onAccepted?.Invoke();
+                }
+                else
+                {
+                    onDeclined?.Invoke();
+                }
+            }
         };
     }
 

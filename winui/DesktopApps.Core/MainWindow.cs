@@ -61,7 +61,8 @@ public sealed partial class MainWindow : Window
     private IntPtr _currentOverlayIcon = IntPtr.Zero;
     private Color _currentTitleBarFg = Color.FromArgb(255, 0x1F, 0x1F, 0x1F);
     private double _zoomFactor = 1.0;
-    private bool _welcomeShown;
+    private bool _termsGatePending;
+    private bool _isClosing;
     private WelcomeWindow? _welcomeWindow;
     private SettingsWindow? _settingsWindow;
     private Flyout? _menuFlyout;
@@ -152,6 +153,7 @@ public sealed partial class MainWindow : Window
 
         Closed += (_, _) =>
         {
+            _isClosing = true;
             _midnightTimer?.Stop();
             UnregisterGlobalHotkeys();
             _welcomeWindow?.Close();
@@ -185,7 +187,18 @@ public sealed partial class MainWindow : Window
         }
         else if (!isCaptureHarness)
         {
-            _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId, initialArgs);
+            if (_config.HasAcceptedTerms())
+            {
+                _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId, initialArgs);
+            }
+            else
+            {
+                _termsGatePending = true;
+                _webViewHost.Visibility = Visibility.Collapsed;
+                _subviewWebView.Visibility = Visibility.Collapsed;
+                var pendingArgs = initialArgs;
+                DispatcherQueue.TryEnqueue(() => OpenMandatoryTermsWindow(pendingArgs));
+            }
         }
         if (OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(DesktopAppConfig.DataDirectoryOverride))
         {
@@ -206,7 +219,10 @@ public sealed partial class MainWindow : Window
             var arg = raw.Trim();
             if (arg.Equals("--open-welcome", StringComparison.OrdinalIgnoreCase))
             {
-                DispatcherQueue.TryEnqueue(() => OpenWelcomeWindow(isRevisit: false));
+                if (!_termsGatePending)
+                {
+                    DispatcherQueue.TryEnqueue(() => OpenWelcomeWindow(isRevisit: false));
+                }
             }
             else if (arg.Equals("--open-offline", StringComparison.OrdinalIgnoreCase))
             {
@@ -558,6 +574,35 @@ public sealed partial class MainWindow : Window
             : AppWindowPresenterKind.FullScreen);
     }
 
+    private void OpenMandatoryTermsWindow(string[] pendingArgs)
+    {
+        if (_welcomeWindow is not null)
+        {
+            _welcomeWindow.Activate();
+            return;
+        }
+        _welcomeWindow = new WelcomeWindow(
+            _config,
+            isRevisit: false,
+            onClosed: () => _welcomeWindow = null,
+            onAccepted: () =>
+            {
+                _termsGatePending = false;
+                _webViewHost.Visibility = Visibility.Visible;
+                _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId, pendingArgs);
+                FocusMainWindow();
+            },
+            onDeclined: () =>
+            {
+                if (!_isClosing)
+                {
+                    Close();
+                }
+                Application.Current.Exit();
+            });
+        _welcomeWindow.Activate();
+    }
+
     private void OpenWelcomeWindow(bool isRevisit = true)
     {
         if (_welcomeWindow is not null)
@@ -777,6 +822,12 @@ public sealed partial class MainWindow : Window
 
     private void HandleActivation(string[] args)
     {
+        if (_termsGatePending || !_config.HasAcceptedTerms())
+        {
+            _welcomeWindow?.Activate();
+            return;
+        }
+
         FocusMainWindow();
 
         if (_subviewWebView.Visibility == Visibility.Visible)

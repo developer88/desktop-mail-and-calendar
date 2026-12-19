@@ -112,7 +112,7 @@ public static partial class ScreenshotHarness
                 ActiveAccountId = "acc-1",
                 Accounts =
                 [
-                    new AccountInfo { Id = "acc-1", Email = "andrey@example.com", Name = "Andrey", UnreadCount = isMail ? 5u : 0u },
+                    new AccountInfo { Id = "acc-1", Email = "andrey@example.com", Name = "Andrey", AvatarUrl = "https://example.com/avatar.png", UnreadCount = isMail ? 5u : 0u },
                     new AccountInfo { Id = "acc-2", Email = "work@company.com", Name = "Work" },
                 ],
             };
@@ -132,7 +132,7 @@ public static partial class ScreenshotHarness
             var welcomeWin = new WelcomeWindow(config, isRevisit: false);
             welcomeWin.Activate();
             await WaitForLoadedAndSettledAsync(welcomeWin.Content, 300);
-            CaptureWindowToPng(welcomeWin, Path.Combine(outDir, isMail ? "07-mail-welcome.png" : "08-calendar-welcome.png"), 520, 560);
+            CaptureWindowToPng(welcomeWin, Path.Combine(outDir, isMail ? "07-mail-welcome.png" : "08-calendar-welcome.png"), WelcomeWindow.WindowWidthDip, WelcomeWindow.WindowHeightDip);
             welcomeWin.Close();
 
             // 5. Settings Window - General & About (+ Privacy & Accounts on Mail)

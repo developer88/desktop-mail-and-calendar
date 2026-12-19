@@ -19,8 +19,8 @@ public class VisualBaselineTests
         ("04-calendar-titlebar-shell.png", 1280, 800),
         ("05-mail-update-pill.png", 1280, 800),
         ("06-calendar-update-pill.png", 1280, 800),
-        ("07-mail-welcome.png", 520, 560),
-        ("08-calendar-welcome.png", 520, 560),
+        ("07-mail-welcome.png", 520, 650),
+        ("08-calendar-welcome.png", 520, 650),
         ("09-mail-settings-general.png", 740, 620),
         ("10-calendar-settings-general.png", 740, 620),
         ("11-mail-settings-accounts.png", 740, 620),
@@ -107,7 +107,7 @@ public class VisualBaselineTests
             }
             else if (name == "07-mail-welcome.png" || name == "08-calendar-welcome.png")
             {
-                VerifyColoredButtonCentering(actualBmp, 345, 495, 500, 546, $"{name} Get Started button");
+                VerifyColoredButtonCentering(actualBmp, 330, 580, 505, 640, $"{name} Accept & Continue button");
             }
             else if (name == "13-mail-settings-about.png" || name == "14-calendar-settings-about.png")
             {
@@ -345,10 +345,11 @@ public class VisualBaselineTests
 
     private static string ResolveAppExecutable(string winuiRoot, string projectFolder, string exeName)
     {
-        var releaseCandidate = Path.Combine(winuiRoot, projectFolder, "bin", "x64", "Release", "net8.0-windows10.0.19041.0", exeName);
-        if (File.Exists(releaseCandidate)) return releaseCandidate;
+        // ScreenshotHarness is compiled only in Debug (#if DEBUG), so always prefer the Debug binary.
         var debugCandidate = Path.Combine(winuiRoot, projectFolder, "bin", "x64", "Debug", "net8.0-windows10.0.19041.0", exeName);
-        return File.Exists(debugCandidate) ? debugCandidate : releaseCandidate;
+        if (File.Exists(debugCandidate)) return debugCandidate;
+        var releaseCandidate = Path.Combine(winuiRoot, projectFolder, "bin", "x64", "Release", "net8.0-windows10.0.19041.0", exeName);
+        return File.Exists(releaseCandidate) ? releaseCandidate : debugCandidate;
     }
 
     private static async Task RunCaptureProcessAsync(string exePath, string outputDir)
