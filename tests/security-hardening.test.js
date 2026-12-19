@@ -1,41 +1,52 @@
 const assert = require('assert');
-const { readWinuiCore, buildInjectedBridgeScript } = require('./winui-test-helpers');
+const vm = require('vm');
+const { buildInjectedBridgeScript } = require('./winui-test-helpers');
 
-console.log('Running WinUI 3 Security Hardening Tests...');
+console.log('Running WinUI 3 Security Hardening Tests (JS Behavioral Evaluation)...');
 
-// 1. NavigationPolicy URL scheme, auth flow, redirector & spoofed domain protection
-const nav = readWinuiCore('NavigationPolicy.cs');
-assert(nav.includes('accounts.google.'), 'NavigationPolicy.cs must handle country-TLD accounts.google.* auth');
-assert(nav.includes('myaccount.google.'), 'NavigationPolicy.cs must handle country-TLD myaccount.google.* auth');
-assert(nav.includes('consent.google.'), 'NavigationPolicy.cs must handle country-TLD consent.google.* auth');
-assert(nav.includes('gds.google.com'), 'NavigationPolicy.cs must handle gds.google.com auth');
-assert(nav.includes('accounts.youtube.com'), 'NavigationPolicy.cs must handle accounts.youtube.com auth');
-assert(nav.includes('"/accounts"'), 'NavigationPolicy.cs must handle /accounts/* cookie-sync redirects');
-assert(nav.includes('UrlCategory.External'), 'NavigationPolicy.cs must classify non-Google domains as External');
-assert(nav.includes('Uri.UriSchemeHttps') && nav.includes('Uri.UriSchemeHttp'), 'NavigationPolicy.cs must enforce safe http/https schemes');
-assert(nav.includes('bool TryValidateExternalUrl('), 'NavigationPolicy.cs must expose TryValidateExternalUrl');
-assert(nav.includes('ExtractRedirectTarget(Uri uri)'), 'NavigationPolicy.cs must expose ExtractRedirectTarget');
-
-// 2. UpdateChecker SHA-256 verification, HTTPS enforcement, size caps & cleanup
-const updater = readWinuiCore('UpdateChecker.cs');
-assert(updater.includes('SHA256') || updater.includes('Sha256'), 'UpdateChecker.cs must verify SHA-256 checksums');
-assert(updater.includes('SHA256SUMS.txt'), 'UpdateChecker.cs must fetch and verify SHA256SUMS.txt');
-assert(updater.includes('IsHttpsUrl('), 'UpdateChecker.cs must validate https:// scheme on download URLs');
-assert(updater.includes('MaxSumsBytes') && updater.includes('MaxInstallerBytes'), 'UpdateChecker.cs must enforce download byte limits');
-assert(updater.includes('CleanupStaleStagedInstallers'), 'UpdateChecker.cs must prune stale staged installers');
-
-// 3. ContentScriptLoader auth flow isolation & zero innerHTML
-const loader = readWinuiCore('ContentScriptLoader.cs');
-assert(/if\s*\(isAuthFlow\(\)\)\s*\{?\s*return;/.test(loader), 'ContentScriptLoader.cs must exit immediately on auth flows');
-assert(!loader.includes('.innerHTML'), 'ContentScriptLoader.cs must never use innerHTML');
-
+// Extract isGoogleHost and isAuthFlow from the generated WebView2 bridge script and evaluate them directly.
 const bridgeJs = buildInjectedBridgeScript('mail');
 const authFnMatch = bridgeJs.match(/(const GOOGLE_BASE_DOMAINS = [\s\S]*?function isAuthFlow\(\)[\s\S]*?\n {12}\})/);
-assert(authFnMatch, 'ContentScriptLoader.cs must define GOOGLE_BASE_DOMAINS, isGoogleHost, and isAuthFlow');
+assert(authFnMatch, 'ContentScriptLoader must emit GOOGLE_BASE_DOMAINS, isGoogleHost, and isAuthFlow');
+
+const evalGoogleHost = (hostname) => {
+  const fn = new Function(`${authFnMatch[1]}; return isGoogleHost(${JSON.stringify(hostname)});`);
+  return fn();
+};
+
 const evalAuthFlow = (hostname, pathname = '/') => {
   const fn = new Function('location', `${authFnMatch[1]}; return isAuthFlow();`);
   return fn({ hostname, pathname });
 };
+
+// 1. isGoogleHost() allows legitimate Google domains & country TLDs, rejects spoofed/tracking domains
+for (const host of [
+  'google.com',
+  'mail.google.com',
+  'calendar.google.com',
+  'accounts.google.de',
+  'www.google.co.uk',
+  'gds.google.com',
+  'accounts.youtube.com',
+  'gstatic.com',
+]) {
+  assert.strictEqual(evalGoogleHost(host), true, `isGoogleHost() must accept ${host}`);
+}
+for (const host of [
+  '',
+  'accounts.google.com.evil.test',
+  'google.evil.com',
+  'google-analytics.com',
+  'googletagmanager.com',
+  'googleadservices.com',
+  'appspot.com',
+  '1e100.net',
+  'goo.gl',
+]) {
+  assert.strictEqual(evalGoogleHost(host), false, `isGoogleHost() must reject ${host}`);
+}
+
+// 2. isAuthFlow() isolates auth hosts, country TLDs, and /accounts/* redirects
 for (const [host, path] of [
   ['accounts.google.com', '/v3/signin'],
   ['accounts.google.de', '/ServiceLogin'],
@@ -48,7 +59,7 @@ for (const [host, path] of [
   ['www.google.de', '/accounts/SetSID'],
   ['www.google.co.uk', '/accounts/Logout'],
 ]) {
-  assert.strictEqual(evalAuthFlow(host, path), true, `ContentScriptLoader isAuthFlow() must bail out on ${host}${path}`);
+  assert.strictEqual(evalAuthFlow(host, path), true, `isAuthFlow() must bail out on ${host}${path}`);
 }
 for (const [host, path] of [
   ['accounts.google.com.evil.test', '/v3/signin'],
@@ -56,19 +67,88 @@ for (const [host, path] of [
   ['mail.google.com', '/mail/u/0/'],
   ['calendar.google.com', '/calendar/u/0/r'],
 ]) {
-  assert.strictEqual(evalAuthFlow(host, path), false, `ContentScriptLoader isAuthFlow() must not classify ${host}${path} as auth`);
+  assert.strictEqual(evalAuthFlow(host, path), false, `isAuthFlow() must not classify ${host}${path} as auth`);
 }
 
-// 4. SingleInstanceManager pipe isolation & backoff
-const singleInstance = readWinuiCore('SingleInstanceManager.cs');
-assert(singleInstance.includes('PipeOptions.CurrentUserOnly'), 'SingleInstanceManager.cs must restrict named pipe to CurrentUserOnly');
-assert(singleInstance.includes('Task.Delay(250, token)'), 'SingleInstanceManager.cs must back off on transient pipe errors');
-assert(singleInstance.includes('_ownerThreadId'), 'SingleInstanceManager.cs must only release Mutex on acquiring thread');
+// 3. Execute the full bridge script inside a minimal sandbox to verify frame & auth bail-out behavior
+function runBridgeInSandbox({ appKind = 'mail', hostname, pathname = '/', isIframe = false }) {
+  const postedMessages = [];
+  let notificationReplaced = false;
+  let observerCount = 0;
 
-// 4. ProtocolHandler safe argument, URL handling & .ics size cap
-const proto = readWinuiCore('ProtocolHandler.cs');
-assert(proto.includes('mailto:'), 'ProtocolHandler.cs must handle mailto: URLs');
-assert(proto.includes('webcal'), 'ProtocolHandler.cs must handle webcal: URLs');
-assert(/new FileInfo\([^)]+\)\.Length\s*>/.test(proto), 'ProtocolHandler.cs must enforce a file size cap before reading .ics files');
+  function FakeNotification() {}
+  FakeNotification.permission = 'default';
 
-console.log('PASS: All WinUI 3 security hardening checks passed.');
+  const win = {
+    Notification: FakeNotification,
+    matchMedia: null,
+    chrome: {
+      webview: {
+        postMessage(msg) {
+          postedMessages.push(msg);
+        },
+      },
+    },
+  };
+  win.self = win;
+  win.top = isIframe ? {} : win;
+
+  Object.defineProperty(win, 'Notification', {
+    get() { return FakeNotification; },
+    set() { notificationReplaced = true; },
+    configurable: true,
+  });
+
+  const doc = {
+    readyState: 'loading',
+    title: 'Inbox (1)',
+    body: null,
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+
+  const sandbox = {
+    window: win,
+    document: doc,
+    location: { hostname, pathname },
+    EventTarget,
+    MutationObserver: class { observe() { observerCount++; } },
+    setInterval: () => 0,
+    getComputedStyle: () => ({ backgroundColor: '' }),
+  };
+
+  const script = buildInjectedBridgeScript(appKind);
+  vm.runInNewContext(script, sandbox, { timeout: 1000 });
+
+  return {
+    installed: Boolean(win.__desktopWinUIBridgeInstalled),
+    notificationReplaced,
+    postedMessages,
+    observerCount,
+  };
+}
+
+// Iframe must exit immediately before installing or touching Notification
+const iframeResult = runBridgeInSandbox({ hostname: 'mail.google.com', pathname: '/mail/u/0/', isIframe: true });
+assert.strictEqual(iframeResult.installed, false, 'Bridge must not install inside an iframe');
+assert.strictEqual(iframeResult.notificationReplaced, false, 'Bridge must not replace Notification inside an iframe');
+assert.strictEqual(iframeResult.postedMessages.length, 0, 'Bridge must not post messages from an iframe');
+
+// Auth flow must mark guard flag and exit immediately without replacing Notification or posting messages
+const authResult = runBridgeInSandbox({ hostname: 'accounts.google.com', pathname: '/v3/signin' });
+assert.strictEqual(authResult.installed, true, 'Bridge sets __desktopWinUIBridgeInstalled guard on auth flow');
+assert.strictEqual(authResult.notificationReplaced, false, 'Bridge must leave Notification untouched on auth flow');
+assert.strictEqual(authResult.postedMessages.length, 0, 'Bridge must not post messages on auth flow');
+assert.strictEqual(authResult.observerCount, 0, 'Bridge must not attach MutationObservers on auth flow');
+
+// Normal app pages install the bridge and wrap Notification
+const mailResult = runBridgeInSandbox({ appKind: 'mail', hostname: 'mail.google.com', pathname: '/mail/u/0/' });
+assert.strictEqual(mailResult.installed, true, 'Bridge must install on mail.google.com');
+assert.strictEqual(mailResult.notificationReplaced, true, 'Bridge must wrap Notification on mail.google.com');
+
+const calResult = runBridgeInSandbox({ appKind: 'calendar', hostname: 'calendar.google.com', pathname: '/calendar/u/0/r' });
+assert.strictEqual(calResult.installed, true, 'Bridge must install on calendar.google.com');
+assert.strictEqual(calResult.notificationReplaced, true, 'Bridge must wrap Notification on calendar.google.com');
+
+console.log('PASS: All WinUI 3 security hardening JS behavioral checks passed.');

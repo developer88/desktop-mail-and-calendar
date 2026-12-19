@@ -882,6 +882,7 @@ public class CoreTests
     [InlineData("Join https://evil.example/?r=meet.google.com/abc-defg-hij", null)]
     [InlineData("Join https://meet.google.com@evil.example/abc-defg-hij", null)]
     [InlineData("Join https://evil-zoom.us/j/123456789", null)]
+    [InlineData("Join https://zoom.us.evil.example/j/123", null)]
     [InlineData("Join https://evil.example/teams.microsoft.com/l/meetup-join/123", null)]
     [InlineData("Join https://evil.example/meet.jit.si/myroom", null)]
     [InlineData("Join https://meet.google.com/", null)]
