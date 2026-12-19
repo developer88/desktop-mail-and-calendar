@@ -49,7 +49,7 @@ public static class ContentScriptLoader
             }
 
             if (isAuthFlow()) {
-                return; // Keep Google authentication flows 100% untouched
+                return; // Keep authentication flows 100% untouched
             }
 
             function postToHost(type, payload) {

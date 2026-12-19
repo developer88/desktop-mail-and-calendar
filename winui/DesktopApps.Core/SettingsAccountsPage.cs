@@ -19,7 +19,7 @@ internal static class SettingsAccountsPage
         Action onAddAccount,
         Action<string>? onRemoveAccount)
     {
-        var page = chrome.CreatePageStack("Manage connected Google accounts, notifications, and unread badges.");
+        var page = chrome.CreatePageStack("Manage connected accounts, notifications, and unread badges.");
 
         var headerRow = new Grid { Margin = new Thickness(0, 0, 0, 8), ColumnSpacing = 12 };
         headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -28,7 +28,7 @@ internal static class SettingsAccountsPage
         var headerText = new StackPanel { Spacing = 2 };
         headerText.Children.Add(new TextBlock
         {
-            Text = "Google Accounts",
+            Text = "Connected Accounts",
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(chrome.FgPrimary),

@@ -126,7 +126,7 @@ public static partial class ThemeAndBadgeHelper
         g.FillEllipse(ringBrush, 16, 4, 7, 11);
         g.FillEllipse(ringBrush, 41, 4, 7, 11);
 
-        // Day number in emerald green (#15803d) — never Google blue
+        // Day number in emerald green (#15803d)
         using var textBrush = new SolidBrush(Color.FromArgb(255, 0x15, 0x80, 0x3D));
         using var font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var sf = new StringFormat

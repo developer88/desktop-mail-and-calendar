@@ -86,7 +86,7 @@ public static class NavigationPolicy
             return true;
         }
 
-        // Google sign-in & cookie-sync redirects (e.g. www.google.de/accounts/SetSID)
+        // Sign-in & cookie-sync redirects (e.g. www.google.de/accounts/SetSID)
         return IsGoogleHost(host)
             && uri.AbsolutePath.StartsWith("/accounts", StringComparison.OrdinalIgnoreCase);
     }

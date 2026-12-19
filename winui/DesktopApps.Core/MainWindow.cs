@@ -94,7 +94,7 @@ public sealed class MainWindow : Window
         }
 
         _backButton = CreateCaptionButton("back", "Back (Alt+Left)", 38);
-        _addAccountButton = CreateCaptionButton("plus", "Add Google account", 46);
+        _addAccountButton = CreateCaptionButton("plus", "Add account", 46);
         _menuButton = CreateCaptionButton("menu", "Menu", 46);
 
         Title = config.Title;
@@ -325,7 +325,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(_updatePill, 2);
         _titleBarGrid.Children.Add(_updatePill);
 
-        // Clicking + directly adds a new Google account (exact main behavior!)
+        // Clicking + directly adds a new account (exact main behavior!)
         _addAccountButton.Click += (_, _) => AddNewAccount();
         Grid.SetColumn(_addAccountButton, 3);
         _titleBarGrid.Children.Add(_addAccountButton);
@@ -876,7 +876,7 @@ public sealed class MainWindow : Window
             }
             else if (cat == UrlCategory.External)
             {
-                // Never kick Google SSO / 2FA / passkey redirects out to the external browser while signing in
+                // Never kick SSO / 2FA / passkey redirects out to the external browser while signing in
                 if (NavigationPolicy.IsAuthFlow(core.Source)
                     && Uri.TryCreate(args.Uri, UriKind.Absolute, out var targetUri)
                     && NavigationPolicy.IsGoogleHost(targetUri.Host))

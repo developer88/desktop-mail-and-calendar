@@ -146,7 +146,7 @@ public sealed class TitleBarAccountStack : Grid
     }
 
     /// <summary>
-    /// Rejects decorative transparent-center ring overlays (e.g. gstatic Google One ring PNGs)
+    /// Rejects decorative transparent-center ring overlays (e.g. gstatic ring PNGs)
     /// so only actual opaque avatar photos are cached and rendered.
     /// </summary>
     public static bool IsOpaqueAvatarImage(byte[] bytes)

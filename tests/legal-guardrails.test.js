@@ -20,7 +20,13 @@ for (const [rel, expectedName] of [
   }
 }
 
-// 2. Check all WinUI C# files for zero innerHTML, zero Google blue, zero telemetry
+// 2. Check all WinUI C# files for zero innerHTML, zero Google blue (hex/RGB/byte), zero telemetry
+const GOOGLE_BLUE_RE = /#1a73e8|0x1a\s*,\s*0x73\s*,\s*0xe8|\b26\s*,\s*115\s*,\s*232\b/i;
+const FORBIDDEN_UI_STRINGS = [
+  'Add Google account',
+  'Google Accounts',
+  'Manage connected Google accounts',
+];
 const csFiles = listWinuiCsFiles();
 assert(csFiles.length >= 10, 'Expected WinUI C# source files');
 for (const file of csFiles) {
@@ -28,10 +34,24 @@ for (const file of csFiles) {
   assert(!src.includes('.innerHTML'), `${file} must not assign .innerHTML (Trusted Types CSP)`);
   assert(!src.includes('.outerHTML'), `${file} must not assign .outerHTML`);
   assert(!src.includes('insertAdjacentHTML'), `${file} must not call insertAdjacentHTML`);
-  assert(!src.toLowerCase().includes('#1a73e8'), `${file} must not use Google blue (#1a73e8)`);
+  assert(!GOOGLE_BLUE_RE.test(src), `${file} must not use Google blue (#1a73e8 / 0x1A,0x73,0xE8 / rgb(26,115,232))`);
+  for (const phrase of FORBIDDEN_UI_STRINGS) {
+    assert(!src.includes(phrase), `${file} must not contain non-URL trademark UI string: "${phrase}"`);
+  }
   if (path.basename(file) !== 'NavigationPolicy.cs') {
     assert(!src.includes('google-analytics.com') && !src.includes('googletagmanager.com'), `${file} must contain zero telemetry`);
   }
+}
+
+// 2b. Check scripts/ and package.json contain zero non-URL "google" / "gmail" references
+const URL_RE = /https?:\/\/[^\s"'`<>)]+/gi;
+const scriptsDir = path.join(ROOT, 'scripts');
+const scriptFiles = fs.readdirSync(scriptsDir)
+  .filter((name) => /\.(ps1|sh|js|py|mjs|cjs)$/i.test(name))
+  .map((name) => path.join(scriptsDir, name));
+for (const file of [...scriptFiles, path.join(ROOT, 'package.json')]) {
+  const stripped = fs.readFileSync(file, 'utf8').replace(URL_RE, '');
+  assert(!/\b(google|gmail)\b/i.test(stripped), `${path.relative(ROOT, file)} must not contain non-URL Google/Gmail references`);
 }
 
 // 3. Check ContentScriptLoader keeps accounts.google.com 100% untouched and does not inject CSS into Google pages
