@@ -16,7 +16,23 @@ dom.window.chrome = { webview: { postMessage: (m) => posted.push(JSON.parse(m)) 
 dom.window.eval(mailScript);
 
 assert.strictEqual(dom.window.Notification.permission, 'granted');
-new dom.window.Notification('New email from Alice', { body: 'Join call: https://meet.google.com/abc-defg-hij' });
+const n = new dom.window.Notification('New email from Alice', { body: 'Join call: https://meet.google.com/abc-defg-hij' });
+assert.strictEqual(n instanceof dom.window.Notification, true, 'Notification instance must pass instanceof check');
+let closed = false;
+n.onclose = () => { closed = true; };
+n.close();
+assert.strictEqual(closed, true, 'Notification.close() must invoke onclose handler');
+
+// Respect disabled notifications toggle dynamically
+dom.window.__desktopNotificationsEnabled = false;
+assert.strictEqual(dom.window.Notification.permission, 'denied');
+const postedBeforeDenied = posted.length;
+new dom.window.Notification('Should be suppressed', { body: 'Hidden' });
+assert.strictEqual(posted.length, postedBeforeDenied, 'Denied notifications must not post to WinUI host');
+dom.window.Notification.requestPermission().then((perm) => {
+  assert.strictEqual(perm, 'denied');
+});
+
 dom.window.close();
 
 const notif = posted.find((m) => m.type === 'web_notification');

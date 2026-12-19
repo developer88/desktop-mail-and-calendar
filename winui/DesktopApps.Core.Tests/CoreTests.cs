@@ -1017,4 +1017,143 @@ public class CoreTests
         var nonHex = new string('z', 64) + "  desktop-mail-setup.exe\n";
         Assert.Null(UpdateChecker.ParseSha256ForAsset(nonHex, "desktop-mail-setup.exe"));
     }
+
+    [Fact]
+    public void AccountsStore_Save_IsAtomicAndLeavesNoTempFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"desktop-apps-store-{Guid.NewGuid():N}");
+        DesktopAppConfig.DataDirectoryOverride = tempDir;
+        try
+        {
+            var config = DesktopAppConfig.ForMail();
+            var state = new AccountsState { NotificationsEnabled = false };
+            state.AddAccount("alice@example.com", "Alice");
+
+            AccountsStore.Save(config, state);
+
+            var storePath = AccountsStore.GetStorePath(config);
+            Assert.True(File.Exists(storePath));
+            Assert.False(File.Exists(storePath + ".tmp"));
+
+            var loaded = AccountsStore.Load(config);
+            Assert.False(loaded.NotificationsEnabled);
+            Assert.Equal(2, loaded.Accounts.Count);
+            Assert.Equal("alice@example.com", loaded.ActiveAccount.Email);
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = null;
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AccountsStore_Load_BacksUpCorruptJsonBeforeDefaulting()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"desktop-apps-corrupt-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        DesktopAppConfig.DataDirectoryOverride = tempDir;
+        try
+        {
+            var config = DesktopAppConfig.ForMail();
+            Directory.CreateDirectory(config.DataDirectory);
+            var storePath = AccountsStore.GetStorePath(config);
+            var backupPath = AccountsStore.GetBackupPath(config);
+            const string corruptJson = "{ this is not valid json";
+            File.WriteAllText(storePath, corruptJson);
+
+            var loaded = AccountsStore.Load(config);
+            Assert.Single(loaded.Accounts);
+            Assert.Equal("default", loaded.ActiveAccountId);
+            Assert.True(File.Exists(backupPath));
+            Assert.Equal(corruptJson, File.ReadAllText(backupPath));
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = null;
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CrashLogger_LogException_WritesFormattedEntry()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"desktop-apps-crash-{Guid.NewGuid():N}");
+        DesktopAppConfig.DataDirectoryOverride = tempDir;
+        try
+        {
+            var config = DesktopAppConfig.ForCalendar();
+            CrashLogger.LogException(config, "TestSource", new InvalidOperationException("boom"), "test message");
+
+            var logPath = CrashLogger.GetLogPath(config);
+            Assert.True(File.Exists(logPath));
+            var content = File.ReadAllText(logPath);
+            Assert.Contains("TestSource", content);
+            Assert.Contains("test message", content);
+            Assert.Contains("InvalidOperationException", content);
+            Assert.Contains("boom", content);
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = null;
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ProtocolHandler_ParseMailtoUrl_HandlesMalformedPercentEncoding()
+    {
+        var data = ProtocolHandler.ParseMailtoUrl("mailto:user%ZZ@example.com?subject=Hi");
+        Assert.NotNull(data);
+        Assert.Equal("user%ZZ@example.com", data.To);
+        Assert.Equal("Hi", data.Subject);
+    }
+
+    [Fact]
+    public void ProtocolHandler_ResolveActivationUrl_PreservesQueryContainingAccountPrefix()
+    {
+        var url = "https://mail.google.com/mail/u/0/#inbox?next=/mail/u/0/settings";
+        var resolved = ProtocolHandler.ResolveActivationUrl(
+            [$"--url={url}"],
+            AppKind.Mail,
+            "https://mail.google.com/mail/u/2/#inbox");
+
+        Assert.NotNull(resolved);
+        Assert.StartsWith("https://mail.google.com/mail/u/2/", resolved);
+        Assert.Contains("next=/mail/u/0/settings", resolved);
+    }
+
+    [Fact]
+    public void ContentScriptLoader_BuildWebViewBridgeScript_ReflectsNotificationsEnabled()
+    {
+        var enabledScript = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail, notificationsEnabled: true);
+        var disabledScript = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail, notificationsEnabled: false);
+
+        Assert.Contains("window.__desktopNotificationsEnabled = true;", enabledScript);
+        Assert.Contains("window.__desktopNotificationsEnabled = false;", disabledScript);
+    }
+
+    [Fact]
+    public void UpdateChecker_SelectLatestRelease_RespectsPrereleaseChannel()
+    {
+        const string json = """
+        [
+            { "tag_name": "1.0.0-rc7", "prerelease": true, "draft": false },
+            { "tag_name": "1.0.0-rc8", "prerelease": true, "draft": true },
+            { "tag_name": "0.9.5", "prerelease": false, "draft": false }
+        ]
+        """;
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.True(UpdateChecker.IsPrereleaseVersion("1.0.0-rc6"));
+        Assert.False(UpdateChecker.IsPrereleaseVersion("1.0.0"));
+
+        var forPrerelease = UpdateChecker.SelectLatestRelease(doc.RootElement, includePrereleases: true);
+        Assert.NotNull(forPrerelease);
+        Assert.Equal("1.0.0-rc7", forPrerelease.Value.GetProperty("tag_name").GetString());
+
+        var forStable = UpdateChecker.SelectLatestRelease(doc.RootElement, includePrereleases: false);
+        Assert.NotNull(forStable);
+        Assert.Equal("0.9.5", forStable.Value.GetProperty("tag_name").GetString());
+    }
 }

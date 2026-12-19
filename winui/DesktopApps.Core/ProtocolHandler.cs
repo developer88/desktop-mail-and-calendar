@@ -38,7 +38,7 @@ public static class ProtocolHandler
         var toPart = qIdx >= 0 ? withoutPrefix[..qIdx] : withoutPrefix;
         var queryPart = qIdx >= 0 ? withoutPrefix[(qIdx + 1)..] : null;
 
-        var to = Uri.UnescapeDataString(toPart);
+        var to = SafeUnescapeDataString(toPart);
         string? cc = null;
         string? bcc = null;
         string? subject = null;
@@ -207,12 +207,38 @@ public static class ProtocolHandler
     private static string UnescapeIcsText(string s) =>
         s.Replace("\\n", "\n").Replace("\\N", "\n").Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
 
+    private static string SafeUnescapeDataString(string value)
+    {
+        try
+        {
+            return Uri.UnescapeDataString(value);
+        }
+        catch (UriFormatException)
+        {
+            return value;
+        }
+    }
+
     private static string ApplyAccountPrefixToUrl(string url, string accountPrefix, AppKind kind)
     {
         if (accountPrefix == "u/0") return url;
         var rootSeg = kind == AppKind.Mail ? "/mail/u/0/" : "/calendar/u/0/";
         var replacement = kind == AppKind.Mail ? $"/mail/{accountPrefix}/" : $"/calendar/{accountPrefix}/";
-        return url.Replace(rootSeg, replacement, StringComparison.OrdinalIgnoreCase);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return url;
+        }
+
+        if (!uri.AbsolutePath.StartsWith(rootSeg, StringComparison.OrdinalIgnoreCase))
+        {
+            return url;
+        }
+
+        var builder = new UriBuilder(uri)
+        {
+            Path = replacement + uri.AbsolutePath[rootSeg.Length..]
+        };
+        return builder.Uri.AbsoluteUri;
     }
 
     public static string? ResolveActivationUrl(string[] args, AppKind kind, string? currentUrl = null)

@@ -20,7 +20,8 @@ public sealed record UpdateCheckResult(
 
 public static class UpdateChecker
 {
-    private const string ReleasesApiUrl = "https://api.github.com/repos/developer88/desktop-mail-and-calendar/releases/latest";
+    private const string ReleasesLatestApiUrl = "https://api.github.com/repos/developer88/desktop-mail-and-calendar/releases/latest";
+    private const string ReleasesListApiUrl = "https://api.github.com/repos/developer88/desktop-mail-and-calendar/releases?per_page=10";
     internal const long MaxSumsBytes = 1 * 1024 * 1024;
     internal const long MaxInstallerBytes = 512 * 1024 * 1024;
 
@@ -35,11 +36,53 @@ public static class UpdateChecker
         Http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     }
 
+    public static bool IsPrereleaseVersion(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return false;
+        var core = version.Trim().TrimStart('v', 'V').Split('+')[0];
+        return core.Contains('-', StringComparison.Ordinal);
+    }
+
+    public static JsonElement? SelectLatestRelease(JsonElement root, bool includePrereleases)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            return root;
+        }
+        if (root.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        JsonElement? bestRelease = null;
+        string? bestVersion = null;
+        foreach (var item in root.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            if (item.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True) continue;
+            var isPre = item.TryGetProperty("prerelease", out var preProp) && preProp.ValueKind == JsonValueKind.True;
+            if (isPre && !includePrereleases) continue;
+
+            var tag = item.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "" : "";
+            var version = tag.TrimStart('v', 'V');
+            if (string.IsNullOrWhiteSpace(version)) continue;
+
+            if (bestVersion is null || IsNewerVersion(version, bestVersion))
+            {
+                bestVersion = version;
+                bestRelease = item;
+            }
+        }
+        return bestRelease;
+    }
+
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(DesktopAppConfig config, string currentVersion, bool stageInstaller = true)
     {
         try
         {
-            using var resp = await Http.GetAsync(ReleasesApiUrl);
+            var includePrereleases = IsPrereleaseVersion(currentVersion);
+            var apiUrl = includePrereleases ? ReleasesListApiUrl : ReleasesLatestApiUrl;
+            using var resp = await Http.GetAsync(apiUrl);
             if (!resp.IsSuccessStatusCode)
             {
                 return new UpdateCheckResult(false, currentVersion, null, null, null, Error: $"HTTP {(int)resp.StatusCode}");
@@ -47,7 +90,13 @@ public static class UpdateChecker
 
             await using var stream = await resp.Content.ReadAsStreamAsync();
             using var doc = await JsonDocument.ParseAsync(stream);
-            var root = doc.RootElement;
+            var selected = SelectLatestRelease(doc.RootElement, includePrereleases);
+            if (selected is null)
+            {
+                CleanupStaleStagedInstallers(config);
+                return new UpdateCheckResult(false, currentVersion, null, null, null);
+            }
+            var root = selected.Value;
 
             var tag = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "" : "";
             var htmlUrl = root.TryGetProperty("html_url", out var htmlProp)

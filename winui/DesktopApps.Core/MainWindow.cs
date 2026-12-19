@@ -314,7 +314,7 @@ public sealed class MainWindow : Window
             if (!string.IsNullOrEmpty(_activeUpdate.StagedInstallerPath)
                 && UpdateChecker.LaunchStagedUpdateInstaller(_activeUpdate.StagedInstallerPath))
             {
-                Application.Current.Exit();
+                Close();
                 return;
             }
             if (!string.IsNullOrWhiteSpace(_activeUpdate.ReleaseUrl))
@@ -743,7 +743,7 @@ public sealed class MainWindow : Window
         ApplyZoomToWebView(webView);
 
         await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-            ContentScriptLoader.BuildWebViewBridgeScript(_config.Kind));
+            ContentScriptLoader.BuildWebViewBridgeScript(_config.Kind, _accountsState.NotificationsEnabled));
 
         var initialTarget = (args is not null ? ProtocolHandler.ResolveActivationUrl(args, _config.Kind) : null)
             ?? _config.InitialUrl;
@@ -795,6 +795,7 @@ public sealed class MainWindow : Window
             {
                 RefreshAccountSwitcher();
                 UpdateUnreadBadge();
+                SyncNotificationPermissionToWebViews();
             },
             onSwitchAccount: SwitchAccount,
             onAddAccount: AddNewAccount,
@@ -858,20 +859,9 @@ public sealed class MainWindow : Window
                     UpdateUnreadBadge();
                 }
             }
-            if (cat == UrlCategory.Mailto && _config.Kind == AppKind.Mail)
-            {
-                var mailto = ProtocolHandler.ParseMailtoUrl(args.Uri);
-                if (mailto is not null)
-                {
-                    args.Cancel = true;
-                    core.Navigate(ProtocolHandler.ToMailComposeUrl(mailto));
-                    return;
-                }
-            }
-            else if (cat == UrlCategory.Webcal && _config.Kind == AppKind.Calendar)
+            if (TryHandleProtocolNavigation(core, cat, args.Uri))
             {
                 args.Cancel = true;
-                core.Navigate(ProtocolHandler.ToCalendarSubscribeUrl(args.Uri));
                 return;
             }
             else if (cat == UrlCategory.External)
@@ -900,6 +890,10 @@ public sealed class MainWindow : Window
             else if (cat == UrlCategory.Auth)
             {
                 core.Navigate(args.Uri);
+            }
+            else if (TryHandleProtocolNavigation(core, cat, args.Uri))
+            {
+                // Handled in-app (mailto:/webcal:)
             }
             else
             {
@@ -947,6 +941,38 @@ public sealed class MainWindow : Window
         }
     }
 
+    private bool TryHandleProtocolNavigation(CoreWebView2 core, UrlCategory cat, string uri)
+    {
+        if (cat == UrlCategory.Mailto && _config.Kind == AppKind.Mail)
+        {
+            var mailto = ProtocolHandler.ParseMailtoUrl(uri);
+            if (mailto is not null)
+            {
+                core.Navigate(ProtocolHandler.ToMailComposeUrl(mailto, core.Source));
+                return true;
+            }
+        }
+        else if (cat == UrlCategory.Webcal && _config.Kind == AppKind.Calendar)
+        {
+            core.Navigate(ProtocolHandler.ToCalendarSubscribeUrl(uri, core.Source));
+            return true;
+        }
+        return false;
+    }
+
+    private void SyncNotificationPermissionToWebViews()
+    {
+        var enabledJs = _accountsState.NotificationsEnabled ? "true" : "false";
+        var script = $"window.__desktopNotificationsEnabled = {enabledJs};";
+        foreach (var wv in _accountWebViews.Values)
+        {
+            if (wv.CoreWebView2 is { } core)
+            {
+                _ = core.ExecuteScriptAsync(script);
+            }
+        }
+    }
+
     public static bool IsTrustedBridgeSource(string? source, AppKind kind)
     {
         if (string.IsNullOrWhiteSpace(source)) return false;
@@ -986,10 +1012,14 @@ public sealed class MainWindow : Window
                 var title = payload.TryGetProperty("title", out var t) ? t.GetString() : null;
                 if (_config.Kind == AppKind.Mail && account is not null)
                 {
-                    account.UnreadCount = ThemeAndBadgeHelper.ParseUnreadCountFromTitle(title) ?? 0;
-                    AccountsStore.Save(_config, _accountsState);
-                    RefreshAccountSwitcher();
-                    UpdateUnreadBadge();
+                    var nextUnread = ThemeAndBadgeHelper.ParseUnreadCountFromTitle(title) ?? 0;
+                    if (nextUnread != account.UnreadCount)
+                    {
+                        account.UnreadCount = nextUnread;
+                        AccountsStore.Save(_config, _accountsState);
+                        RefreshAccountSwitcher();
+                        UpdateUnreadBadge();
+                    }
                 }
             }
             else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
@@ -1027,7 +1057,11 @@ public sealed class MainWindow : Window
                     {
                         if (await TitleBarAccountStack.EnsureAvatarCachedAsync(_config, account))
                         {
-                            DispatcherQueue.TryEnqueue(() => RefreshAccountSwitcher(forceRebuild: true));
+                            DispatcherQueue.TryEnqueue(() =>
+                            {
+                                _avatarStack.InvalidateAvatarCache(_config, account.Id);
+                                RefreshAccountSwitcher(forceRebuild: true);
+                            });
                         }
                     });
                 }

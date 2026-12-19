@@ -9,9 +9,10 @@ public static class ContentScriptLoader
     /// (keeping accounts.google.com / myaccount.google.com 100% untouched) and
     /// forwards title/unread/notification/theme updates to the WinUI 3 host via window.chrome.webview.postMessage.
     /// </summary>
-    public static string BuildWebViewBridgeScript(AppKind kind)
+    public static string BuildWebViewBridgeScript(AppKind kind, bool notificationsEnabled = true)
     {
         var sb = new StringBuilder();
+        sb.AppendLine($"window.__desktopNotificationsEnabled = {(notificationsEnabled ? "true" : "false")};");
         sb.AppendLine("""
         (function() {
             if (window.top !== window.self) return;
@@ -144,15 +145,88 @@ public static class ContentScriptLoader
             // Bridge Web Notifications to native Windows 11 Toast notifications
             const NativeNotification = window.Notification;
             if (NativeNotification) {
-                window.Notification = function(title, options) {
-                    postToHost('web_notification', {
-                        title: String(title || ''),
-                        body: String((options && options.body) || '')
-                    });
-                    return { close: function() {} };
+                function getNotificationPermission() {
+                    return window.__desktopNotificationsEnabled === false ? 'denied' : 'granted';
+                }
+
+                function DesktopNotification(title, options) {
+                    if (!(this instanceof DesktopNotification)) {
+                        throw new TypeError("Failed to construct 'Notification': Please use the 'new' operator.");
+                    }
+                    const opts = options || {};
+                    const listeners = Object.create(null);
+                    this.title = String(title || '');
+                    this.body = String(opts.body || '');
+                    this.tag = String(opts.tag || '');
+                    this.icon = String(opts.icon || '');
+                    this.data = opts.data !== undefined ? opts.data : null;
+                    this.onclick = null;
+                    this.onclose = null;
+                    this.onerror = null;
+                    this.onshow = null;
+                    this._closed = false;
+
+                    this.addEventListener = function(type, listener) {
+                        if (typeof listener !== 'function') return;
+                        if (!listeners[type]) listeners[type] = [];
+                        if (!listeners[type].includes(listener)) listeners[type].push(listener);
+                    };
+                    this.removeEventListener = function(type, listener) {
+                        if (!listeners[type]) return;
+                        listeners[type] = listeners[type].filter((fn) => fn !== listener);
+                    };
+                    this.dispatchEvent = function(event) {
+                        if (!event || !event.type) return false;
+                        const handler = this['on' + event.type];
+                        if (typeof handler === 'function') {
+                            try { handler.call(this, event); } catch (_) {}
+                        }
+                        const list = listeners[event.type];
+                        if (list) {
+                            for (const fn of list.slice()) {
+                                try { fn.call(this, event); } catch (_) {}
+                            }
+                        }
+                        return true;
+                    };
+                    this.close = function() {
+                        if (this._closed) return;
+                        this._closed = true;
+                        this.dispatchEvent({ type: 'close', target: this });
+                    };
+
+                    if (getNotificationPermission() === 'granted') {
+                        postToHost('web_notification', {
+                            title: this.title,
+                            body: this.body
+                        });
+                        const self = this;
+                        Promise.resolve().then(() => {
+                            if (!self._closed) self.dispatchEvent({ type: 'show', target: self });
+                        });
+                    } else {
+                        const self = this;
+                        Promise.resolve().then(() => {
+                            self.dispatchEvent({ type: 'error', target: self });
+                        });
+                    }
+                }
+
+                DesktopNotification.prototype = Object.create(EventTarget ? EventTarget.prototype : Object.prototype);
+                DesktopNotification.prototype.constructor = DesktopNotification;
+                Object.defineProperty(DesktopNotification, 'permission', {
+                    configurable: true,
+                    enumerable: true,
+                    get: getNotificationPermission
+                });
+                DesktopNotification.requestPermission = function(callback) {
+                    const perm = getNotificationPermission();
+                    if (typeof callback === 'function') {
+                        try { callback(perm); } catch (_) {}
+                    }
+                    return Promise.resolve(perm);
                 };
-                window.Notification.permission = 'granted';
-                window.Notification.requestPermission = function() { return Promise.resolve('granted'); };
+                window.Notification = DesktopNotification;
             }
         })();
         """);

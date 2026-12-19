@@ -44,6 +44,7 @@ public sealed class TitleBarAccountStack : Grid
 
     private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _itemRefs = new();
     private readonly Dictionary<string, (DateTime LastWriteUtc, BitmapImage Image)> _avatarBitmapCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _avatarLoadsInFlight = new(StringComparer.OrdinalIgnoreCase);
     private string? _lastStateSig;
     private string? _lastStructureSig;
 
@@ -170,50 +171,91 @@ public sealed class TitleBarAccountStack : Grid
     {
         var path = GetCachedAvatarPath(config, accountId);
         _avatarBitmapCache.Remove(path);
+        _avatarLoadsInFlight.Remove(path);
     }
 
-    private BitmapImage? TryCreateAvatarBitmap(string cachedPath)
+    private BitmapImage? TryGetCachedAvatarBitmap(string cachedPath)
     {
-        if (File.Exists(cachedPath))
+        if (_avatarBitmapCache.TryGetValue(cachedPath, out var cached))
+        {
+            return cached.Image;
+        }
+        return null;
+    }
+
+    private void QueueAvatarLoadAsync(string cachedPath, Image targetImage, Border targetBorder)
+    {
+        if (!_avatarLoadsInFlight.Add(cachedPath))
+        {
+            return;
+        }
+
+        var dispatcher = DispatcherQueue;
+        _ = Task.Run(() =>
         {
             try
             {
-                var lastWriteUtc = File.GetLastWriteTimeUtc(cachedPath);
-                if (_avatarBitmapCache.TryGetValue(cachedPath, out var cached) && cached.LastWriteUtc == lastWriteUtc)
+                if (!File.Exists(cachedPath))
                 {
-                    return cached.Image;
+                    dispatcher?.TryEnqueue(() =>
+                    {
+                        _avatarLoadsInFlight.Remove(cachedPath);
+                        _avatarBitmapCache.Remove(cachedPath);
+                    });
+                    return;
                 }
 
+                var lastWriteUtc = File.GetLastWriteTimeUtc(cachedPath);
                 var bytes = File.ReadAllBytes(cachedPath);
-                if (!IsOpaqueAvatarImage(bytes))
+                if (bytes.Length < 64 || !IsOpaqueAvatarImage(bytes))
                 {
-                    _avatarBitmapCache.Remove(cachedPath);
                     try { File.Delete(cachedPath); } catch { }
-                    return null;
-                }
-                if (bytes.Length >= 64)
-                {
-                    using var ras = new InMemoryRandomAccessStream();
-                    ras.WriteAsync(bytes.AsBuffer()).AsTask().GetAwaiter().GetResult();
-                    ras.Seek(0);
-                    var bmp = new BitmapImage
+                    dispatcher?.TryEnqueue(() =>
                     {
-                        DecodePixelWidth = 48,
-                        DecodePixelHeight = 48,
-                    };
-                    bmp.SetSource(ras);
-                    _avatarBitmapCache[cachedPath] = (lastWriteUtc, bmp);
-                    return bmp;
+                        _avatarLoadsInFlight.Remove(cachedPath);
+                        _avatarBitmapCache.Remove(cachedPath);
+                    });
+                    return;
                 }
+
+                if (dispatcher is null)
+                {
+                    _avatarLoadsInFlight.Remove(cachedPath);
+                    return;
+                }
+
+                dispatcher.TryEnqueue(async () =>
+                {
+                    try
+                    {
+                        using var ras = new InMemoryRandomAccessStream();
+                        await ras.WriteAsync(bytes.AsBuffer());
+                        ras.Seek(0);
+                        var bmp = new BitmapImage
+                        {
+                            DecodePixelWidth = 48,
+                            DecodePixelHeight = 48,
+                        };
+                        await bmp.SetSourceAsync(ras);
+                        _avatarBitmapCache[cachedPath] = (lastWriteUtc, bmp);
+                        targetImage.Source = bmp;
+                        targetBorder.Visibility = Visibility.Visible;
+                    }
+                    catch
+                    {
+                        // Ignore corrupt/unreadable cache file and fall back to initials
+                    }
+                    finally
+                    {
+                        _avatarLoadsInFlight.Remove(cachedPath);
+                    }
+                });
             }
             catch
             {
-                // Ignore corrupt/unreadable cache file and fall back to initials
+                dispatcher?.TryEnqueue(() => _avatarLoadsInFlight.Remove(cachedPath));
             }
-        }
-
-        _avatarBitmapCache.Remove(cachedPath);
-        return null;
+        });
     }
 
     public void Refresh(
@@ -332,22 +374,26 @@ public sealed class TitleBarAccountStack : Grid
             });
 
             var cachedPath = GetCachedAvatarPath(config, acc.Id);
-            var bmp = TryCreateAvatarBitmap(cachedPath);
-            if (bmp is not null)
+            var cachedBmp = TryGetCachedAvatarBitmap(cachedPath);
+            var avatarImage = new Image
             {
-                avatarContent.Children.Add(new Border
-                {
-                    Width = 21,
-                    Height = 21,
-                    CornerRadius = new CornerRadius(10.5),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Child = new Image
-                    {
-                        Source = bmp,
-                        Stretch = Stretch.UniformToFill,
-                    },
-                });
+                Source = cachedBmp,
+                Stretch = Stretch.UniformToFill,
+            };
+            var avatarBorder = new Border
+            {
+                Width = 21,
+                Height = 21,
+                CornerRadius = new CornerRadius(10.5),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = cachedBmp is not null ? Visibility.Visible : Visibility.Collapsed,
+                Child = avatarImage,
+            };
+            avatarContent.Children.Add(avatarBorder);
+            if (cachedBmp is null && !string.IsNullOrWhiteSpace(acc.AvatarUrl))
+            {
+                QueueAvatarLoadAsync(cachedPath, avatarImage, avatarBorder);
             }
 
             var dot = new Ellipse

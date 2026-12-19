@@ -12,6 +12,8 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += (_, e) =>
+            CrashLogger.LogException(DesktopAppConfig.ForMail(), "WinUI.UnhandledException", e.Exception, e.Message);
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)

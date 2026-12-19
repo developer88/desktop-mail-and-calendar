@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -190,6 +191,8 @@ public sealed class AccountsState
 
 public static class AccountsStore
 {
+    private static readonly object IoLock = new();
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -198,24 +201,37 @@ public static class AccountsStore
     public static string GetStorePath(DesktopAppConfig config) =>
         Path.Combine(config.DataDirectory, "accounts.json");
 
+    public static string GetBackupPath(DesktopAppConfig config) =>
+        Path.Combine(config.DataDirectory, "accounts.json.bak");
+
     public static AccountsState Load(DesktopAppConfig config)
     {
         var path = GetStorePath(config);
-        try
+        lock (IoLock)
         {
-            if (File.Exists(path))
+            var shouldBackupCorrupt = false;
+            try
             {
-                var json = File.ReadAllText(path);
-                var state = JsonSerializer.Deserialize<AccountsState>(json, JsonOptions);
-                if (state is not null && state.Accounts.Count > 0)
+                if (File.Exists(path))
                 {
-                    return state;
+                    var json = File.ReadAllText(path);
+                    var state = JsonSerializer.Deserialize<AccountsState>(json, JsonOptions);
+                    if (state is not null && state.Accounts.Count > 0)
+                    {
+                        return state;
+                    }
+                    shouldBackupCorrupt = true;
                 }
             }
-        }
-        catch
-        {
-            // Fall back to default state on corrupt JSON
+            catch
+            {
+                shouldBackupCorrupt = File.Exists(path);
+            }
+
+            if (shouldBackupCorrupt)
+            {
+                TryBackupCorruptStore(path, GetBackupPath(config));
+            }
         }
 
         return new AccountsState();
@@ -223,9 +239,51 @@ public static class AccountsStore
 
     public static void Save(DesktopAppConfig config, AccountsState state)
     {
-        Directory.CreateDirectory(config.DataDirectory);
         var path = GetStorePath(config);
+        var tmpPath = path + ".tmp";
         var json = JsonSerializer.Serialize(state, JsonOptions);
-        File.WriteAllText(path, json);
+        var bytes = Encoding.UTF8.GetBytes(json);
+
+        lock (IoLock)
+        {
+            Directory.CreateDirectory(config.DataDirectory);
+            try
+            {
+                using (var fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(flushToDisk: true);
+                }
+
+                File.Move(tmpPath, path, overwrite: true);
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tmpPath))
+                    {
+                        File.Delete(tmpPath);
+                    }
+                }
+                catch
+                {
+                    // Best-effort cleanup of temp file
+                }
+                throw;
+            }
+        }
+    }
+
+    private static void TryBackupCorruptStore(string sourcePath, string backupPath)
+    {
+        try
+        {
+            File.Copy(sourcePath, backupPath, overwrite: true);
+        }
+        catch
+        {
+            // Best-effort backup before falling back to defaults
+        }
     }
 }
