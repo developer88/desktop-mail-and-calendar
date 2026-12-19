@@ -6,23 +6,39 @@ const ROOT = path.resolve(__dirname, '..');
 
 console.log('Running WinUI 3 CI Configuration & Version Sync Verification...');
 
-// 1. Verify scripts/ci.sh uses LF line endings (no CRLF that breaks WSL bash)
+// 1. Verify scripts/ci.sh uses LF line endings and scripts/ci.ps1 runs natively on Windows without WSL
 const ciShPath = path.join(ROOT, 'scripts', 'ci.sh');
 const ciSh = fs.readFileSync(ciShPath, 'utf8');
 assert.strictEqual(
   ciSh.includes('\r\n'),
   false,
-  'scripts/ci.sh must use LF line endings (no CRLF) for WSL bash compatibility'
+  'scripts/ci.sh must use LF line endings (no CRLF)'
 );
 
-// 2. Verify scripts/ci.sh has zero Rust/Cargo/Tauri steps and includes WinUI 3 + Node checks
+const ciPs1Path = path.join(ROOT, 'scripts', 'ci.ps1');
+const ciPs1 = fs.readFileSync(ciPs1Path, 'utf8');
+const ciPs1Code = ciPs1
+  .replace(/<#[\s\S]*?#>/g, '')
+  .split(/\r?\n/)
+  .filter((line) => !line.trim().startsWith('#'))
+  .join('\n');
+assert.ok(!/\bwsl(?:path)?\b/i.test(ciPs1Code), 'scripts/ci.ps1 must run natively on Windows without delegating to WSL');
+assert.ok(!ciSh.includes('DESKTOP_NODE_MODULES_CACHE'), 'scripts/ci.sh must not reference legacy WSL node_modules cache');
+
+const buildDist = fs.readFileSync(path.join(ROOT, 'scripts', 'build-winui-dist.js'), 'utf8');
+assert.ok(!buildDist.includes('wslpath'), 'scripts/build-winui-dist.js must not use wslpath');
+assert.ok(!buildDist.includes('/mnt/c/'), 'scripts/build-winui-dist.js must not hardcode WSL /mnt/c/ paths');
+
+// 2. Verify CI scripts have zero Rust/Cargo/Tauri steps and include WinUI 3 + Node checks
 for (const forbidden of ['cargo ', 'tauri', 'Cargo.toml']) {
   assert.ok(!ciSh.includes(forbidden), `scripts/ci.sh must not reference legacy "${forbidden}"`);
+  assert.ok(!ciPs1.includes(forbidden), `scripts/ci.ps1 must not reference legacy "${forbidden}"`);
 }
 for (const check of ['npm audit', 'npm run dist:winui', 'npm run dist:winui:debug', 'npm run build', 'npm run test:dotnet', 'npm run test:ui', 'npm run test:e2e']) {
   assert.ok(ciSh.includes(check), `scripts/ci.sh must include "${check}"`);
+  assert.ok(ciPs1.includes(check), `scripts/ci.ps1 must include "${check}"`);
 }
-console.log('PASS: scripts/ci.sh uses LF and runs WinUI 3 + Node CI without Rust.');
+console.log('PASS: scripts/ci.ps1 runs native Windows CI, scripts/ci.sh uses LF, and neither depends on Rust or WSL.');
 
 // 3. Verify package.json scripts exist and cover all tests/*.test.js files
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -31,6 +47,9 @@ assert.ok(!pkg.workspaces, 'package.json must not reference legacy apps/* worksp
 assert.ok(pkg.scripts.test && pkg.scripts.test.includes('test:dotnet'), 'package.json "test" must run test:dotnet');
 assert.ok(pkg.scripts['dist:winui'], 'package.json must define "dist:winui"');
 assert.ok(pkg.scripts['dist:winui:debug'], 'package.json must define "dist:winui:debug"');
+assert.ok(pkg.scripts.ci && pkg.scripts.ci.includes('scripts/ci.ps1'), 'package.json "ci" must run scripts/ci.ps1 natively on Windows');
+assert.ok(!pkg.scripts['test:dotnet'].includes('dotnet.exe'), 'package.json "test:dotnet" must use native dotnet command');
+assert.ok(!pkg.scripts.build.includes('dotnet.exe'), 'package.json "build" must use native dotnet command');
 
 const combinedTestScripts = `${pkg.scripts['test:ui']} ${pkg.scripts['test:e2e']}`;
 assert.ok(

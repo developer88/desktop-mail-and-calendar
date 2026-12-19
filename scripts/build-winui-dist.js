@@ -1,11 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execSync, exec } = require('child_process');
+const { execFileSync, execFile } = require('child_process');
 
-function execAsync(cmd) {
+function execFileAsync(cmd, args) {
   return new Promise((resolve, reject) => {
-    exec(cmd, { maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(cmd, args, { maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (stdout) process.stdout.write(stdout);
       if (stderr) process.stderr.write(stderr);
       if (err) reject(err);
@@ -14,34 +14,21 @@ function execAsync(cmd) {
   });
 }
 
-function toWindowsPath(p) {
-  if (process.platform === 'win32') return p;
-  return execSync(`wslpath -w "${p}"`, { encoding: 'utf8' }).trim();
-}
-
 function getDotnetCommand() {
-  if (process.platform === 'win32') return 'dotnet';
-  try {
-    execSync('which dotnet.exe', { stdio: 'pipe' });
-    return 'dotnet.exe';
-  } catch (_) {
-    return '"/mnt/c/Program Files/dotnet/dotnet.exe"';
-  }
+  return 'dotnet';
 }
 
 function getMakensisCommand() {
   const candidates = [
-    'makensis',
     'makensis.exe',
-    '/mnt/c/Program Files (x86)/NSIS/makensis.exe',
-    '/mnt/c/Program Files/NSIS/makensis.exe',
+    'makensis',
     'C:\\Program Files (x86)\\NSIS\\makensis.exe',
     'C:\\Program Files\\NSIS\\makensis.exe'
   ];
   for (const cmd of candidates) {
     try {
-      execSync(`"${cmd}" -VERSION`, { stdio: 'pipe' });
-      return `"${cmd}"`;
+      execFileSync(cmd, ['-VERSION'], { stdio: 'pipe' });
+      return cmd;
     } catch (_) {}
   }
   return null;
@@ -49,7 +36,7 @@ function getMakensisCommand() {
 
 function closeRunningApps() {
   try {
-    execSync('taskkill.exe /F /IM desktop-mail.exe /IM desktop-calendar.exe /T', { stdio: 'ignore' });
+    execFileSync('taskkill.exe', ['/F', '/IM', 'desktop-mail.exe', '/IM', 'desktop-calendar.exe', '/T'], { stdio: 'ignore' });
   } catch (_) {}
 }
 
@@ -60,7 +47,7 @@ function calculateSha256(filePath) {
 
 function getGitCommit() {
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   } catch {
     return 'unknown';
   }
@@ -77,13 +64,20 @@ async function publishApp(app, configuration, outDir) {
   fs.mkdirSync(publishDir, { recursive: true });
 
   const dotnet = getDotnetCommand();
-  const winCsproj = toWindowsPath(csprojPath);
-  const winPublishDir = toWindowsPath(publishDir);
 
   console.log(`[WinUI] Publishing ${app.appName} (${configuration}) -> ${path.relative(rootDir, publishDir)}/`);
-  await execAsync(
-    `${dotnet} publish "${winCsproj}" -p:Platform=x64 -c ${configuration} -r win-x64 --no-self-contained -o "${winPublishDir}"`
-  );
+  await execFileAsync(dotnet, [
+    'publish',
+    csprojPath,
+    '-p:Platform=x64',
+    '-c',
+    configuration,
+    '-r',
+    'win-x64',
+    '--no-self-contained',
+    '-o',
+    publishDir
+  ]);
 
   const exePath = path.join(publishDir, app.binaryName);
   if (!fs.existsSync(exePath)) {
@@ -259,7 +253,7 @@ Unicode True
 ManifestDPIAware true
 
 Name "${config.appName}"
-OutFile "${outInstallerPath.replace(/\\/g, '/')}"
+OutFile "${outInstallerPath}"
 InstallDir "$LOCALAPPDATA\\Programs\\${config.installDirName}"
 InstallDirRegKey HKCU "Software\\${config.appId}" "Install_Dir"
 RequestExecutionLevel user
@@ -275,16 +269,16 @@ VIAddVersionKey "FileDescription" "${config.appName} Setup"
 VIAddVersionKey "FileVersion" "${quadVersion}"
 VIAddVersionKey "OriginalFilename" "${config.installerName}"
 
-!define MUI_ICON "${iconPath.replace(/\\/g, '/')}"
-!define MUI_UNICON "${iconPath.replace(/\\/g, '/')}"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "${wizardBmpPath.replace(/\\/g, '/')}"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${wizardBmpPath.replace(/\\/g, '/')}"
+!define MUI_ICON "${iconPath}"
+!define MUI_UNICON "${iconPath}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${wizardBmpPath}"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${wizardBmpPath}"
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_TEXT_TOP "Please review the legal disclaimer and license terms before installing ${config.appName}."
 !define MUI_LICENSEPAGE_BUTTON "Agree"
-!insertmacro MUI_PAGE_LICENSE "${disclaimerPath.replace(/\\/g, '/')}"
+!insertmacro MUI_PAGE_LICENSE "${disclaimerPath}"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\\${config.binaryName}"
@@ -315,9 +309,9 @@ Section "Install"
   SetOverwrite on
   SetOutPath "$INSTDIR"
 
-  File /r "${publishDir.replace(/\\/g, '/')}/*.*"
-  File "/oname=app.ico" "${iconPath.replace(/\\/g, '/')}"
-  File "/oname=app.png" "${pngPath.replace(/\\/g, '/')}"
+  File /r "${path.join(publishDir, '*.*')}"
+  File "/oname=app.ico" "${iconPath}"
+  File "/oname=app.png" "${pngPath}"
 
   WriteUninstaller "$INSTDIR\\uninstall.exe"
 
@@ -371,7 +365,7 @@ SectionEnd
   fs.writeFileSync(tempNsiPath, nsiContent);
   try {
     console.log(`[NSIS] Compiling WinUI 3 installer -> ${path.basename(outDir)}/${config.installerName}`);
-    await execAsync(`${makensis} "${tempNsiPath}"`);
+    await execFileAsync(makensis, [tempNsiPath]);
   } finally {
     if (fs.existsSync(tempNsiPath)) {
       fs.unlinkSync(tempNsiPath);

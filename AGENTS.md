@@ -30,13 +30,9 @@ This document specifies mandatory rules, design constraints, and operational gui
 
 ---
 
-## 3. Toolchain & Environment Isolation (Critical Rule)
+## 3. Toolchain & Environment (Native Windows)
 
-* **WSL Execution Only:** Per user rule, **ALWAYS** execute `node` and `npm` inside WSL (e.g. `wsl bash -c '...'`). Never execute `node` or `npm` directly in Windows PowerShell or Command Prompt.
-* **Export Toolchain PATH:** Always export PATH in WSL execution commands:
-  ```bash
-  export PATH="/home/andrey/.local/bin:$PATH"
-  ```
+* **Native Windows Execution:** Build, packaging, and CI scripts run directly on Windows via PowerShell (`scripts/ci.ps1`), `dotnet`, `makensis.exe` (NSIS), `node`, and `npm`. Do not introduce `wslpath` conversions or WSL-only `/mnt/c/` cache glue into build or CI scripts.
 * **WinUI 3 (.NET 8) + Node Stack:** The repository is 100% WinUI 3 (`.NET 8 SDK` + `Windows App SDK 1.8`) with Node.js build/packaging/guardrail scripts (`winui/`, `scripts/`, `tests/`). Rust and Tauri 2 have been completely removed—do not reintroduce Rust, Cargo, or Tauri dependencies.
 
 ---
@@ -76,7 +72,7 @@ This document specifies mandatory rules, design constraints, and operational gui
 
 ## 6. Verification & Test Discipline
 
-* **Run CI Before Reporting Completion:** Always run `npm run ci` inside WSL and verify 100% passing checks across:
+* **Run CI Before Reporting Completion:** Always run `npm run ci` (native Windows `scripts/ci.ps1`) and verify 100% passing checks across:
   1. `npm audit`
   2. `npm run dist:winui` & `npm run build`
   3. `npm run test:dotnet` (`dotnet test`, including `VisualBaselineTests` & `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in `DesktopApps.Core.csproj`)

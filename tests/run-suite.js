@@ -1,58 +1,6 @@
-const fs = require('fs');
 const path = require('path');
-const Module = require('module');
 
 const ROOT = path.resolve(__dirname, '..');
-
-// If an ext4-cached node_modules directory exists (e.g. in WSL where /mnt/c/ 9p I/O is slow),
-// redirect non-relative module resolution there for a ~70x faster require('jsdom').
-function setupFastNodeModulesCache() {
-  const candidates = [
-    process.env.DESKTOP_NODE_MODULES_CACHE,
-    process.env.HOME ? path.join(process.env.HOME, '.cache', 'desktop-google-apps', 'node_modules') : null
-  ].filter(Boolean);
-
-  const localLock = path.join(ROOT, 'package-lock.json');
-  for (const cacheDir of candidates) {
-    if (!fs.existsSync(cacheDir)) continue;
-    const stampFile = path.join(path.dirname(cacheDir), 'package-lock.json.stamp');
-    if (fs.existsSync(localLock) && fs.existsSync(stampFile)) {
-      try {
-        if (!fs.readFileSync(localLock).equals(fs.readFileSync(stampFile))) {
-          continue;
-        }
-      } catch (_) {
-        continue;
-      }
-    }
-
-    const origResolve = Module._resolveFilename;
-    const dummyParent = {
-      id: path.join(path.dirname(cacheDir), '__cache_loader__.js'),
-      filename: path.join(path.dirname(cacheDir), '__cache_loader__.js'),
-      paths: [cacheDir]
-    };
-    Module._resolveFilename = function (request, parent, isMain, options) {
-      if (
-        request &&
-        !request.startsWith('.') &&
-        !request.startsWith('/') &&
-        !path.isAbsolute(request) &&
-        !Module.isBuiltin(request)
-      ) {
-        try {
-          return origResolve.call(this, request, dummyParent, false, options);
-        } catch (_) {
-          // Fall back to default resolution
-        }
-      }
-      return origResolve.call(this, request, parent, isMain, options);
-    };
-    break;
-  }
-}
-
-setupFastNodeModulesCache();
 
 const testFiles = process.argv.slice(2);
 if (testFiles.length === 0) {
