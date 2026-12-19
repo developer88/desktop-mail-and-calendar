@@ -66,5 +66,7 @@ assert(autostart.includes('BuildDefaultAppsSettingsUri') && autostart.includes('
   'AutostartAndAssociationHelper.cs must deep-link directly to the app in Windows Default Apps');
 assert(settingsGeneral.includes('RunAutoAssociateAsync') && settingsGeneral.includes('GetAssociationStatus'),
   'SettingsGeneralPage.cs must automate registration + default status check + Windows Settings fallback');
+assert(settingsGeneral.includes('"Set as Default"') && !settingsGeneral.includes('"Register Associations"'),
+  'SettingsGeneralPage.cs must expose a single "Set as Default" button without a duplicate "Register Associations" button');
 
 console.log('PASS: WinUI 3 Calendar protocol & .ics file association checks passed.');

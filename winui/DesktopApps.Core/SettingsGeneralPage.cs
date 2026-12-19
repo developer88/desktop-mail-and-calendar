@@ -108,7 +108,7 @@ internal static class SettingsGeneralPage
             $"Start {config.Title} automatically when you sign into Windows.",
             autostartSwitch));
 
-        async Task RunAutoAssociateAsync(Button targetBtn, string idleLabel, bool openSettingsIfNeeded)
+        async Task RunAutoAssociateAsync(Button targetBtn, string idleLabel)
         {
             targetBtn.IsEnabled = false;
             targetBtn.Content = "Registering...";
@@ -124,14 +124,10 @@ internal static class SettingsGeneralPage
                 {
                     targetBtn.Content = "Assigned ✓";
                 }
-                else if (openSettingsIfNeeded)
+                else
                 {
                     targetBtn.Content = "Confirm in Windows Settings";
                     AutostartAndAssociationHelper.OpenWindowsDefaultAppsSettings(config);
-                }
-                else
-                {
-                    targetBtn.Content = "Registered ✓ (Set Default above)";
                 }
             }
 
@@ -141,22 +137,13 @@ internal static class SettingsGeneralPage
         }
 
         var defaultAppBtn = FluentStyles.CreateStandardButton("Set as Default", chrome.IsDark, chrome.FgPrimary);
-        defaultAppBtn.Click += async (_, _) => await RunAutoAssociateAsync(defaultAppBtn, "Set as Default", openSettingsIfNeeded: true);
+        defaultAppBtn.Click += async (_, _) => await RunAutoAssociateAsync(defaultAppBtn, "Set as Default");
         page.Children.Add(chrome.CreateCard("link",
             isCalendar ? "Default Calendar App" : "Default Email App",
             isCalendar
                 ? "Automatically register and set Desktop Calendar as default for .ics, webcal://, and webcals://."
                 : "Automatically register and set Desktop Mail as default for mailto: links.",
             defaultAppBtn));
-
-        var regAssocBtn = FluentStyles.CreateStandardButton("Register Associations", chrome.IsDark, chrome.FgPrimary);
-        regAssocBtn.Click += async (_, _) => await RunAutoAssociateAsync(regAssocBtn, "Register Associations", openSettingsIfNeeded: true);
-        page.Children.Add(chrome.CreateCard("link",
-            isCalendar ? "Protocol & File Associations" : "Protocol Associations",
-            isCalendar
-                ? "Ensure webcal://, webcals:// protocols and .ics file associations are registered with Windows."
-                : "Ensure mailto: protocol association is registered with Windows.",
-            regAssocBtn));
 
         return page;
     }
