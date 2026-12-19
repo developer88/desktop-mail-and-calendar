@@ -100,6 +100,72 @@ public static partial class Win32InteropHelper
             (int)Math.Round(heightDip * scale));
     }
 
+    public static Windows.Graphics.PointInt32 CalculateCenteredPosition(
+        int ownerX,
+        int ownerY,
+        int ownerWidth,
+        int ownerHeight,
+        int childWidth,
+        int childHeight,
+        int workAreaX,
+        int workAreaY,
+        int workAreaWidth,
+        int workAreaHeight)
+    {
+        var x = ownerX + (ownerWidth - childWidth) / 2;
+        var y = ownerY + (ownerHeight - childHeight) / 2;
+
+        if (workAreaWidth > 0)
+        {
+            var maxX = workAreaX + Math.Max(0, workAreaWidth - childWidth);
+            x = Math.Clamp(x, workAreaX, maxX);
+        }
+
+        if (workAreaHeight > 0)
+        {
+            var maxY = workAreaY + Math.Max(0, workAreaHeight - childHeight);
+            y = Math.Clamp(y, workAreaY, maxY);
+        }
+
+        return new Windows.Graphics.PointInt32(x, y);
+    }
+
+    public static void CenterOverOwner(Microsoft.UI.Windowing.AppWindow? childAppWindow, IntPtr ownerHwnd)
+    {
+        if (childAppWindow is null) return;
+        try
+        {
+            var childSize = childAppWindow.Size;
+            if (ownerHwnd != IntPtr.Zero)
+            {
+                var ownerId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(ownerHwnd);
+                var ownerAppWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(ownerId);
+                var display = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+                    ownerId, Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
+                var work = display.WorkArea;
+                var ownerPos = ownerAppWindow.Position;
+                var ownerSize = ownerAppWindow.Size;
+
+                childAppWindow.Move(CalculateCenteredPosition(
+                    ownerPos.X, ownerPos.Y, ownerSize.Width, ownerSize.Height,
+                    childSize.Width, childSize.Height,
+                    work.X, work.Y, work.Width, work.Height));
+                return;
+            }
+
+            var fallbackDisplay = Microsoft.UI.Windowing.DisplayArea.Primary;
+            var fallbackWork = fallbackDisplay.WorkArea;
+            childAppWindow.Move(CalculateCenteredPosition(
+                fallbackWork.X, fallbackWork.Y, fallbackWork.Width, fallbackWork.Height,
+                childSize.Width, childSize.Height,
+                fallbackWork.X, fallbackWork.Y, fallbackWork.Width, fallbackWork.Height));
+        }
+        catch
+        {
+            // Keep default OS placement if DisplayArea/AppWindow bounds are unavailable
+        }
+    }
+
     // ITaskbarList3 COM interop for taskbar overlay badge
     [ComImport]
     [Guid("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF")]

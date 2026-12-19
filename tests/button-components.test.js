@@ -51,4 +51,10 @@ for (const appDir of ['DesktopMail', 'DesktopCalendar']) {
   }
 }
 
+// 5. Verify popup windows center over the main app window
+assert(welcome.includes('Win32InteropHelper.CenterOverOwner(appWindow, ownerHwnd)'), 'WelcomeWindow must center over the owner window');
+assert(settings.includes('Win32InteropHelper.CenterOverOwner(appWindow, ownerHwnd)'), 'SettingsWindow must center over the owner window');
+const ownerPassCount = (mainWindow.match(/ownerHwnd:\s*_hwnd/g) || []).length;
+assert(ownerPassCount >= 3, `MainWindow must pass ownerHwnd: _hwnd to OpenMandatoryTermsWindow, OpenWelcomeWindow, and OpenSettings (found ${ownerPassCount})`);
+
 console.log('PASS: Shared button components, optical vertical alignment, and cross-app reuse verified.');

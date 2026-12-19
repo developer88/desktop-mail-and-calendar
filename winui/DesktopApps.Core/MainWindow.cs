@@ -599,7 +599,8 @@ public sealed partial class MainWindow : Window
                     Close();
                 }
                 Application.Current.Exit();
-            });
+            },
+            ownerHwnd: _hwnd);
         _welcomeWindow.Activate();
     }
 
@@ -610,7 +611,7 @@ public sealed partial class MainWindow : Window
             _welcomeWindow.Activate();
             return;
         }
-        _welcomeWindow = new WelcomeWindow(_config, isRevisit, () => _welcomeWindow = null);
+        _welcomeWindow = new WelcomeWindow(_config, isRevisit, () => _welcomeWindow = null, ownerHwnd: _hwnd);
         _welcomeWindow.Activate();
     }
 
@@ -649,7 +650,8 @@ public sealed partial class MainWindow : Window
                 SetOfflinePreview(false);
                 FocusMainWindow();
             }),
-            onRemoveAccount: RemoveAccount);
+            onRemoveAccount: RemoveAccount,
+            ownerHwnd: _hwnd);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Activate();
     }

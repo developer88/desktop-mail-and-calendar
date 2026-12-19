@@ -61,7 +61,8 @@ public sealed class SettingsWindow : Window
         Action? onFocusParentApp = null,
         Action<string?>? onPreviewErrorPage = null,
         Action? onClearErrorPage = null,
-        Action<string>? onRemoveAccount = null)
+        Action<string>? onRemoveAccount = null,
+        IntPtr ownerHwnd = default)
     {
         _config = config;
         _state = state;
@@ -89,6 +90,7 @@ public sealed class SettingsWindow : Window
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
         appWindow.SetIcon(BrandAssets.EnsureAppIcoPath(config));
         appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, 740, 620));
+        Win32InteropHelper.CenterOverOwner(appWindow, ownerHwnd);
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsResizable = false;

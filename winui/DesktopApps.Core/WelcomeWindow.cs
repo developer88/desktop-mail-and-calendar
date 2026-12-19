@@ -24,7 +24,8 @@ public sealed class WelcomeWindow : Window
         bool isRevisit = false,
         Action? onClosed = null,
         Action? onAccepted = null,
-        Action? onDeclined = null)
+        Action? onDeclined = null,
+        IntPtr ownerHwnd = default)
     {
         Title = $"Welcome to {config.Title}";
         ExtendsContentIntoTitleBar = true;
@@ -44,6 +45,7 @@ public sealed class WelcomeWindow : Window
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
         appWindow.SetIcon(BrandAssets.EnsureAppIcoPath(config));
         appWindow.Resize(Win32InteropHelper.ScaleDipSize(hwnd, WindowWidthDip, WindowHeightDip));
+        Win32InteropHelper.CenterOverOwner(appWindow, ownerHwnd);
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsResizable = false;

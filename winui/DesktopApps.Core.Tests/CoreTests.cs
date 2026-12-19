@@ -1229,4 +1229,35 @@ public class CoreTests
         Assert.Contains("MIT LICENSE", LegalTerms.LicenseAndDisclaimerText);
         Assert.Contains("WITHOUT WARRANTY OF ANY KIND", LegalTerms.LicenseAndDisclaimerText);
     }
+
+    [Fact]
+    public void Win32InteropHelper_CalculateCenteredPosition_CentersAndClampsToWorkArea()
+    {
+        // Normal center over main window
+        var centered = Win32InteropHelper.CalculateCenteredPosition(
+            ownerX: 200, ownerY: 100, ownerWidth: 1280, ownerHeight: 800,
+            childWidth: 520, childHeight: 650,
+            workAreaX: 0, workAreaY: 0, workAreaWidth: 1920, workAreaHeight: 1040);
+        Assert.Equal(580, centered.X);
+        Assert.Equal(175, centered.Y);
+
+        // Clamp when owner is pushed past top-left of work area
+        var clampedTopLeft = Win32InteropHelper.CalculateCenteredPosition(
+            ownerX: -300, ownerY: -200, ownerWidth: 600, ownerHeight: 400,
+            childWidth: 740, childHeight: 620,
+            workAreaX: 0, workAreaY: 0, workAreaWidth: 1920, workAreaHeight: 1040);
+        Assert.Equal(0, clampedTopLeft.X);
+        Assert.Equal(0, clampedTopLeft.Y);
+
+        // Clamp when owner is near bottom-right of a second monitor
+        var clampedBottomRight = Win32InteropHelper.CalculateCenteredPosition(
+            ownerX: 3400, ownerY: 700, ownerWidth: 800, ownerHeight: 600,
+            childWidth: 740, childHeight: 620,
+            workAreaX: 1920, workAreaY: 0, workAreaWidth: 1920, workAreaHeight: 1040);
+        Assert.Equal(1920 + 1920 - 740, clampedBottomRight.X);
+        Assert.Equal(1040 - 620, clampedBottomRight.Y);
+
+        // Safe no-op with null AppWindow
+        Win32InteropHelper.CenterOverOwner(null, IntPtr.Zero);
+    }
 }
