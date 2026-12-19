@@ -321,12 +321,23 @@ public static class UpdateChecker
             if (parts.Length < 2) continue;
             var hash = parts[0];
             var name = parts[1].TrimStart('*', '.', '/');
-            if (string.Equals(name, assetName, StringComparison.OrdinalIgnoreCase) && hash.Length == 64)
+            if (string.Equals(name, assetName, StringComparison.OrdinalIgnoreCase)
+                && hash.Length == 64
+                && IsHexString(hash))
             {
                 return hash.ToLowerInvariant();
             }
         }
         return null;
+    }
+
+    private static bool IsHexString(string value)
+    {
+        foreach (var c in value)
+        {
+            if (!Uri.IsHexDigit(c)) return false;
+        }
+        return true;
     }
 
     public static async Task<bool> VerifyFileSha256Async(string filePath, string expectedSha256)

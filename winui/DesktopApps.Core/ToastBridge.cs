@@ -16,26 +16,32 @@ public static class ToastBridge
             var trimmed = rawWord.Trim('(', '<', '[', '{', '"', '\'', ')', '>', ']', '}', '.', ',', ';', '!', '?');
             if (string.IsNullOrEmpty(trimmed)) continue;
 
-            var isMeet = trimmed.Contains("meet.google.com/", StringComparison.OrdinalIgnoreCase);
-            var isZoom = trimmed.Contains("zoom.us/j/", StringComparison.OrdinalIgnoreCase)
-                || trimmed.Contains("zoom.us/my/", StringComparison.OrdinalIgnoreCase);
-            var isTeams = trimmed.Contains("teams.microsoft.com/l/meetup-join/", StringComparison.OrdinalIgnoreCase)
-                || trimmed.Contains("teams.live.com/meet/", StringComparison.OrdinalIgnoreCase);
-            var isWebex = trimmed.Contains(".webex.com/meet/", StringComparison.OrdinalIgnoreCase)
-                || (trimmed.Contains(".webex.com/", StringComparison.OrdinalIgnoreCase) && trimmed.Contains("/j.php", StringComparison.OrdinalIgnoreCase));
-            var isJitsi = trimmed.Contains("meet.jit.si/", StringComparison.OrdinalIgnoreCase);
-
-            if (!isMeet && !isZoom && !isTeams && !isWebex && !isJitsi) continue;
-
             var candidate = !trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 && !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                 ? $"https://{trimmed}"
                 : trimmed;
 
-            if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri)
-                && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri)) continue;
+            if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) continue;
+            if (!string.IsNullOrEmpty(uri.UserInfo)) continue;
+
+            var host = uri.Host.ToLowerInvariant();
+            var path = uri.AbsolutePath;
+
+            var isMeet = host == "meet.google.com" && path.Length > 1;
+            var isZoom = (host == "zoom.us" || host.EndsWith(".zoom.us", StringComparison.Ordinal))
+                && (path.StartsWith("/j/", StringComparison.OrdinalIgnoreCase) && path.Length > 3
+                    || path.StartsWith("/my/", StringComparison.OrdinalIgnoreCase) && path.Length > 4);
+            var isTeams = (host == "teams.microsoft.com" && path.StartsWith("/l/meetup-join/", StringComparison.OrdinalIgnoreCase) && path.Length > 15)
+                || (host == "teams.live.com" && path.StartsWith("/meet/", StringComparison.OrdinalIgnoreCase) && path.Length > 6);
+            var isWebex = (host == "webex.com" || host.EndsWith(".webex.com", StringComparison.Ordinal))
+                && ((path.StartsWith("/meet/", StringComparison.OrdinalIgnoreCase) && path.Length > 6)
+                    || path.EndsWith("/j.php", StringComparison.OrdinalIgnoreCase));
+            var isJitsi = host == "meet.jit.si" && path.Length > 1;
+
+            if (isMeet || isZoom || isTeams || isWebex || isJitsi)
             {
-                return candidate;
+                return uri.AbsoluteUri;
             }
         }
         return null;

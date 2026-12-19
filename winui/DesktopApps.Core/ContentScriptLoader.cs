@@ -14,6 +14,7 @@ public static class ContentScriptLoader
         var sb = new StringBuilder();
         sb.AppendLine("""
         (function() {
+            if (window.top !== window.self) return;
             if (window.__desktopWinUIBridgeInstalled) return;
             window.__desktopWinUIBridgeInstalled = true;
 
@@ -22,17 +23,16 @@ public static class ContentScriptLoader
                 const baseDomains = [
                     'google.com', 'googleapis.com', 'gstatic.com', 'googleusercontent.com',
                     'googlevideo.com', 'googlecode.com', 'googleblog.com',
-                    'appspot.com', '1e100.net', 'ggpht.com', 'gvt1.com', 'gvt2.com',
-                    'youtube.com', 'youtu.be', 'ytimg.com', 'g.co', 'goo.gl'
+                    'ggpht.com', 'gvt1.com', 'gvt2.com',
+                    'youtube.com', 'youtu.be', 'ytimg.com', 'g.co'
                 ];
                 for (const d of baseDomains) {
                     if (h === d || h.endsWith('.' + d)) return true;
                 }
-                if (h === 'google' || h.endsWith('.google')) return true;
                 const parts = h.split('.');
-                if (parts.length >= 2 && parts[parts.length - 2] === 'google') return true;
+                if (parts.length >= 2 && parts[parts.length - 2] === 'google' && parts[parts.length - 1].length === 2) return true;
                 const slds = new Set(['co', 'com', 'net', 'org', 'edu', 'ac']);
-                if (parts.length >= 3 && parts[parts.length - 3] === 'google' && slds.has(parts[parts.length - 2])) return true;
+                if (parts.length >= 3 && parts[parts.length - 3] === 'google' && slds.has(parts[parts.length - 2]) && parts[parts.length - 1].length === 2) return true;
                 return false;
             }
 

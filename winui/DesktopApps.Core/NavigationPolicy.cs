@@ -24,12 +24,6 @@ public static class NavigationPolicy
         "googlevideo.com",
         "googlecode.com",
         "googleblog.com",
-        "googletagmanager.com",
-        "googletagservices.com",
-        "google-analytics.com",
-        "googleadservices.com",
-        "appspot.com",
-        "1e100.net",
         "ggpht.com",
         "gvt1.com",
         "gvt2.com",
@@ -37,7 +31,6 @@ public static class NavigationPolicy
         "youtu.be",
         "ytimg.com",
         "g.co",
-        "goo.gl",
     ];
 
     private static readonly HashSet<string> GoogleSecondLevelLabels = new(StringComparer.OrdinalIgnoreCase)
@@ -61,18 +54,13 @@ public static class NavigationPolicy
             }
         }
 
-        if (h == "google" || h.EndsWith(".google", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
         var parts = h.Split('.');
-        if (parts.Length >= 2 && parts[^2] == "google")
+        if (parts.Length >= 2 && parts[^2] == "google" && parts[^1].Length == 2)
         {
             return true;
         }
 
-        if (parts.Length >= 3 && parts[^3] == "google" && GoogleSecondLevelLabels.Contains(parts[^2]))
+        if (parts.Length >= 3 && parts[^3] == "google" && GoogleSecondLevelLabels.Contains(parts[^2]) && parts[^1].Length == 2)
         {
             return true;
         }

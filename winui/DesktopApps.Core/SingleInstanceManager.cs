@@ -8,6 +8,7 @@ namespace DesktopApps.Core;
 
 public sealed class SingleInstanceManager : IDisposable
 {
+    internal const int MaxPipePayloadChars = 64 * 1024;
     private readonly Mutex _mutex;
     private readonly bool _isPrimary;
     private readonly DesktopAppConfig _config;
@@ -66,7 +67,8 @@ public sealed class SingleInstanceManager : IDisposable
 
                     await server.WaitForConnectionAsync(token);
                     using var reader = new StreamReader(server);
-                    var payload = await reader.ReadToEndAsync(token);
+                    var payload = await ReadBoundedAsync(reader, MaxPipePayloadChars, token);
+                    if (payload is null) continue;
                     var args = string.IsNullOrEmpty(payload)
                         ? Array.Empty<string>()
                         : payload.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -89,6 +91,27 @@ public sealed class SingleInstanceManager : IDisposable
                 }
             }
         }, token);
+    }
+
+    public static async Task<string?> ReadBoundedAsync(TextReader reader, int maxChars, CancellationToken token)
+    {
+        var buffer = new char[4096];
+        var total = 0;
+        var sb = new System.Text.StringBuilder();
+        while (true)
+        {
+            var toRead = Math.Min(buffer.Length, (maxChars - total) + 1);
+            if (toRead <= 0) return null;
+            var read = await reader.ReadAsync(buffer.AsMemory(0, toRead), token);
+            if (read == 0) break;
+            total += read;
+            if (total > maxChars)
+            {
+                return null;
+            }
+            sb.Append(buffer, 0, read);
+        }
+        return sb.ToString();
     }
 
     private static void TryForwardArgsToPrimary(string pipeName, string[] args)

@@ -109,7 +109,41 @@ public sealed class AccountsState
         {
             return Path.Combine(config.DataDirectory, "EBWebView");
         }
-        return Path.Combine(config.DataDirectory, account.ProfileSubdir);
+
+        var profilesRoot = Path.GetFullPath(Path.Combine(config.DataDirectory, "profiles"));
+        var candidate = Path.GetFullPath(Path.Combine(config.DataDirectory, account.ProfileSubdir));
+        if (IsStrictlyUnderDirectory(candidate, profilesRoot))
+        {
+            return candidate;
+        }
+
+        // Fall back safely inside profiles/ if ProfileSubdir was tampered with or traverses outside.
+        var safeId = new string((account.Id ?? "account").Where(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_').ToArray());
+        if (string.IsNullOrEmpty(safeId)) safeId = "account";
+        return Path.Combine(profilesRoot, safeId);
+    }
+
+    public static bool IsStrictlyUnderDirectory(string? candidatePath, string? rootDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(candidatePath) || string.IsNullOrWhiteSpace(rootDirectory))
+        {
+            return false;
+        }
+
+        try
+        {
+            var fullCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
+            var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootDirectory));
+            var rootWithSep = fullRoot + Path.DirectorySeparatorChar;
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return fullCandidate.StartsWith(rootWithSep, comparison);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public AccountInfo AddAccount(string? email = null, string? name = null)

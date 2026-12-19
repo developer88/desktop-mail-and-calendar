@@ -900,4 +900,156 @@ public class CoreTests
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subPath, throwOnMissingSubKey: false);
         }
     }
+
+    [Theory]
+    [InlineData("Join https://evil.example/?r=meet.google.com/abc-defg-hij", null)]
+    [InlineData("Join https://meet.google.com@evil.example/abc-defg-hij", null)]
+    [InlineData("Join https://evil-zoom.us/j/123456789", null)]
+    [InlineData("Join https://evil.example/teams.microsoft.com/l/meetup-join/123", null)]
+    [InlineData("Join https://evil.example/meet.jit.si/myroom", null)]
+    [InlineData("Join https://meet.google.com/", null)]
+    [InlineData("Join https://meet.google.com/abc-defg-hij", "https://meet.google.com/abc-defg-hij")]
+    [InlineData("Join https://us02web.zoom.us/j/123456789", "https://us02web.zoom.us/j/123456789")]
+    [InlineData("Join https://teams.microsoft.com/l/meetup-join/abc", "https://teams.microsoft.com/l/meetup-join/abc")]
+    [InlineData("Join https://teams.live.com/meet/938475", "https://teams.live.com/meet/938475")]
+    [InlineData("Join https://company.webex.com/meet/alice", "https://company.webex.com/meet/alice")]
+    [InlineData("Join https://meet.jit.si/TeamStandup", "https://meet.jit.si/TeamStandup")]
+    public void ToastBridge_ExtractVideoCallUrl_ValidatesHostStrictly(string input, string? expected)
+    {
+        Assert.Equal(expected, ToastBridge.ExtractVideoCallUrl(input));
+    }
+
+    [Fact]
+    public void AccountsState_GetProfileDirectory_BlocksPathTraversal()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"dga_traversal_{Guid.NewGuid():N}");
+        var prevOverride = DesktopAppConfig.DataDirectoryOverride;
+        DesktopAppConfig.DataDirectoryOverride = tempRoot;
+        try
+        {
+            var config = DesktopAppConfig.ForMail();
+            var state = new AccountsState();
+            var profilesRoot = Path.GetFullPath(Path.Combine(config.DataDirectory, "profiles"));
+
+            var valid = new AccountInfo { Id = "acc-1234", ProfileSubdir = Path.Combine("profiles", "acc-1234") };
+            Assert.Equal(Path.Combine(profilesRoot, "acc-1234"), state.GetProfileDirectory(config, valid));
+
+            var traversal = new AccountInfo { Id = "acc-evil", ProfileSubdir = @"..\..\Windows\System32" };
+            var resolved = state.GetProfileDirectory(config, traversal);
+            Assert.True(AccountsState.IsStrictlyUnderDirectory(resolved, profilesRoot));
+            Assert.DoesNotContain("System32", resolved, StringComparison.OrdinalIgnoreCase);
+
+            var escapeFromProfiles = new AccountInfo { Id = "acc-up", ProfileSubdir = @"profiles\..\EBWebView" };
+            Assert.True(AccountsState.IsStrictlyUnderDirectory(state.GetProfileDirectory(config, escapeFromProfiles), profilesRoot));
+
+            var absOutside = new AccountInfo { Id = "acc-abs", ProfileSubdir = Path.GetTempPath() };
+            Assert.True(AccountsState.IsStrictlyUnderDirectory(state.GetProfileDirectory(config, absOutside), profilesRoot));
+        }
+        finally
+        {
+            DesktopAppConfig.DataDirectoryOverride = prevOverride;
+        }
+    }
+
+    [Fact]
+    public async Task CleanupRemovedAccountFilesAsync_RefusesToDeleteOutsideProfilesRoot()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"dga_guard_{Guid.NewGuid():N}");
+        var profilesRoot = Path.Combine(tempRoot, "profiles");
+        var siblingDir = Path.Combine(tempRoot, "EBWebView");
+        Directory.CreateDirectory(profilesRoot);
+        Directory.CreateDirectory(siblingDir);
+        var sentinel = Path.Combine(siblingDir, "keep.txt");
+        await File.WriteAllTextAsync(sentinel, "do-not-delete");
+
+        try
+        {
+            await MainWindow.CleanupRemovedAccountFilesAsync(
+                avatarPath: null,
+                profileDir: siblingDir,
+                maxAttempts: 1,
+                delayMs: 10,
+                allowedProfilesRoot: profilesRoot);
+
+            Assert.True(Directory.Exists(siblingDir));
+            Assert.True(File.Exists(sentinel));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void ContentScriptLoader_IncludesTopLevelFrameGuard()
+    {
+        var script = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail);
+        Assert.Contains("if (window.top !== window.self) return;", script);
+    }
+
+    [Theory]
+    [InlineData("https://mail.google.com/mail/u/0/#inbox", AppKind.Mail, true)]
+    [InlineData("http://mail.google.com/mail/u/0/#inbox", AppKind.Mail, false)]
+    [InlineData("https://calendar.google.com/calendar/u/0/r", AppKind.Mail, false)]
+    [InlineData("https://evil.example/mail.google.com", AppKind.Mail, false)]
+    [InlineData("https://calendar.google.com/calendar/u/0/r", AppKind.Calendar, true)]
+    [InlineData("https://mail.google.com/mail/u/0/#inbox", AppKind.Calendar, false)]
+    [InlineData("https://sub.calendar.google.com/", AppKind.Calendar, false)]
+    [InlineData(null, AppKind.Mail, false)]
+    public void MainWindow_IsTrustedBridgeSource_EnforcesExactAppHostAndHttps(string? source, AppKind kind, bool expected)
+    {
+        Assert.Equal(expected, MainWindow.IsTrustedBridgeSource(source, kind));
+    }
+
+    [Fact]
+    public async Task SingleInstanceManager_ReadBoundedAsync_CapsPayloadLength()
+    {
+        using var smallReader = new StringReader("desktop-mail.exe\n--compose");
+        var ok = await SingleInstanceManager.ReadBoundedAsync(smallReader, 128, System.Threading.CancellationToken.None);
+        Assert.Equal("desktop-mail.exe\n--compose", ok);
+
+        using var bigReader = new StringReader(new string('A', 200));
+        var rejected = await SingleInstanceManager.ReadBoundedAsync(bigReader, 128, System.Threading.CancellationToken.None);
+        Assert.Null(rejected);
+    }
+
+    [Theory]
+    [InlineData("google.com", true)]
+    [InlineData("accounts.google.de", true)]
+    [InlineData("www.google.co.uk", true)]
+    [InlineData("gds.google.com", true)]
+    [InlineData("accounts.youtube.com", true)]
+    [InlineData("gstatic.com", true)]
+    [InlineData("appspot.com", false)]
+    [InlineData("google-analytics.com", false)]
+    [InlineData("googleadservices.com", false)]
+    [InlineData("googletagmanager.com", false)]
+    [InlineData("1e100.net", false)]
+    [InlineData("goo.gl", false)]
+    [InlineData("foo.google.evil", false)]
+    public void NavigationPolicy_IsGoogleHost_TightenedAllowlist(string host, bool expected)
+    {
+        Assert.Equal(expected, NavigationPolicy.IsGoogleHost(host));
+    }
+
+    [Theory]
+    [InlineData("https://lh3.googleusercontent.com/a/avatar", true)]
+    [InlineData("http://lh3.googleusercontent.com/a/avatar", false)]
+    [InlineData("file:///C:/avatar.png", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void TitleBarAccountStack_IsAllowedAvatarUrl_RequiresHttps(string? url, bool expected)
+    {
+        Assert.Equal(expected, TitleBarAccountStack.IsAllowedAvatarUrl(url, out _));
+    }
+
+    [Fact]
+    public void UpdateChecker_ParseSha256ForAsset_RejectsNonHexHashes()
+    {
+        var nonHex = new string('z', 64) + "  desktop-mail-setup.exe\n";
+        Assert.Null(UpdateChecker.ParseSha256ForAsset(nonHex, "desktop-mail-setup.exe"));
+    }
 }

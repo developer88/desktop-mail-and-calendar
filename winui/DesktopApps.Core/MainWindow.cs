@@ -837,7 +837,11 @@ public sealed class MainWindow : Window
     private void ConfigureCoreWebView(CoreWebView2 core, string accountId, bool isSubview)
     {
         core.Settings.UserAgent = _config.UserAgent;
+#if DEBUG
         core.Settings.AreDevToolsEnabled = true;
+#else
+        core.Settings.AreDevToolsEnabled = DesktopAppConfig.IsDebugPreviewMode;
+#endif
 
         core.PermissionRequested += (_, args) =>
         {
@@ -955,10 +959,24 @@ public sealed class MainWindow : Window
             }
         };
 
-        core.WebMessageReceived += (_, args) =>
+        if (!isSubview)
         {
-            HandleWebMessage(accountId, args.TryGetWebMessageAsString());
-        };
+            core.WebMessageReceived += (_, args) =>
+            {
+                if (!IsTrustedBridgeSource(args.Source, _config.Kind)) return;
+                HandleWebMessage(accountId, args.TryGetWebMessageAsString());
+            };
+        }
+    }
+
+    public static bool IsTrustedBridgeSource(string? source, AppKind kind)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return false;
+        if (!Uri.TryCreate(source, UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttps) return false;
+
+        var expectedHost = kind == AppKind.Mail ? "mail.google.com" : "calendar.google.com";
+        return string.Equals(uri.Host, expectedHost, StringComparison.OrdinalIgnoreCase);
     }
 
     private void OpenSubview(string uri)
@@ -1304,7 +1322,8 @@ public sealed class MainWindow : Window
         var profileDir = removedAccount is not null && !string.IsNullOrWhiteSpace(removedAccount.ProfileSubdir)
             ? _accountsState.GetProfileDirectory(_config, removedAccount)
             : null;
-        _ = CleanupRemovedAccountFilesAsync(avatarPath, profileDir);
+        var profilesRoot = Path.Combine(_config.DataDirectory, "profiles");
+        _ = CleanupRemovedAccountFilesAsync(avatarPath, profileDir, allowedProfilesRoot: profilesRoot);
 
         UpdateUnreadBadge();
         if (wasActive)
@@ -1322,7 +1341,12 @@ public sealed class MainWindow : Window
         }
     }
 
-    public static async Task CleanupRemovedAccountFilesAsync(string? avatarPath, string? profileDir, int maxAttempts = 6, int delayMs = 300)
+    public static async Task CleanupRemovedAccountFilesAsync(
+        string? avatarPath,
+        string? profileDir,
+        int maxAttempts = 6,
+        int delayMs = 300,
+        string? allowedProfilesRoot = null)
     {
         if (!string.IsNullOrWhiteSpace(avatarPath))
         {
@@ -1334,6 +1358,12 @@ public sealed class MainWindow : Window
         }
 
         if (string.IsNullOrWhiteSpace(profileDir) || !Directory.Exists(profileDir)) return;
+
+        if (!string.IsNullOrWhiteSpace(allowedProfilesRoot)
+            && !AccountsState.IsStrictlyUnderDirectory(profileDir, allowedProfilesRoot))
+        {
+            return;
+        }
 
         for (var attempt = 0; attempt < maxAttempts; attempt++)
         {

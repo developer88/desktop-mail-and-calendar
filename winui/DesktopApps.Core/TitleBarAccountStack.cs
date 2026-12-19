@@ -24,6 +24,7 @@ namespace DesktopApps.Core;
 /// </summary>
 public sealed class TitleBarAccountStack : Grid
 {
+    internal const long MaxAvatarBytes = 2 * 1024 * 1024;
     private static readonly HttpClient AvatarHttpClient = CreateAvatarHttpClient();
 
     private static HttpClient CreateAvatarHttpClient()
@@ -89,18 +90,50 @@ public sealed class TitleBarAccountStack : Grid
         return System.IO.Path.Combine(dir, $"{accountId}.img");
     }
 
+    public static bool IsAllowedAvatarUrl(string? url, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            && string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(parsed.Host))
+        {
+            uri = parsed;
+            return true;
+        }
+        return false;
+    }
+
     public static async Task<bool> EnsureAvatarCachedAsync(DesktopAppConfig config, AccountInfo account)
     {
-        if (string.IsNullOrWhiteSpace(account.AvatarUrl)) return false;
-        if (!Uri.TryCreate(account.AvatarUrl, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        if (!IsAllowedAvatarUrl(account.AvatarUrl, out var uri) || uri is null)
         {
             return false;
         }
 
         try
         {
-            var bytes = await AvatarHttpClient.GetByteArrayAsync(uri);
+            using var resp = await AvatarHttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+            if (!resp.IsSuccessStatusCode) return false;
+            if (resp.Content.Headers.ContentLength is long contentLength && contentLength > MaxAvatarBytes)
+            {
+                return false;
+            }
+
+            await using var netStream = await resp.Content.ReadAsStreamAsync();
+            using var ms = new MemoryStream();
+            var buffer = new byte[16384];
+            long total = 0;
+            while (true)
+            {
+                var read = await netStream.ReadAsync(buffer);
+                if (read == 0) break;
+                total += read;
+                if (total > MaxAvatarBytes) return false;
+                ms.Write(buffer, 0, read);
+            }
+
+            var bytes = ms.ToArray();
             if (bytes.Length < 64 || !IsOpaqueAvatarImage(bytes)) return false;
             var path = GetCachedAvatarPath(config, account.Id);
             await File.WriteAllBytesAsync(path, bytes);
