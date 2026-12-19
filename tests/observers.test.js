@@ -35,7 +35,7 @@ const mailScript = buildInjectedBridgeScript('mail');
 
   assert(titleMsgs.length >= 1, 'Must post title_changed on mail.google.com');
   assert.strictEqual(titleMsgs[0].payload.title, 'Inbox (12) - user@gmail.com - Gmail');
-  assert.strictEqual(readyMsgs.length, 1, 'Must post mail_ready once header is present');
+  assert.strictEqual(readyMsgs.length, 0, 'Must not post unused mail_ready event');
   assert(themeMsgs.length >= 1, 'Must post theme_changed');
   assert(accMsgs.length >= 1, 'Must post account_detected');
   assert.strictEqual(accMsgs[0].payload.email, 'user@gmail.com');

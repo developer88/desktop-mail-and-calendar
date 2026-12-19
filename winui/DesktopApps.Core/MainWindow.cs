@@ -74,10 +74,7 @@ public sealed class MainWindow : Window
     private Button? _zoomResetButton;
     private UpdateCheckResult? _activeUpdate;
     private readonly SolidColorBrush _titleBarBgBrush = new(Colors.White);
-    private readonly Grid _titleBarEffectsHost = new() { IsHitTestVisible = false };
     private readonly TitleBarEffectsController _titleBarEffects;
-    private readonly Dictionary<string, Color> _accountTitleBarColors = new();
-    private CancellationTokenSource? _mailTitleBarSampleCts;
     private Win32InteropHelper.SubclassProc? _subclassProc;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _midnightTimer;
     private int _lastCalendarDay = DateTime.Now.Day;
@@ -121,8 +118,6 @@ public sealed class MainWindow : Window
 
         _titleBarEffects = new TitleBarEffectsController(
             _config,
-            _titleBarGrid,
-            _titleBarEffectsHost,
             _titleBarBgBrush,
             UpdateTitleBarForeground);
 
@@ -164,10 +159,6 @@ public sealed class MainWindow : Window
         Closed += (_, _) =>
         {
             _midnightTimer?.Stop();
-            _mailTitleBarSampleCts?.Cancel();
-            _mailTitleBarSampleCts?.Dispose();
-            _mailTitleBarSampleCts = null;
-            _titleBarEffects.StopAll();
             UnregisterGlobalHotkeys();
             _welcomeWindow?.Close();
             _settingsWindow?.Close();
@@ -294,10 +285,6 @@ public sealed class MainWindow : Window
         _titleBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 4: Avatar stack
         _titleBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 5: Menu
         _titleBarGrid.ColumnDefinitions.Add(_captionSpacerCol); // 6: System caption buttons inset
-
-        _titleBarEffects.Configure();
-        Grid.SetColumnSpan(_titleBarEffectsHost, 7);
-        _titleBarGrid.Children.Add(_titleBarEffectsHost);
 
         _backButton.Visibility = Visibility.Collapsed;
         _backButton.Click += (_, _) => CloseSubview();
@@ -741,11 +728,6 @@ public sealed class MainWindow : Window
             return;
         }
 
-        if (_config.Kind == AppKind.Mail && accountId == _accountsState.ActiveAccountId && !_accountTitleBarColors.ContainsKey(accountId))
-        {
-            _titleBarEffects.SetLoading(true);
-        }
-
         var account = _accountsState.Accounts.Find(a => a.Id == accountId) ?? _accountsState.ActiveAccount;
         var profileDir = _accountsState.GetProfileDirectory(_config, account);
         Directory.CreateDirectory(profileDir);
@@ -942,8 +924,6 @@ public sealed class MainWindow : Window
                 _offlineOverlay.Visibility = Visibility.Visible;
                 if (_config.Kind == AppKind.Mail)
                 {
-                    _mailTitleBarSampleCts?.Cancel();
-                    _titleBarEffects.StopAll();
                     _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
                 }
             }
@@ -952,8 +932,6 @@ public sealed class MainWindow : Window
                 _offlineOverlay.Visibility = Visibility.Collapsed;
                 if (_config.Kind == AppKind.Mail && NavigationPolicy.ClassifyUrl(core.Source, _config.Kind) != UrlCategory.InApp)
                 {
-                    _mailTitleBarSampleCts?.Cancel();
-                    _titleBarEffects.StopAll();
                     _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
                 }
             }
@@ -1014,30 +992,13 @@ public sealed class MainWindow : Window
                     UpdateUnreadBadge();
                 }
             }
-            else if (type == "mail_ready" && accountId == _accountsState.ActiveAccountId)
-            {
-                if (_config.Kind == AppKind.Mail)
-                {
-                    ScheduleMailTitleBarSample(accountId);
-                }
-            }
             else if (type == "theme_changed" && accountId == _accountsState.ActiveAccountId && root.TryGetProperty("payload", out var themePayload))
             {
-                if (_config.Kind == AppKind.Mail)
+                var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
+                if (TitleBarEffectsController.TryParseCssRgb(bgStr, out var bgColor))
                 {
-                    ScheduleMailTitleBarSample(accountId);
-                }
-                else if (_config.Kind == AppKind.Calendar)
-                {
-                    var bgStr = themePayload.TryGetProperty("backgroundColor", out var b) ? b.GetString() : null;
-                    if (TitleBarEffectsController.TryParseCssRgb(bgStr, out var bgColor))
-                    {
-                        var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
-                        var fixedCalBg = lum < 0.55
-                            ? Color.FromArgb(255, 0x1F, 0x1F, 0x1F)
-                            : Color.FromArgb(255, 0xF8, 0xFA, 0xFD);
-                        _titleBarEffects.ApplyColors(fixedCalBg, animate: true);
-                    }
+                    var lum = (0.299 * bgColor.R + 0.587 * bgColor.G + 0.114 * bgColor.B) / 255.0;
+                    _titleBarEffects.ApplyColors(_titleBarEffects.GetFixedColor(isDark: lum < 0.55), animate: true);
                 }
             }
             else if (type == "account_detected" && account is not null && root.TryGetProperty("payload", out var accPayload))
@@ -1105,52 +1066,6 @@ public sealed class MainWindow : Window
                     : $"Update available (v{res.LatestVersion})");
                 _updatePill.Visibility = Visibility.Visible;
             });
-        }
-    }
-
-    private void ScheduleMailTitleBarSample(string accountId)
-    {
-        if (_config.Kind != AppKind.Mail || accountId != _accountsState.ActiveAccountId) return;
-        _mailTitleBarSampleCts?.Cancel();
-        _mailTitleBarSampleCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _mailTitleBarSampleCts = cts;
-        _ = SampleAndApplyMailTitleBarAsync(accountId, cts.Token);
-    }
-
-    private async Task SampleAndApplyMailTitleBarAsync(string accountId, CancellationToken ct)
-    {
-        try
-        {
-            await Task.Delay(450, ct);
-            if (ct.IsCancellationRequested || accountId != _accountsState.ActiveAccountId) return;
-            if (_offlineOverlay.Visibility == Visibility.Visible) return;
-            if (!_accountWebViews.TryGetValue(accountId, out var wv) || wv.CoreWebView2 is not { } core) return;
-
-            if (NavigationPolicy.ClassifyUrl(core.Source, _config.Kind) != UrlCategory.InApp) return;
-
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
-            if (ct.IsCancellationRequested || accountId != _accountsState.ActiveAccountId) return;
-
-            using var netStream = stream.AsStreamForRead();
-            var sampled = ThemeAndBadgeHelper.SampleTopLineAverageColor(netStream);
-            if (sampled is { } color)
-            {
-                _accountTitleBarColors[accountId] = color;
-                _titleBarEffects.PlaySplashWave(color);
-            }
-            else
-            {
-                _titleBarEffects.SetLoading(false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch
-        {
-            // Ignore transient capture errors
         }
     }
 
@@ -1303,7 +1218,6 @@ public sealed class MainWindow : Window
         if (!_accountsState.RemoveAccount(accountId, out var wasActive)) return;
         AccountsStore.Save(_config, _accountsState);
 
-        _accountTitleBarColors.Remove(accountId);
         _avatarStack.InvalidateAvatarCache(_config, accountId);
         if (_accountWebViews.Remove(accountId, out var removedWv))
         {
@@ -1386,23 +1300,6 @@ public sealed class MainWindow : Window
     private void ApplyActiveAccountVisuals(string accountId)
     {
         RefreshAccountSwitcher();
-        if (_config.Kind != AppKind.Mail) return;
-
-        _mailTitleBarSampleCts?.Cancel();
-        _titleBarEffects.StopSplashWave();
-        var isAuth = _accountWebViews.TryGetValue(accountId, out var targetWv)
-            && targetWv.CoreWebView2 is { } targetCore
-            && NavigationPolicy.ClassifyUrl(targetCore.Source, _config.Kind) == UrlCategory.Auth;
-        if (!isAuth && _accountTitleBarColors.TryGetValue(accountId, out var cachedColor))
-        {
-            _titleBarEffects.SetLoading(false);
-            _titleBarEffects.ApplyColors(cachedColor, animate: false);
-        }
-        else
-        {
-            _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
-            _titleBarEffects.SetLoading(!isAuth && !_accountWebViews.ContainsKey(accountId));
-        }
     }
 
     private void AddNewAccount()
@@ -1412,8 +1309,6 @@ public sealed class MainWindow : Window
         RefreshAccountSwitcher();
         if (_config.Kind == AppKind.Mail)
         {
-            _mailTitleBarSampleCts?.Cancel();
-            _titleBarEffects.StopAll();
             _titleBarEffects.ApplyColors(_titleBarEffects.GetDefaultColor(), animate: false);
         }
         _ = ActivateAccountWebViewAsync(_accountsState.ActiveAccountId);

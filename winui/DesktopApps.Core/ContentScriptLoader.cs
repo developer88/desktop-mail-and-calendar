@@ -68,18 +68,11 @@ public static class ContentScriptLoader
                 }
             }
 
-            // Read-only Gmail/Calendar header theme sampling for adaptive titlebar
-            let headerReadySent = false;
+            // Read-only light/dark header theme detection (runs once on load and on color-scheme change, no polling)
             let lastBg = '';
-            let lastBgImage = '';
             function reportTheme() {
                 try {
                     const header = document.querySelector('header[role="banner"]') || document.querySelector('header');
-                    if (!header) return;
-                    if (!headerReadySent) {
-                        headerReadySent = true;
-                        postToHost('mail_ready', { url: location.href });
-                    }
                     let el = header;
                     let bg = '';
                     while (el && el !== document.documentElement) {
@@ -90,14 +83,12 @@ public static class ContentScriptLoader
                         }
                         el = el.parentElement;
                     }
-                    if (!bg) {
+                    if (!bg && document.body) {
                         bg = getComputedStyle(document.body).backgroundColor || '';
                     }
-                    const bodyBgImg = (document.body && getComputedStyle(document.body).backgroundImage) || '';
-                    if ((bg && bg !== lastBg) || (bodyBgImg && bodyBgImg !== 'none' && bodyBgImg !== lastBgImage)) {
-                        if (bg) lastBg = bg;
-                        lastBgImage = bodyBgImg;
-                        postToHost('theme_changed', { backgroundColor: bg || lastBg || 'transparent' });
+                    if (bg && bg !== lastBg) {
+                        lastBg = bg;
+                        postToHost('theme_changed', { backgroundColor: bg });
                     }
                 } catch (_) {}
             }
@@ -108,6 +99,15 @@ public static class ContentScriptLoader
                 reportTitle();
                 reportTheme();
                 reportAccount();
+            }
+
+            if (window.matchMedia) {
+                try {
+                    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+                    if (mq.addEventListener) {
+                        mq.addEventListener('change', () => { lastBg = ''; reportTheme(); });
+                    }
+                } catch (_) {}
             }
 
             let lastAccount = '';
@@ -139,7 +139,7 @@ public static class ContentScriptLoader
             if (titleEl) {
                 new MutationObserver(reportTitle).observe(titleEl, { childList: true, characterData: true, subtree: true });
             }
-            setInterval(() => { reportTitle(); reportTheme(); reportAccount(); }, 2000);
+            setInterval(() => { reportTitle(); reportAccount(); }, 2000);
 
             // Bridge Web Notifications to native Windows 11 Toast notifications
             const NativeNotification = window.Notification;
