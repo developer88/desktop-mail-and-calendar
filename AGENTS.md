@@ -9,7 +9,7 @@ This document specifies mandatory rules, design constraints, and operational gui
 * **Release Titles Strictly Version-Only:** GitHub release names and titles must be solely the version string (e.g. `0.3.1`, `0.3.2`), **NOT** prefixed with application names or 'v' (never `Desktop Mail & Desktop Calendar v0.3.1`).
 * **Never Touch Past Releases:** Once a GitHub release is published, **do not** delete, re-upload, retag, or overwrite it unless the user explicitly and unambiguously requests a new release publish. Do not touch or rename past releases; this requirement applies to all subsequent releases.
 * **Push to Main:** All subsequent bug fixes, UI improvements, installer updates, and test expansions must be committed to the repository and pushed directly to `origin/main` without altering existing release assets.
-* **Always Compile WinUI 3 Apps & Setup Installers:** Local builds (`npm run dist:winui`) must compile and stage both WinUI 3 applications (`dist/desktop-mail/`, `dist/desktop-calendar/`) and setup installers (`dist/desktop-mail-setup.exe`, `dist/desktop-calendar-setup.exe`) alongside `SHA256SUMS.txt` and `release-manifest.json`. For visual/debug verification, `npm run dist:winui:debug` builds `dist-debug/` with `--debug-preview` baked in (always-on Update pill and Debug Preview links in Settings -> About). During the build/staging process, automatically close any running `desktop-mail.exe` / `desktop-calendar.exe` instances so `dist/` binaries are never locked.
+* **Always Compile WinUI 3 Apps & Setup Installers:** Local builds (`npm run dist:winui`) must compile and stage both WinUI 3 applications (`dist/desktop-mail/`, `dist/desktop-calendar/`) and setup installers (`dist/desktop-mail-setup.exe`, `dist/desktop-calendar-setup.exe`) alongside `SHA256SUMS.txt` and `release-manifest.json`. For visual/debug verification, `npm run dist:winui:debug` builds `dist-debug/` with `--debug-preview` baked in (always-on Update pill and Debug Preview links in Settings -> About). During the build/staging process, automatically close **only** `desktop-mail.exe` / `desktop-calendar.exe` instances running from `dist\` or `dist-debug\` (matched by full executable path), never installed user copies, so staged binaries are never locked.
 * **Zero Modification Inside Google Web Pages:** Never inject CSS, modify DOM elements, or auto-dismiss Google alerts/toasts inside `mail.google.com` or `calendar.google.com` (including `new event` / `eventedit` pages). Keep the WinUI 3 shell (`winui/DesktopApps.Core/`), popup menu, and dialogs strictly isolated from the untouched Google WebView2 content.
 * **Exclude Standalone Executables from Releases:** For all future GitHub releases (when explicitly instructed by the user), **DO NOT add standalone/portable `.exe` zips or binaries to releases**. Release assets must strictly include only the setup installers (`desktop-mail-setup.exe`, `desktop-calendar-setup.exe`), `SHA256SUMS.txt`, and `release-manifest.json`.
 
@@ -43,7 +43,7 @@ This document specifies mandatory rules, design constraints, and operational gui
   * **Never** assign to `.innerHTML` or `.outerHTML`.
   * **Never** call `insertAdjacentHTML`.
   * Any assignment to `.innerHTML` will throw a fatal `TypeError`.
-* **Pure DOM APIs:** Always construct elements in injected browser scripts (`winui/DesktopApps.Core/BrowserScripts.cs`) using `document.createElement(...)` and `document.createElementNS('http://www.w3.org/2000/svg', ...)`.
+* **Pure DOM APIs:** Always construct elements in injected browser scripts (`winui/DesktopApps.Core/ContentScriptLoader.cs` and its JS content scripts) using `document.createElement(...)` and `document.createElementNS('http://www.w3.org/2000/svg', ...)`.
 
 ---
 
@@ -74,14 +74,14 @@ This document specifies mandatory rules, design constraints, and operational gui
 
 * **Run CI Before Reporting Completion:** Always run `npm run ci` (native Windows `scripts/ci.ps1`) and verify 100% passing checks across:
   1. `npm audit`
-  2. `npm run dist:winui` & `npm run build`
+  2. `npm run dist:winui` & `npm run dist:winui:debug`
   3. `npm run test:dotnet` (`dotnet test`, including `VisualBaselineTests` & `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in `DesktopApps.Core.csproj`)
   4. `npm run test:ui` (legal guardrails, CI config, icon assets, installer scripts)
   5. `npm run test:e2e` (compiled binaries, PE metadata, NSIS installers)
 * **Debug Build Verification:** Run `npm run dist:winui:debug` when verifying `--debug-preview` builds (`dist-debug/`).
 * **Never Report Completion Without Verification:** Always verify changes with command execution and test output.
 * **Mandatory Test Coverage for Every Single Change:** No change—whether a new feature, bug fix, UI adjustment, refactor, or installer/packaging update—may be shipped without corresponding automated test coverage:
-  * **Unit, Integration & Visual Baseline Tests:** Every code change must add or update unit/integration tests (`winui/DesktopApps.Tests/` and/or `tests/`) and `VisualBaselineTests` for any UI/layout/visual change.
+  * **Unit, Integration & Visual Baseline Tests:** Every code change must add or update unit/integration tests (`winui/DesktopApps.Core.Tests/` and/or `tests/`) and `VisualBaselineTests` for any UI/layout/visual change.
   * **No Untested Changes:** A task is incomplete if the modified or added behavior is not exercised by passing automated tests.
 * **CI & Test Performance Guardrails:**
   * **Unified Runner (`tests/run-suite.js`):** Register every new `tests/*.test.js` in `test:ui` or `test:e2e` in `package.json` (enforced by `tests/ci-config.test.js`).
@@ -112,8 +112,8 @@ All UI work must follow pure Windows 11 Fluent Design best practices and respect
 * **Shared Components First (Never Hardcode Duplicate UI):** Reuse `TitleBarAccountStack`, `FluentStyles.CreateIconTextButton` (optical vertical alignment), `CreateStandardButton`, `CreateDangerOutlineButton`, and `CreateAccentButton` across Desktop Mail and Desktop Calendar. Never hardcode inline icon+text stacks or per-app account switchers.
 * **Titlebar Account Stack & Avatars:**
   * **True Jira-Style Overlap:** Render avatars in reverse order inside a `Grid` with `ZIndex = 20 - i` so each subsequent circle tucks cleanly beneath the previous one.
-  * **Unclipped Active Ring & Hover:** Use an unclipped `26x26` `Button` (`CornerRadius(0)`) with the `24x24` active ring fully inside so circles are never clipped and hover animations never look jagged.
-  * **Real Avatar Images:** Render cached `avatars/` images via `Border` (`CornerRadius(9)`) + `Image` (`Stretch.UniformToFill`) + `DefaultEdgeUserAgent` (never `ImageBrush` on `Ellipse`).
+  * **Unclipped Active Ring & Hover:** Use an unclipped `30x30` `Button` (`CornerRadius(0)`) with the `27x27` active ring (`24x24` separator) fully inside so circles are never clipped and hover animations never look jagged.
+  * **Real Avatar Images:** Render cached `avatars/` images inside a `21x21` `Border` (`CornerRadius(10.5)`) + `Image` (`Stretch.UniformToFill`) + `DefaultEdgeUserAgent` (never `ImageBrush` on `Ellipse`).
   * **Zero Blink on State Updates:** Update active ring and unread dot **in-place** (`_itemRefs`) without clearing/rebuilding `_avatarStack` on unrelated settings changes or account switches.
   * **No Stale Unread Dots:** Clear stale `UnreadCount` on startup and on `UrlCategory.Auth`; logged-out accounts must never display a red unread dot.
 * **Titlebar Colors & Animation:** Both Desktop Mail and Desktop Calendar use 2 fixed titlebar colors — `#FFFFFF` light / `#1F1F1F` dark for Mail, and `#F8FAFD` light / `#1F1F1F` dark for Calendar — transitioning with 260ms `FluentStyles.AnimateBrushColor`. Do not scrape/sample screenshots via `CapturePreviewAsync`, poll header styles every 2 seconds, or run shimmer/splash-wave animations.
