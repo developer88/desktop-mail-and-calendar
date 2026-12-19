@@ -34,9 +34,18 @@ function getMakensisCommand() {
   return null;
 }
 
-function closeRunningApps() {
+function closeRunningApps(targetDir) {
+  if (!targetDir) return;
+  const normalizedDir = path.resolve(targetDir).replace(/\\+$/, '') + '\\';
+  const escapedDir = normalizedDir.replace(/'/g, "''");
+  const psCommand = [
+    `$target = '${escapedDir}'`,
+    `Get-Process -Name 'desktop-mail','desktop-calendar' -ErrorAction SilentlyContinue |`,
+    `Where-Object { $_.Path -and $_.Path.StartsWith($target, [System.StringComparison]::OrdinalIgnoreCase) } |`,
+    `ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }`
+  ].join(' ');
   try {
-    execFileSync('taskkill.exe', ['/F', '/IM', 'desktop-mail.exe', '/IM', 'desktop-calendar.exe', '/T'], { stdio: 'ignore' });
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCommand], { stdio: 'ignore' });
   } catch (_) {}
 }
 
@@ -244,6 +253,16 @@ async function buildInstaller(config, publishDir, outDir) {
   const disclaimerPath = path.join(rootDir, 'shared', 'installer', 'disclaimer.txt');
   const { protocolRegistration, protocolUnregistration } = getProtocolSnippets(config);
 
+  const procBaseName = path.basename(config.binaryName, '.exe');
+  const closeScopedInstancesNsis =
+    'nsExec::Exec `"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command ' +
+    '"$$dir = \'$INSTDIR\'.TrimEnd([char]92) + [char]92; ' +
+    '$$procs = @(Get-Process -Name \'' + procBaseName + '\' -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $$_.Path -and $$_.Path.StartsWith($$dir, [System.StringComparison]::OrdinalIgnoreCase) }); ' +
+    'foreach ($$p in $$procs) { [void]$$p.CloseMainWindow() }; ' +
+    'if ($$procs.Count -gt 0) { Start-Sleep -Milliseconds 500 }; ' +
+    'foreach ($$p in $$procs) { if (-not $$p.HasExited) { Stop-Process -Id $$p.Id -Force -ErrorAction SilentlyContinue } }"`';
+
   const nsiContent = `
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -301,9 +320,7 @@ FunctionEnd
 
 Section "Install"
   DetailPrint "Closing running instances of ${config.appName}..."
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM "${config.binaryName}"'
-  Sleep 500
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+  ${closeScopedInstancesNsis}
   Sleep 500
 
   SetOverwrite on
@@ -342,9 +359,7 @@ SectionEnd
 
 Section "Uninstall"
   DetailPrint "Closing running instances of ${config.appName}..."
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /IM "${config.binaryName}"'
-  Sleep 500
-  nsExec::Exec '"$SYSDIR\\taskkill.exe" /F /IM "${config.binaryName}" /T'
+  ${closeScopedInstancesNsis}
   Sleep 500
 
   Delete "$DESKTOP\\${config.appName}.lnk"
@@ -380,7 +395,7 @@ async function main() {
   const outDir = path.join(rootDir, isDebug ? 'dist-debug' : 'dist');
   fs.mkdirSync(outDir, { recursive: true });
 
-  closeRunningApps();
+  closeRunningApps(outDir);
 
   const apps = [
     {

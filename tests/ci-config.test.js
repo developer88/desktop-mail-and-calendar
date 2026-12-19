@@ -29,15 +29,21 @@ const buildDist = fs.readFileSync(path.join(ROOT, 'scripts', 'build-winui-dist.j
 assert.ok(!buildDist.includes('wslpath'), 'scripts/build-winui-dist.js must not use wslpath');
 assert.ok(!buildDist.includes('/mnt/c/'), 'scripts/build-winui-dist.js must not hardcode WSL /mnt/c/ paths');
 
-// 2. Verify CI scripts have zero Rust/Cargo/Tauri steps and include WinUI 3 + Node checks
+assert.ok(!buildDist.includes('taskkill.exe'), 'scripts/build-winui-dist.js must not use indiscriminate taskkill.exe /IM');
+assert.ok(buildDist.includes('StartsWith($target'), 'scripts/build-winui-dist.js must scope closeRunningApps to targetDir');
+assert.ok(buildDist.includes('StartsWith($$dir'), 'NSIS installer must scope process shutdown to $INSTDIR');
+
+// 2. Verify CI scripts have zero Rust/Cargo/Tauri steps, include WinUI 3 + Node checks, and avoid duplicate Release builds
 for (const forbidden of ['cargo ', 'tauri', 'Cargo.toml']) {
   assert.ok(!ciSh.includes(forbidden), `scripts/ci.sh must not reference legacy "${forbidden}"`);
   assert.ok(!ciPs1.includes(forbidden), `scripts/ci.ps1 must not reference legacy "${forbidden}"`);
 }
-for (const check of ['npm audit', 'npm run dist:winui', 'npm run dist:winui:debug', 'npm run build', 'npm run test:dotnet', 'npm run test:ui', 'npm run test:e2e']) {
+for (const check of ['npm audit', 'npm run dist:winui', 'npm run dist:winui:debug', 'npm run test:dotnet', 'npm run test:ui', 'npm run test:e2e']) {
   assert.ok(ciSh.includes(check), `scripts/ci.sh must include "${check}"`);
   assert.ok(ciPs1.includes(check), `scripts/ci.ps1 must include "${check}"`);
 }
+assert.ok(!ciSh.includes('npm run build'), 'scripts/ci.sh must not run redundant npm run build after dist:winui');
+assert.ok(!ciPs1.includes('npm run build'), 'scripts/ci.ps1 must not run redundant npm run build after dist:winui');
 console.log('PASS: scripts/ci.ps1 runs native Windows CI, scripts/ci.sh uses LF, and neither depends on Rust or WSL.');
 
 // 3. Verify package.json scripts exist and cover all tests/*.test.js files

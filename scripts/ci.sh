@@ -22,7 +22,6 @@ npm run dist:winui:debug
 # Step 3: Run WinUI 3 Unit & Visual Baseline Tests
 echo ""
 echo "-> [3/4] Running WinUI 3 .NET unit and visual baseline tests..."
-npm run build
 npm run test:dotnet
 
 # Step 4: Run UI & E2E Node Verification Suites

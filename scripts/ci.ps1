@@ -45,8 +45,6 @@ Invoke-Step "-> [2/4] Building WinUI 3 Release & Debug Preview apps and High-DPI
 
 # Step 3: Run WinUI 3 Unit & Visual Baseline Tests
 Invoke-Step "-> [3/4] Running WinUI 3 .NET unit and visual baseline tests..." {
-    npm run build
-    if ($LASTEXITCODE -ne 0) { return }
     npm run test:dotnet
 }
 

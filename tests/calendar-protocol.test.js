@@ -33,10 +33,12 @@ assert(registrar.includes('"DesktopMail"') && registrar.includes('"DesktopCalend
 assert(installerScript.includes('DeleteRegValue HKCU "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run" "${config.appId}"'),
   'NSIS Uninstall section must delete Run autostart registry value');
 const onInitMatch = installerScript.match(/Function \.onInit[\s\S]*?FunctionEnd/);
-assert(onInitMatch && !onInitMatch[0].includes('taskkill.exe'),
-  'NSIS .onInit must not abruptly taskkill running apps before user confirms install');
-assert(installerScript.includes('taskkill.exe" /IM "${config.binaryName}"'),
-  'NSIS Install/Uninstall must attempt graceful close before taskkill /F');
+assert(onInitMatch && !onInitMatch[0].includes('taskkill.exe') && !onInitMatch[0].includes('Stop-Process'),
+  'NSIS .onInit must not abruptly kill running apps before user confirms install');
+assert(!installerScript.includes('taskkill.exe'),
+  'build-winui-dist.js must not use indiscriminate taskkill.exe /IM');
+assert(installerScript.includes('CloseMainWindow()') && installerScript.includes('Stop-Process') && installerScript.includes('$INSTDIR'),
+  'NSIS Install/Uninstall must scope shutdown to $INSTDIR and attempt graceful close before force-kill');
 
 // 6. Zoom persistence across account WebViews and subview
 const mainWindow = readWinuiCore('MainWindow.cs');
