@@ -131,19 +131,28 @@ public static partial class Win32InteropHelper
     [ClassInterface(ClassInterfaceType.None)]
     private class TaskbarList { }
 
+    [ThreadStatic]
     private static ITaskbarList3? _taskbarList;
+
+    [ThreadStatic]
+    private static int _taskbarListThreadId;
+
+    internal static bool IsTaskbarListOwnedByCurrentThread() =>
+        _taskbarList is null || _taskbarListThreadId == Environment.CurrentManagedThreadId;
 
     public static void SetTaskbarOverlayIcon(IntPtr hwnd, IntPtr hIcon, string? description)
     {
         if (hwnd == IntPtr.Zero) return;
         try
         {
+            var currentThreadId = Environment.CurrentManagedThreadId;
             var taskbar = _taskbarList;
-            if (taskbar is null)
+            if (taskbar is null || _taskbarListThreadId != currentThreadId)
             {
                 taskbar = (ITaskbarList3)new TaskbarList();
                 taskbar.HrInit();
                 _taskbarList = taskbar;
+                _taskbarListThreadId = currentThreadId;
             }
             taskbar.SetOverlayIcon(hwnd, hIcon, description);
         }
@@ -158,6 +167,7 @@ public static partial class Win32InteropHelper
     {
         var taskbar = _taskbarList;
         _taskbarList = null;
+        _taskbarListThreadId = 0;
         if (taskbar is not null)
         {
             try { Marshal.ReleaseComObject(taskbar); } catch { }

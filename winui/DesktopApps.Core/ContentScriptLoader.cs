@@ -1,9 +1,13 @@
+using System.Linq;
 using System.Text;
 
 namespace DesktopApps.Core;
 
 public static class ContentScriptLoader
 {
+    private static string ToJsStringArray(string[] items) =>
+        "[" + string.Join(", ", items.Select(s => $"'{s}'")) + "]";
+
     /// <summary>
     /// Builds a read-only WebView2 initialization script that respects isAuthFlow()
     /// (keeping accounts.google.com / myaccount.google.com 100% untouched) and
@@ -11,42 +15,49 @@ public static class ContentScriptLoader
     /// </summary>
     public static string BuildWebViewBridgeScript(AppKind kind, bool notificationsEnabled = true)
     {
+        var baseDomainsJs = ToJsStringArray(NavigationPolicy.GoogleBaseDomains);
+        var sldsJs = ToJsStringArray(NavigationPolicy.GoogleSecondLevelLabelList);
+        var authPrefixesJs = ToJsStringArray(NavigationPolicy.AuthHostPrefixes);
+        var authExactHostsJs = ToJsStringArray(NavigationPolicy.AuthExactHosts);
+        var authHostSuffixJs = $"'{NavigationPolicy.AuthHostSuffix}'";
+        var authPathPrefixJs = $"'{NavigationPolicy.AuthPathPrefix}'";
+
         var sb = new StringBuilder();
         sb.AppendLine($"window.__desktopNotificationsEnabled = {(notificationsEnabled ? "true" : "false")};");
-        sb.AppendLine("""
+        sb.AppendLine($$"""
         (function() {
             if (window.top !== window.self) return;
             if (window.__desktopWinUIBridgeInstalled) return;
             window.__desktopWinUIBridgeInstalled = true;
 
+            const GOOGLE_BASE_DOMAINS = {{baseDomainsJs}};
+            const GOOGLE_SLDS = new Set({{sldsJs}});
+            const AUTH_HOST_PREFIXES = {{authPrefixesJs}};
+            const AUTH_EXACT_HOSTS = new Set({{authExactHostsJs}});
+            const AUTH_HOST_SUFFIX = {{authHostSuffixJs}};
+            const AUTH_PATH_PREFIX = {{authPathPrefixJs}};
+
             function isGoogleHost(h) {
                 if (!h) return false;
-                const baseDomains = [
-                    'google.com', 'googleapis.com', 'gstatic.com', 'googleusercontent.com',
-                    'googlevideo.com', 'googlecode.com', 'googleblog.com',
-                    'ggpht.com', 'gvt1.com', 'gvt2.com',
-                    'youtube.com', 'youtu.be', 'ytimg.com', 'g.co'
-                ];
-                for (const d of baseDomains) {
+                for (const d of GOOGLE_BASE_DOMAINS) {
                     if (h === d || h.endsWith('.' + d)) return true;
                 }
                 const parts = h.split('.');
                 if (parts.length >= 2 && parts[parts.length - 2] === 'google' && parts[parts.length - 1].length === 2) return true;
-                const slds = new Set(['co', 'com', 'net', 'org', 'edu', 'ac']);
-                if (parts.length >= 3 && parts[parts.length - 3] === 'google' && slds.has(parts[parts.length - 2]) && parts[parts.length - 1].length === 2) return true;
+                if (parts.length >= 3 && parts[parts.length - 3] === 'google' && GOOGLE_SLDS.has(parts[parts.length - 2]) && parts[parts.length - 1].length === 2) return true;
                 return false;
             }
 
             function isAuthFlow() {
                 const h = (location.hostname || '').toLowerCase();
                 const p = (location.pathname || '').toLowerCase();
-                if ((isGoogleHost(h) && (h.startsWith('accounts.google.') || h.startsWith('myaccount.google.') || h.startsWith('consent.google.')))
-                    || h.endsWith('.accounts.google.com')
-                    || h === 'accounts.youtube.com'
-                    || h === 'gds.google.com') {
+                if (isGoogleHost(h) && AUTH_HOST_PREFIXES.some((prefix) => h.startsWith(prefix))) {
                     return true;
                 }
-                return isGoogleHost(h) && p.startsWith('/accounts');
+                if (h.endsWith(AUTH_HOST_SUFFIX) || AUTH_EXACT_HOSTS.has(h)) {
+                    return true;
+                }
+                return isGoogleHost(h) && p.startsWith(AUTH_PATH_PREFIX);
             }
 
             if (isAuthFlow()) {

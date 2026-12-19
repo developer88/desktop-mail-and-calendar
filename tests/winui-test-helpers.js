@@ -7,6 +7,14 @@ const ROOT = path.resolve(__dirname, '..');
 const WINUI_CORE = path.join(ROOT, 'winui', 'DesktopApps.Core');
 
 function readWinuiCore(relPath) {
+  if (relPath === 'MainWindow.cs') {
+    return fs
+      .readdirSync(WINUI_CORE)
+      .filter((name) => name === 'MainWindow.cs' || (name.startsWith('MainWindow.') && name.endsWith('.cs')))
+      .sort()
+      .map((name) => fs.readFileSync(path.join(WINUI_CORE, name), 'utf8'))
+      .join('\n');
+  }
   return fs.readFileSync(path.join(WINUI_CORE, relPath), 'utf8');
 }
 
@@ -28,17 +36,52 @@ function listWinuiCsFiles() {
   return files;
 }
 
+function parseCsStringArray(src, name) {
+  const match = src.match(new RegExp(`\\b${name}\\s*=\\s*\\[([\\s\\S]*?)\\];`));
+  if (!match) {
+    throw new Error(`Could not locate string array ${name} in NavigationPolicy.cs`);
+  }
+  return Array.from(match[1].matchAll(/"([^"]+)"/g), (m) => m[1]);
+}
+
+function parseCsStringConst(src, name) {
+  const match = src.match(new RegExp(`\\bconst\\s+string\\s+${name}\\s*=\\s*"([^"]+)";`));
+  if (!match) {
+    throw new Error(`Could not locate string const ${name} in NavigationPolicy.cs`);
+  }
+  return match[1];
+}
+
+function toJsArray(items) {
+  return '[' + items.map((s) => `'${s}'`).join(', ') + ']';
+}
+
 /**
  * Extracts the exact JavaScript injected by ContentScriptLoader.BuildWebViewBridgeScript
  * for execution in JSDOM tests.
  */
 function buildInjectedBridgeScript(appKind = 'mail') {
   const src = readWinuiCore('ContentScriptLoader.cs');
-  const match = src.match(/sb\.AppendLine\("""\s*\n([\s\S]*?)\n\s*"""\);/);
+  const navSrc = readWinuiCore('NavigationPolicy.cs');
+  const match = src.match(/sb\.AppendLine\((\$\$)?"""\s*\n([\s\S]*?)\n\s*"""\);/);
   if (!match) {
     throw new Error('Could not locate JS bridge template in ContentScriptLoader.cs');
   }
-  return `window.__DESKTOP_KIND__ = ${JSON.stringify(appKind)};\n` + match[1];
+  let script = match[2];
+  if (match[1] === '$$') {
+    const replacements = {
+      baseDomainsJs: toJsArray(parseCsStringArray(navSrc, 'GoogleBaseDomains')),
+      sldsJs: toJsArray(parseCsStringArray(navSrc, 'GoogleSecondLevelLabelList')),
+      authPrefixesJs: toJsArray(parseCsStringArray(navSrc, 'AuthHostPrefixes')),
+      authExactHostsJs: toJsArray(parseCsStringArray(navSrc, 'AuthExactHosts')),
+      authHostSuffixJs: `'${parseCsStringConst(navSrc, 'AuthHostSuffix')}'`,
+      authPathPrefixJs: `'${parseCsStringConst(navSrc, 'AuthPathPrefix')}'`,
+    };
+    for (const [key, value] of Object.entries(replacements)) {
+      script = script.replace(`{{${key}}}`, value);
+    }
+  }
+  return `window.__DESKTOP_KIND__ = ${JSON.stringify(appKind)};\n` + script;
 }
 
 module.exports = {

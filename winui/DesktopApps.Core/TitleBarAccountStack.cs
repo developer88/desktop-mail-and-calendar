@@ -42,6 +42,19 @@ public sealed class TitleBarAccountStack : Grid
         Color.FromArgb(255, 0x7C, 0x3A, 0xED),
     ];
 
+    private const string CleanButtonTemplateXaml =
+        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
+        "<ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
+        "</ControlTemplate>";
+
+    [ThreadStatic]
+    private static ControlTemplate? _cachedCleanButtonTemplate;
+
+    private static ControlTemplate GetCleanButtonTemplate()
+    {
+        return _cachedCleanButtonTemplate ??= (ControlTemplate)XamlReader.Load(CleanButtonTemplateXaml);
+    }
+
     private readonly Dictionary<string, (Ellipse AccentRing, Ellipse UnreadDot, Button Btn)> _itemRefs = new();
     private readonly Dictionary<string, (DateTime LastWriteUtc, BitmapImage Image)> _avatarBitmapCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _avatarLoadsInFlight = new(StringComparer.OrdinalIgnoreCase);
@@ -314,10 +327,7 @@ public sealed class TitleBarAccountStack : Grid
         Width = boxPx + (state.Accounts.Count - 1) * stepPx;
         Height = boxPx;
 
-        var cleanBtnTemplate = (ControlTemplate)XamlReader.Load(
-            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
-            "<ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
-            "</ControlTemplate>");
+        var cleanBtnTemplate = GetCleanButtonTemplate();
 
         for (var i = state.Accounts.Count - 1; i >= 0; i--)
         {

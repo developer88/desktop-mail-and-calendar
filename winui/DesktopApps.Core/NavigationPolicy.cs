@@ -15,7 +15,7 @@ public enum UrlCategory
 
 public static class NavigationPolicy
 {
-    private static readonly string[] GoogleBaseDomains =
+    internal static readonly string[] GoogleBaseDomains =
     [
         "google.com",
         "googleapis.com",
@@ -33,10 +33,25 @@ public static class NavigationPolicy
         "g.co",
     ];
 
-    private static readonly HashSet<string> GoogleSecondLevelLabels = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "co", "com", "net", "org", "edu", "ac"
-    };
+    internal static readonly string[] GoogleSecondLevelLabelList = ["co", "com", "net", "org", "edu", "ac"];
+
+    private static readonly HashSet<string> GoogleSecondLevelLabels = new(GoogleSecondLevelLabelList, StringComparer.OrdinalIgnoreCase);
+
+    internal static readonly string[] AuthHostPrefixes =
+    [
+        "accounts.google.",
+        "myaccount.google.",
+        "consent.google.",
+    ];
+
+    internal static readonly string[] AuthExactHosts =
+    [
+        "accounts.youtube.com",
+        "gds.google.com",
+    ];
+
+    internal const string AuthHostSuffix = ".accounts.google.com";
+    internal const string AuthPathPrefix = "/accounts";
 
     public static bool IsGoogleHost(string? host)
     {
@@ -76,19 +91,33 @@ public static class NavigationPolicy
         }
 
         var host = uri.Host.ToLowerInvariant();
-        if ((IsGoogleHost(host) && (host.StartsWith("accounts.google.", StringComparison.Ordinal)
-                || host.StartsWith("myaccount.google.", StringComparison.Ordinal)
-                || host.StartsWith("consent.google.", StringComparison.Ordinal)))
-            || host.EndsWith(".accounts.google.com", StringComparison.Ordinal)
-            || host == "accounts.youtube.com"
-            || host == "gds.google.com")
+        if (IsGoogleHost(host))
+        {
+            foreach (var prefix in AuthHostPrefixes)
+            {
+                if (host.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+        }
+
+        if (host.EndsWith(AuthHostSuffix, StringComparison.Ordinal))
         {
             return true;
         }
 
+        foreach (var exactHost in AuthExactHosts)
+        {
+            if (host == exactHost)
+            {
+                return true;
+            }
+        }
+
         // Sign-in & cookie-sync redirects (e.g. www.google.de/accounts/SetSID)
         return IsGoogleHost(host)
-            && uri.AbsolutePath.StartsWith("/accounts", StringComparison.OrdinalIgnoreCase);
+            && uri.AbsolutePath.StartsWith(AuthPathPrefix, StringComparison.OrdinalIgnoreCase);
     }
 
     public static string? ExtractRedirectTarget(Uri uri)

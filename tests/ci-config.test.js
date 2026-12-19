@@ -92,6 +92,29 @@ for (const relCsproj of [
     expectedVersion,
     `${relCsproj} version (${match[1]}) must match root package.json (${expectedVersion}). Run "npm run version:sync".`
   );
+  assert.ok(!raw.includes('<TreatWarningsAsErrors>'), `${relCsproj} must inherit TreatWarningsAsErrors from winui/Directory.Build.props`);
+  assert.ok(!raw.includes('<Company>'), `${relCsproj} must inherit Company from winui/Directory.Build.props`);
+  assert.ok(!raw.includes('<Copyright>'), `${relCsproj} must inherit Copyright from winui/Directory.Build.props`);
 }
+
+// 5. Enforce shared winui/Directory.Build.props settings and metadata
+const buildPropsPath = path.join(ROOT, 'winui', 'Directory.Build.props');
+assert.ok(fs.existsSync(buildPropsPath), 'winui/Directory.Build.props must exist');
+const buildProps = fs.readFileSync(buildPropsPath, 'utf8');
+assert.ok(buildProps.includes('<TreatWarningsAsErrors>true</TreatWarningsAsErrors>'), 'Directory.Build.props must enable TreatWarningsAsErrors');
+assert.ok(/<Company>[^<]+<\/Company>/.test(buildProps), 'Directory.Build.props must define <Company>');
+assert.ok(/<Copyright>[^<]+<\/Copyright>/.test(buildProps), 'Directory.Build.props must define <Copyright>');
+
+const buildWinuiScript = fs.readFileSync(path.join(ROOT, 'scripts', 'build-winui-dist.js'), 'utf8');
+assert.ok(buildWinuiScript.includes('readSharedBuildMetadata()'), 'scripts/build-winui-dist.js must read shared metadata from Directory.Build.props');
+assert.ok(!buildWinuiScript.includes('"Andrey Eremin"'), 'scripts/build-winui-dist.js must not hardcode author/company metadata');
+
+// 6. Guard against CreateMenuPreviewElement mutating live _menuFlyout.Content
+const mainWindowCs = fs.readFileSync(path.join(ROOT, 'winui', 'DesktopApps.Core', 'MainWindow.cs'), 'utf8');
+assert.ok(!mainWindowCs.includes('_menuFlyout.Content = null'), 'CreateMenuPreviewElement must not detach live _menuFlyout.Content');
+
+// 7. Guard cached ControlTemplate in TitleBarAccountStack
+const accountStackCs = fs.readFileSync(path.join(ROOT, 'winui', 'DesktopApps.Core', 'TitleBarAccountStack.cs'), 'utf8');
+assert.ok(accountStackCs.includes('_cachedCleanButtonTemplate'), 'TitleBarAccountStack must cache ControlTemplate');
 
 console.log(`PASS: All ${testFiles.length} test suites in tests/ are wired into package.json and WinUI manifests are synced to v${expectedVersion}.`);

@@ -379,7 +379,7 @@ public static partial class AumidAndProtocolRegistrar
         using (var app = root.CreateSubKey($@"{basePath}\Application", true))
         {
             app?.SetValue("ApplicationName", appName, RegistryValueKind.String);
-            app?.SetValue("ApplicationCompany", "Andrey Eremin", RegistryValueKind.String);
+            app?.SetValue("ApplicationCompany", DesktopAppConfig.CompanyName, RegistryValueKind.String);
             app?.SetValue("ApplicationIcon", iconStr, RegistryValueKind.String);
             app?.SetValue("AppUserModelId", aumid, RegistryValueKind.String);
         }

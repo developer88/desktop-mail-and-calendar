@@ -24,6 +24,11 @@ public sealed record DesktopAppConfig(
     public const string DefaultEdgeUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
 
+    public static string CompanyName =>
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyCompanyAttribute>(
+            typeof(DesktopAppConfig).Assembly)?.Company
+        ?? string.Empty;
+
     public static string? DeterministicVersionOverride { get; set; }
     public static string? DataDirectoryOverride { get; set; }
     public static bool? DebugPreviewOverride { get; set; }

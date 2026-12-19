@@ -18,8 +18,6 @@
     <Version>1.0.0-rc6</Version>
     <Product>Desktop Mail</Product>
     <FileDescription>Desktop Mail - Windows 11 Desktop Client</FileDescription>
-    <Company>Andrey Eremin</Company>
-    <Copyright>Copyright (C) 2026 Andrey Eremin</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

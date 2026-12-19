@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Company>Andrey Eremin</Company>
+    <Copyright>Copyright (C) 2026 Andrey Eremin</Copyright>
+  </PropertyGroup>
+</Project>

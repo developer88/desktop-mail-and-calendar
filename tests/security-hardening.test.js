@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { readWinuiCore } = require('./winui-test-helpers');
+const { readWinuiCore, buildInjectedBridgeScript } = require('./winui-test-helpers');
 
 console.log('Running WinUI 3 Security Hardening Tests...');
 
@@ -29,8 +29,9 @@ const loader = readWinuiCore('ContentScriptLoader.cs');
 assert(/if\s*\(isAuthFlow\(\)\)\s*\{?\s*return;/.test(loader), 'ContentScriptLoader.cs must exit immediately on auth flows');
 assert(!loader.includes('.innerHTML'), 'ContentScriptLoader.cs must never use innerHTML');
 
-const authFnMatch = loader.match(/(function isGoogleHost\(h\)[\s\S]*?function isAuthFlow\(\)[\s\S]*?\n {12}\})/);
-assert(authFnMatch, 'ContentScriptLoader.cs must define isGoogleHost and isAuthFlow');
+const bridgeJs = buildInjectedBridgeScript('mail');
+const authFnMatch = bridgeJs.match(/(const GOOGLE_BASE_DOMAINS = [\s\S]*?function isAuthFlow\(\)[\s\S]*?\n {12}\})/);
+assert(authFnMatch, 'ContentScriptLoader.cs must define GOOGLE_BASE_DOMAINS, isGoogleHost, and isAuthFlow');
 const evalAuthFlow = (hostname, pathname = '/') => {
   const fn = new Function('location', `${authFnMatch[1]}; return isAuthFlow();`);
   return fn({ hostname, pathname });

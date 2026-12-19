@@ -620,12 +620,24 @@ public class CoreTests
     {
         var script = ContentScriptLoader.BuildWebViewBridgeScript(AppKind.Mail);
         Assert.Contains("isGoogleHost(", script);
-        Assert.Contains("accounts.google.", script);
-        Assert.Contains("myaccount.google.", script);
-        Assert.Contains("consent.google.", script);
-        Assert.Contains("gds.google.com", script);
-        Assert.Contains("accounts.youtube.com", script);
-        Assert.Contains("'/accounts'", script);
+        foreach (var domain in NavigationPolicy.GoogleBaseDomains)
+        {
+            Assert.Contains($"'{domain}'", script);
+        }
+        foreach (var sld in NavigationPolicy.GoogleSecondLevelLabelList)
+        {
+            Assert.Contains($"'{sld}'", script);
+        }
+        foreach (var prefix in NavigationPolicy.AuthHostPrefixes)
+        {
+            Assert.Contains($"'{prefix}'", script);
+        }
+        foreach (var host in NavigationPolicy.AuthExactHosts)
+        {
+            Assert.Contains($"'{host}'", script);
+        }
+        Assert.Contains($"'{NavigationPolicy.AuthHostSuffix}'", script);
+        Assert.Contains($"'{NavigationPolicy.AuthPathPrefix}'", script);
     }
 
     [Theory]
@@ -1155,5 +1167,18 @@ public class CoreTests
         var forStable = UpdateChecker.SelectLatestRelease(doc.RootElement, includePrereleases: false);
         Assert.NotNull(forStable);
         Assert.Equal("0.9.5", forStable.Value.GetProperty("tag_name").GetString());
+    }
+
+    [Fact]
+    public void DesktopAppConfig_CompanyName_MatchesSharedBuildProps()
+    {
+        Assert.Equal("Andrey Eremin", DesktopAppConfig.CompanyName);
+    }
+
+    [Fact]
+    public void Win32InteropHelper_TaskbarList_IsThreadLocal()
+    {
+        Win32InteropHelper.ReleaseTaskbarList();
+        Assert.True(Win32InteropHelper.IsTaskbarListOwnedByCurrentThread());
     }
 }

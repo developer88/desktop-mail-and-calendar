@@ -3,6 +3,22 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFileSync, execFile } = require('child_process');
 
+function readSharedBuildMetadata() {
+  const propsPath = path.resolve(__dirname, '..', 'winui', 'Directory.Build.props');
+  const content = fs.readFileSync(propsPath, 'utf8');
+  const companyMatch = content.match(/<Company>([^<]+)<\/Company>/);
+  const copyrightMatch = content.match(/<Copyright>([^<]+)<\/Copyright>/);
+  if (!companyMatch || !copyrightMatch) {
+    throw new Error(`Missing <Company> or <Copyright> in ${propsPath}`);
+  }
+  return {
+    company: companyMatch[1].trim(),
+    copyright: copyrightMatch[1].trim(),
+  };
+}
+
+const BUILD_METADATA = readSharedBuildMetadata();
+
 function execFileAsync(cmd, args) {
   return new Promise((resolve, reject) => {
     execFile(cmd, args, { maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -103,7 +119,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\RegisteredApplications" "${config.appName}" "Software\\DesktopMail\\Capabilities"
   WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopMail" "Software\\DesktopMail\\Capabilities"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationDescription" "Independent Windows 11 Desktop Client for Mail"
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\DesktopMail\\Capabilities\\URLAssociations" "mailto" "DesktopMail.Url.mailto"
@@ -111,7 +127,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "FriendlyAppName" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "AppUserModelId" "com.andrey.desktop-mail"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\SupportedProtocols\\mailto" "" ""
@@ -126,7 +142,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "FriendlyTypeName" "URL:MailTo Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto" "AppUserModelId" "com.andrey.desktop-mail"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Mail"
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopMail.Url.mailto\\Application" "AppUserModelId" "com.andrey.desktop-mail"
@@ -165,7 +181,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\RegisteredApplications" "${config.appName}" "Software\\DesktopCalendar\\Capabilities"
   WriteRegStr HKCU "Software\\RegisteredApplications" "DesktopCalendar" "Software\\DesktopCalendar\\Capabilities"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\DesktopCalendar\\Capabilities\\URLAssociations" "webcal" "DesktopCalendar.Url.webcal"
@@ -175,7 +191,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "FriendlyAppName" "${config.appName}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\DefaultIcon" "" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\Applications\\${config.binaryName}\\SupportedProtocols\\webcal" "" ""
@@ -190,7 +206,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "FriendlyTypeName" "URL:WebCal Protocol"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Url.webcal\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
@@ -201,7 +217,7 @@ function getProtocolSnippets(config) {
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "FriendlyTypeName" "iCalendar File"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics" "AppUserModelId" "com.andrey.desktop-calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationName" "${config.appName}"
-  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationCompany" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationCompany" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationDescription" "Independent Windows 11 Desktop Client for Calendar"
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "ApplicationIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Classes\\DesktopCalendar.Assoc.ics\\Application" "AppUserModelId" "com.andrey.desktop-calendar"
@@ -283,8 +299,8 @@ VIFileVersion "${quadVersion}"
 VIAddVersionKey "ProductName" "${config.appName}"
 VIAddVersionKey "ProductVersion" "${appVersion}"
 VIAddVersionKey "Comments" "${config.appName} Windows 11 Installer (WinUI 3)"
-VIAddVersionKey "CompanyName" "Andrey Eremin"
-VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Andrey Eremin. MIT License."
+VIAddVersionKey "CompanyName" "${BUILD_METADATA.company}"
+VIAddVersionKey "LegalCopyright" "${BUILD_METADATA.copyright}. MIT License."
 VIAddVersionKey "FileDescription" "${config.appName} Setup"
 VIAddVersionKey "FileVersion" "${quadVersion}"
 VIAddVersionKey "OriginalFilename" "${config.installerName}"
@@ -395,7 +411,7 @@ Section "Install"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "UninstallString" '"$INSTDIR\\uninstall.exe"'
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "DisplayIcon" '"$INSTDIR\\${config.binaryName}",0'
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "DisplayVersion" "${appVersion}"
-  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "Publisher" "Andrey Eremin"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "Publisher" "${BUILD_METADATA.company}"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "NoModify" 1
   WriteRegDWORD HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${config.appId}" "NoRepair" 1
