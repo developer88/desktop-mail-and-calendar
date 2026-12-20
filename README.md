@@ -1,6 +1,6 @@
 # Desktop Mail & Desktop Calendar (Windows 11)
 
-[![Release](https://img.shields.io/badge/Version-1.0.0--rc5-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
+[![Release](https://img.shields.io/badge/Version-1.0.0--rc6-blue.svg)](https://github.com/developer88/desktop-mail-and-calendar/releases)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](https://dotnet.microsoft.com/)
 [![WinUI 3](https://img.shields.io/badge/WinUI-3%20(Windows%20App%20SDK%201.8)-0078D4.svg)](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
 [![Windows 11](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg)](https://www.microsoft.com/windows)
