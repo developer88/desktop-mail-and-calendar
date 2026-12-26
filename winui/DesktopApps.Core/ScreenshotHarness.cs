@@ -59,6 +59,7 @@ public static partial class ScreenshotHarness
         DesktopAppConfig.DebugPreviewOverride = false;
         BrandAssets.DeterministicDayOverride = 25;
         SettingsWindow.DeterministicAutostartOverride = false;
+        SettingsWindow.DeterministicIsDefaultAppOverride = false;
 
         try
         {

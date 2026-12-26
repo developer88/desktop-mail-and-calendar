@@ -38,6 +38,21 @@ public sealed class AccountInfo
         : !string.IsNullOrWhiteSpace(Name) ? Name
         : $"Account {index + 1}";
 
+    public string? GetSubtitle(int index)
+    {
+        if (string.IsNullOrWhiteSpace(Email))
+        {
+            return "Sign in to sync this account";
+        }
+        var label = GetDisplayLabel(index);
+        if (!string.IsNullOrWhiteSpace(Name) &&
+            !string.Equals(Name.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return Name.Trim();
+        }
+        return null;
+    }
+
     public string GetInitials(int index)
     {
         var raw = !string.IsNullOrWhiteSpace(Email) ? Email.Trim()

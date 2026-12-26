@@ -98,8 +98,14 @@ internal static class SettingsAccountsPage
                 Grid.SetColumn(avatar, 0);
                 rowGrid.Children.Add(avatar);
 
+                var subtitle = acc.GetSubtitle(i);
                 var meta = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-                var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var nameRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
                 nameRow.Children.Add(new TextBlock
                 {
                     Text = label,
@@ -107,18 +113,23 @@ internal static class SettingsAccountsPage
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(chrome.FgPrimary),
                     VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
                 });
                 if (isActive)
                 {
                     nameRow.Children.Add(FluentStyles.CreateStatusPill("Active", FluentStyles.Win11Blue));
                 }
                 meta.Children.Add(nameRow);
-                meta.Children.Add(new TextBlock
+                if (subtitle is not null)
                 {
-                    Text = acc.Email ?? "Sign in to sync this account",
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(chrome.FgSecondary),
-                });
+                    meta.Children.Add(new TextBlock
+                    {
+                        Text = subtitle,
+                        FontSize = 12,
+                        Foreground = new SolidColorBrush(chrome.FgSecondary),
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    });
+                }
                 Grid.SetColumn(meta, 1);
                 rowGrid.Children.Add(meta);
 
@@ -151,7 +162,7 @@ internal static class SettingsAccountsPage
                 var card = new Border
                 {
                     CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(16, 12, 16, 12),
+                    Padding = new Thickness(isActive ? 14 : 16, 12, 16, 12),
                     Margin = new Thickness(0, 0, 0, 4),
                     Background = new SolidColorBrush(chrome.BgCard),
                     BorderBrush = cardBrush,

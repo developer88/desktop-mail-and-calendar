@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-26
+
+### Added
+- **First-Run Terms & License Acceptance:** Added a mandatory Terms & License acceptance screen before loading the WebView.
+- **Automated Default App & File Associations:** Added Windows default app / protocol / `.ics` file association handling with HKCU fallback and Settings integration, plus bringing the existing window to front when opening `.ics` files.
+
+### Changed
+- **First Stable 1.0.0 Release:** Removed the `-rc` suffix across manifests, binaries, installers, and documentation.
+- **Native Windows Build & CI Pipeline:** Moved build, packaging, and CI scripts fully to native Windows PowerShell (`scripts/ci.ps1`) with path-scoped process shutdown during staging.
+- **Settings & Visual Polish:** Centered Welcome and Settings popup windows over the main window, consolidated default app and association buttons, refined Mail's light titlebar to `#F6F8FC`, and improved Settings Accounts subtitles.
+- **Architecture & Legal Guardrails:** Replaced Mail adaptive titlebar scraping with fixed light/dark colors, removed non-URL Google references, and expanded automated guardrail and security tests.
+
+### Fixed
+- **Security & Installer Hardening:** Hardened URL validation, path traversal checks, bridge scope, input bounds, runtime checks, aligned registry metadata, uninstall guards, and gated `ScreenshotHarness` behind `DEBUG`.
+- **Correctness & Data Integrity:** Applied correctness and data integrity fixes across account storage and shell integrations.
+
 ## [1.0.0-rc5] - 2026-12-16
 
 ### Changed

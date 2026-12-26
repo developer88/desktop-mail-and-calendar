@@ -66,6 +66,15 @@ assert(autostart.includes('BuildDefaultAppsSettingsUri') && autostart.includes('
   'AutostartAndAssociationHelper.cs must deep-link directly to the app in Windows Default Apps');
 assert(settingsGeneral.includes('RunAutoAssociateAsync') && settingsGeneral.includes('GetAssociationStatus'),
   'SettingsGeneralPage.cs must automate registration + default status check + Windows Settings fallback');
+assert(settingsGeneral.includes('ApplyDefaultAppButtonState') && settingsGeneral.includes('CheckIsDefaultApp'),
+  'SettingsGeneralPage.cs must check default status on load and disable the button when already default');
+assert(settingsGeneral.includes('Default \\u2713'),
+  'SettingsGeneralPage.cs must label the disabled button "Default ✓" when already default');
+const settingsWindow = readWinuiCore('SettingsWindow.cs');
+assert(settingsWindow.includes('_refreshDefaultAppStatus') && settingsWindow.includes('WindowActivationState.Deactivated'),
+  'SettingsWindow.cs must refresh default app status when the window regains focus');
+assert(settingsGeneral.includes('Windows Settings will open if confirmation is needed.'),
+  'SettingsGeneralPage.cs must accurately explain that Windows Settings opens when confirmation is needed');
 assert(settingsGeneral.includes('"Set as Default"') && !settingsGeneral.includes('"Register Associations"'),
   'SettingsGeneralPage.cs must expose a single "Set as Default" button without a duplicate "Register Associations" button');
 

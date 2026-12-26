@@ -166,6 +166,28 @@ public class CoreTests
     }
 
     [Fact]
+    public void AccountInfo_GetSubtitle_HidesDuplicateEmail()
+    {
+        var emailOnly = new AccountInfo { Id = "default", Email = "andrey@example.com" };
+        Assert.Equal("andrey@example.com", emailOnly.GetDisplayLabel(0));
+        Assert.Null(emailOnly.GetSubtitle(0));
+
+        var matchingName = new AccountInfo { Id = "acc-2", Email = "andrey@example.com", Name = "ANDREY@EXAMPLE.COM" };
+        Assert.Null(matchingName.GetSubtitle(1));
+
+        var distinctName = new AccountInfo { Id = "acc-3", Email = "andrey@example.com", Name = "  Andrey Eremin  " };
+        Assert.Equal("Andrey Eremin", distinctName.GetSubtitle(2));
+
+        var unsigned = new AccountInfo { Id = "acc-4" };
+        Assert.Equal("Account 4", unsigned.GetDisplayLabel(3));
+        Assert.Equal("Sign in to sync this account", unsigned.GetSubtitle(3));
+
+        var nameWithoutEmail = new AccountInfo { Id = "acc-5", Email = "   ", Name = "Work" };
+        Assert.Equal("Work", nameWithoutEmail.GetDisplayLabel(4));
+        Assert.Equal("Sign in to sync this account", nameWithoutEmail.GetSubtitle(4));
+    }
+
+    [Fact]
     public void AccountsState_RemoveActiveAccount_FallsBackToFirstAndTracksWasActive()
     {
         var state = new AccountsState();
@@ -444,7 +466,7 @@ public class CoreTests
     [Fact]
     public void TitleBarEffectsController_GetFixedColor_ReturnsTwoFixedColorsPerApp()
     {
-        Assert.Equal(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF), TitleBarEffectsController.GetFixedColor(AppKind.Mail, isDark: false));
+        Assert.Equal(Windows.UI.Color.FromArgb(255, 0xF6, 0xF8, 0xFC), TitleBarEffectsController.GetFixedColor(AppKind.Mail, isDark: false));
         Assert.Equal(Windows.UI.Color.FromArgb(255, 0x1F, 0x1F, 0x1F), TitleBarEffectsController.GetFixedColor(AppKind.Mail, isDark: true));
         Assert.Equal(Windows.UI.Color.FromArgb(255, 0xF8, 0xFA, 0xFD), TitleBarEffectsController.GetFixedColor(AppKind.Calendar, isDark: false));
         Assert.Equal(Windows.UI.Color.FromArgb(255, 0x1F, 0x1F, 0x1F), TitleBarEffectsController.GetFixedColor(AppKind.Calendar, isDark: true));
@@ -871,6 +893,20 @@ public class CoreTests
             Assert.False(status.IsDefaultForAll);
             Assert.Contains(".ics", status.UnassignedTargets);
             Assert.DoesNotContain("webcal://", status.UnassignedTargets);
+
+            // When UserChoiceLatest\ProgId matches the app ProgID, it wins over a stale legacy UserChoice entry
+            using (var legacy = testHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ics\UserChoice", writable: true))
+            {
+                legacy?.SetValue("ProgId", "AppX18q1gk8kdws5gt2g5c62cxc6qydq7tsw");
+            }
+            using (var ucl = testHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ics\UserChoiceLatest\ProgId", writable: true))
+            {
+                ucl?.SetValue("ProgId", "DesktopCalendar.Assoc.ics");
+            }
+
+            var statusLatestOwned = AumidAndProtocolRegistrar.GetAssociationStatus(cal, testHive);
+            Assert.True(statusLatestOwned.IsDefaultForAll);
+            Assert.Empty(statusLatestOwned.UnassignedTargets);
         }
         finally
         {

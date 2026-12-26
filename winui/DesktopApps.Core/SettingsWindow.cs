@@ -15,6 +15,7 @@ namespace DesktopApps.Core;
 public sealed class SettingsWindow : Window
 {
     public static bool? DeterministicAutostartOverride { get; set; }
+    public static bool? DeterministicIsDefaultAppOverride { get; set; }
 
     private readonly DesktopAppConfig _config;
     private readonly AccountsState _state;
@@ -48,6 +49,7 @@ public sealed class SettingsWindow : Window
     };
 
     private string _currentTab = "general";
+    private Action? _refreshDefaultAppStatus;
 
     public SettingsWindow(
         DesktopAppConfig config,
@@ -104,6 +106,13 @@ public sealed class SettingsWindow : Window
         appWindow.TitleBar.ButtonInactiveForegroundColor = _fgSecondary;
 
         BuildShell(initialTabIndex);
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated && _currentTab == "general")
+            {
+                _refreshDefaultAppStatus?.Invoke();
+            }
+        };
     }
 
     private void BuildShell(int initialTabIndex)
@@ -299,6 +308,7 @@ public sealed class SettingsWindow : Window
         };
 
         _contentScroll.ChangeView(0, 0, null, true);
+        _refreshDefaultAppStatus = null;
         var nextPage = id switch
         {
             "accounts" => SettingsAccountsPage.Build(
@@ -307,7 +317,8 @@ public sealed class SettingsWindow : Window
             "about" => SettingsAboutPage.Build(
                 _chrome, _config, _onOpenWelcome, _onPreviewErrorPage, _onClearErrorPage),
             _ => SettingsGeneralPage.Build(
-                _chrome, _config, _state, _onStateChanged, _onApplyHotkeys, _onFocusParentApp),
+                _chrome, _config, _state, _onStateChanged, _onApplyHotkeys, _onFocusParentApp,
+                refresh => _refreshDefaultAppStatus = refresh),
         };
         _contentScroll.Content = nextPage;
         FluentStyles.PlayEntranceTransition(nextPage, 6);

@@ -13,7 +13,8 @@ internal static class SettingsGeneralPage
         AccountsState state,
         Action onStateChanged,
         Func<(bool PrimaryOk, string? PrimaryErr, bool TasksOk, string? TasksErr)>? onApplyHotkeys,
-        Action? onFocusParentApp)
+        Action? onFocusParentApp,
+        Action<Action>? onRegisterDefaultAppRefresh = null)
     {
         var isCalendar = config.Kind == AppKind.Calendar;
         var page = chrome.CreatePageStack("Application preferences and system integration.");
@@ -108,41 +109,82 @@ internal static class SettingsGeneralPage
             $"Start {config.Title} automatically when you sign into Windows.",
             autostartSwitch));
 
-        async Task RunAutoAssociateAsync(Button targetBtn, string idleLabel)
+        var isAssociating = false;
+
+        static bool CheckIsDefaultApp(DesktopAppConfig cfg)
         {
-            targetBtn.IsEnabled = false;
-            targetBtn.Content = "Registering...";
-            var ok = OperatingSystem.IsWindows() && AumidAndProtocolRegistrar.RegisterProtocolAssociations(config);
-            if (!ok)
+            if (SettingsWindow.DeterministicIsDefaultAppOverride.HasValue)
             {
-                targetBtn.Content = "Registration Failed";
+                return SettingsWindow.DeterministicIsDefaultAppOverride.Value;
+            }
+
+            return OperatingSystem.IsWindows() && AumidAndProtocolRegistrar.GetAssociationStatus(cfg).IsDefaultForAll;
+        }
+
+        static void ApplyDefaultAppButtonState(Button targetBtn, bool isDefault)
+        {
+            if (isDefault)
+            {
+                FluentStyles.SetButtonText(targetBtn, "Default \u2713");
+                targetBtn.IsEnabled = false;
             }
             else
             {
-                var status = AumidAndProtocolRegistrar.GetAssociationStatus(config);
-                if (status.IsDefaultForAll)
+                FluentStyles.SetButtonText(targetBtn, "Set as Default");
+                targetBtn.IsEnabled = true;
+            }
+        }
+
+        async Task RunAutoAssociateAsync(Button targetBtn)
+        {
+            isAssociating = true;
+            try
+            {
+                targetBtn.IsEnabled = false;
+                FluentStyles.SetButtonText(targetBtn, "Registering...");
+                var ok = OperatingSystem.IsWindows() && AumidAndProtocolRegistrar.RegisterProtocolAssociations(config);
+                if (!ok)
                 {
-                    targetBtn.Content = "Assigned ✓";
+                    FluentStyles.SetButtonText(targetBtn, "Registration Failed");
+                    await Task.Delay(2500);
                 }
                 else
                 {
-                    targetBtn.Content = "Confirm in Windows Settings";
-                    AutostartAndAssociationHelper.OpenWindowsDefaultAppsSettings(config);
-                }
-            }
+                    var isDefault = CheckIsDefaultApp(config);
+                    if (isDefault)
+                    {
+                        ApplyDefaultAppButtonState(targetBtn, true);
+                        return;
+                    }
 
-            await Task.Delay(2500);
-            targetBtn.IsEnabled = true;
-            targetBtn.Content = idleLabel;
+                    FluentStyles.SetButtonText(targetBtn, "Confirm in Windows Settings");
+                    AutostartAndAssociationHelper.OpenWindowsDefaultAppsSettings(config);
+                    await Task.Delay(2500);
+                }
+
+                ApplyDefaultAppButtonState(targetBtn, CheckIsDefaultApp(config));
+            }
+            finally
+            {
+                isAssociating = false;
+            }
         }
 
         var defaultAppBtn = FluentStyles.CreateStandardButton("Set as Default", chrome.IsDark, chrome.FgPrimary);
-        defaultAppBtn.Click += async (_, _) => await RunAutoAssociateAsync(defaultAppBtn, "Set as Default");
+        ApplyDefaultAppButtonState(defaultAppBtn, CheckIsDefaultApp(config));
+        defaultAppBtn.Click += async (_, _) => await RunAutoAssociateAsync(defaultAppBtn);
+        onRegisterDefaultAppRefresh?.Invoke(() =>
+        {
+            if (!isAssociating)
+            {
+                ApplyDefaultAppButtonState(defaultAppBtn, CheckIsDefaultApp(config));
+            }
+        });
         page.Children.Add(chrome.CreateCard("link",
             isCalendar ? "Default Calendar App" : "Default Email App",
             isCalendar
-                ? "Automatically register and set Desktop Calendar as default for .ics, webcal://, and webcals://."
-                : "Automatically register and set Desktop Mail as default for mailto: links.",
+                ? "Register Desktop Calendar for .ics, webcal://, and webcals://. Windows Settings will open if confirmation is needed."
+                : "Register Desktop Mail for mailto: links. Windows Settings will open if confirmation is needed.",
             defaultAppBtn));
 
         return page;

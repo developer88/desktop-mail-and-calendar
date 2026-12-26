@@ -47,7 +47,7 @@ public sealed class TitleBarEffectsController
 
         return kind == AppKind.Calendar
             ? Color.FromArgb(255, 0xF8, 0xFA, 0xFD)
-            : Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+            : Color.FromArgb(255, 0xF6, 0xF8, 0xFC);
     }
 
     public Color GetDefaultColor()
