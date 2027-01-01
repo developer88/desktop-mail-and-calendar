@@ -49,9 +49,9 @@ public sealed partial class MainWindow : Window
     private readonly Button _menuButton;
     private readonly ColumnDefinition _captionSpacerCol = new() { Width = new GridLength(138) };
 
-    private readonly Grid _webViewHost = new();
+    private readonly Grid _webViewHost = new() { AllowDrop = true };
     private readonly Dictionary<string, WebView2> _accountWebViews = new();
-    private readonly WebView2 _subviewWebView = new() { Visibility = Visibility.Collapsed };
+    private readonly WebView2 _subviewWebView = new() { Visibility = Visibility.Collapsed, AllowDrop = true };
     private readonly Grid _offlineOverlay = new() { Visibility = Visibility.Collapsed };
     private TextBlock? _offlineDetailText;
 

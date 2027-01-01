@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         var profileDir = _accountsState.GetProfileDirectory(_config, account);
         Directory.CreateDirectory(profileDir);
 
-        var webView = new Microsoft.UI.Xaml.Controls.WebView2();
+        var webView = new Microsoft.UI.Xaml.Controls.WebView2 { AllowDrop = true };
         _accountWebViews[accountId] = webView;
         _webViewHost.Children.Add(webView);
 
@@ -49,16 +49,6 @@ public sealed partial class MainWindow
         var initialTarget = (args is not null ? ProtocolHandler.ResolveActivationUrl(args, _config.Kind) : null)
             ?? _config.InitialUrl;
         webView.Source = new Uri(initialTarget);
-
-        if (_subviewWebView.CoreWebView2 is null)
-        {
-            await _subviewWebView.EnsureCoreWebView2Async(env);
-            if (_subviewWebView.CoreWebView2 is { } subCore)
-            {
-                ConfigureCoreWebView(subCore, accountId, isSubview: true);
-                ApplyZoomToWebView(_subviewWebView);
-            }
-        }
     }
 
     private void ConfigureCoreWebView(CoreWebView2 core, string accountId, bool isSubview)
@@ -227,8 +217,59 @@ public sealed partial class MainWindow
         return string.Equals(uri.Host, expectedHost, StringComparison.OrdinalIgnoreCase);
     }
 
+    private Task? _subviewInitTask;
+
+    internal static bool ShouldInitializeSubview(bool hasCoreWebView2, bool isInitializing) =>
+        !hasCoreWebView2 && !isInitializing;
+
+    private async Task EnsureSubviewInitializedAsync()
+    {
+        if (_subviewWebView.CoreWebView2 is not null) return;
+        if (_subviewInitTask is { } inFlight)
+        {
+            await inFlight;
+            return;
+        }
+
+        _subviewInitTask = InitializeSubviewCoreAsync();
+        try
+        {
+            await _subviewInitTask;
+        }
+        finally
+        {
+            _subviewInitTask = null;
+        }
+    }
+
+    private async Task InitializeSubviewCoreAsync()
+    {
+        if (_subviewWebView.CoreWebView2 is not null) return;
+        var env = ActiveWebView?.CoreWebView2?.Environment;
+        if (env is null)
+        {
+            var profileDir = _accountsState.GetProfileDirectory(_config, _accountsState.ActiveAccount);
+            Directory.CreateDirectory(profileDir);
+            env = await CoreWebView2Environment.CreateWithOptionsAsync(null, profileDir, null);
+        }
+
+        await _subviewWebView.EnsureCoreWebView2Async(env);
+        if (_subviewWebView.CoreWebView2 is { } subCore)
+        {
+            ConfigureCoreWebView(subCore, _accountsState.ActiveAccountId, isSubview: true);
+            ApplyZoomToWebView(_subviewWebView);
+        }
+    }
+
     private void OpenSubview(string uri)
     {
+        _ = OpenSubviewAsync(uri);
+    }
+
+    private async Task OpenSubviewAsync(string uri)
+    {
+        await EnsureSubviewInitializedAsync();
+        if (_isClosing) return;
         _subviewWebView.Source = new Uri(uri);
         _subviewWebView.Visibility = Visibility.Visible;
         _backButton.Visibility = Visibility.Visible;

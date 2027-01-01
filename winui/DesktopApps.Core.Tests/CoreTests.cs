@@ -1296,4 +1296,59 @@ public class CoreTests
         // Safe no-op with null AppWindow
         Win32InteropHelper.CenterOverOwner(null, IntPtr.Zero);
     }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void MainWindow_ShouldInitializeSubview_GuardsConcurrentAndRepeatInit(
+        bool hasCoreWebView2,
+        bool isInitializing,
+        bool expected)
+    {
+        Assert.Equal(expected, MainWindow.ShouldInitializeSubview(hasCoreWebView2, isInitializing));
+    }
+
+    [Fact]
+    public void MainWindow_WebView_EnablesAllowDropAndLazySubviewInit()
+    {
+        var repoRoot = FindRepoRoot();
+        var mainWindowCs = File.ReadAllText(Path.Combine(repoRoot, "winui", "DesktopApps.Core", "MainWindow.cs"));
+        var webViewCs = File.ReadAllText(Path.Combine(repoRoot, "winui", "DesktopApps.Core", "MainWindow.WebView.cs"));
+        var contentScriptCs = File.ReadAllText(Path.Combine(repoRoot, "winui", "DesktopApps.Core", "ContentScriptLoader.cs"));
+
+        // Host-level AllowDrop is enabled on host grid, account WebView2, and subview WebView2
+        Assert.Contains("_webViewHost = new() { AllowDrop = true };", mainWindowCs);
+        Assert.Contains("_subviewWebView = new() { Visibility = Visibility.Collapsed, AllowDrop = true };", mainWindowCs);
+        Assert.Contains("new Microsoft.UI.Xaml.Controls.WebView2 { AllowDrop = true }", webViewCs);
+
+        // Subview is lazily initialized in OpenSubviewAsync rather than eagerly in ActivateAccountWebViewAsync
+        var activateStart = webViewCs.IndexOf("ActivateAccountWebViewAsync(", StringComparison.Ordinal);
+        var configureStart = webViewCs.IndexOf("ConfigureCoreWebView(", StringComparison.Ordinal);
+        Assert.True(activateStart >= 0 && configureStart > activateStart);
+        var activateBody = webViewCs[activateStart..configureStart];
+        Assert.DoesNotContain("_subviewWebView.EnsureCoreWebView2Async", activateBody);
+        Assert.Contains("await EnsureSubviewInitializedAsync();", webViewCs);
+        Assert.Contains("await _subviewWebView.EnsureCoreWebView2Async(env);", webViewCs);
+
+        // No Google DOM drag/drop script injection
+        Assert.DoesNotContain("dragover", contentScriptCs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DataTransfer", contentScriptCs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("innerHTML", contentScriptCs, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (!string.IsNullOrEmpty(dir))
+        {
+            if (File.Exists(Path.Combine(dir, "package.json")))
+            {
+                return dir;
+            }
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+        throw new DirectoryNotFoundException("Could not locate repository root containing package.json.");
+    }
 }

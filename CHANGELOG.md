@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2027-01-01
+
+### Fixed
+- **Drag-and-Drop Support:** Enabled host-level `AllowDrop = true` on `_webViewHost`, account `WebView2` instances, and `_subviewWebView` so dragging files/images into the compose window works without modifying Google web content.
+
+### Changed
+- **Lazy Subview Initialization:** Deferred `_subviewWebView` creation from startup (`ActivateAccountWebViewAsync`) to first use (`OpenSubviewAsync`), removing the idle `WebView2: about:blank` renderer process at launch (reducing baseline startup processes from 8 to 7 in Desktop Calendar).
+
 ## [1.0.0] - 2026-12-26
 
 ### Added
